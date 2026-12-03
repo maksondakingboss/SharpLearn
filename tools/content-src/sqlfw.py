@@ -26,13 +26,14 @@ class SqlModule:
                                  links=[dict(title=t, url=u) for t, u in links]))
 
     def problem(self, slug, title, diff, statement, solution, starter, alt=None, ordered=False,
-                tests=((BASE, None, None),), hints=()):
+                tests=((BASE, None, None),), hints=(), forbid=()):
         """tests: (название, setup SQL или None, проверочный запрос или None)."""
         assert re.search(r'[—–]', statement + solution) is None, slug
         self.problems.append(dict(
             id=f'{self.id}-{slug}', title=title, difficulty=diff, kind='sql', statement=statement.strip(),
             starter=starter.strip() + '\n', solution=solution.strip() + '\n', alt=(alt.strip() + '\n') if alt else None,
             ordered=ordered, hints=list(hints), timeLimitMs=10000,
+            forbid=[dict(pattern=pat, message=msg) for pat, msg in forbid],
             tests=[dict(name=n, setup=(s.strip() if s else None), check=(c.strip() if c else None), sample=False) for n, s, c in tests]))
 
     def to_json(self):

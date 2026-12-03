@@ -55,6 +55,7 @@
     "Группировка по статусу: `GROUP BY Status`, а в `SELECT` статус и `COUNT(*)`."
    ],
    "timeLimitMs": 10000,
+   "forbid": [],
    "tests": [
     {
      "name": "Учебные данные",
@@ -85,6 +86,7 @@
     "`ROUND(AVG(Price), 2)`."
    ],
    "timeLimitMs": 10000,
+   "forbid": [],
    "tests": [
     {
      "name": "Учебные данные",
@@ -114,6 +116,7 @@
     "Фильтр по сумме это `HAVING SUM(Quantity) >= 200`, не `WHERE`."
    ],
    "timeLimitMs": 10000,
+   "forbid": [],
    "tests": [
     {
      "name": "Учебные данные",
@@ -143,6 +146,7 @@
     "`COUNT(столбец)` не считает строки, где в столбце `NULL`."
    ],
    "timeLimitMs": 10000,
+   "forbid": [],
    "tests": [
     {
      "name": "Учебные данные",
@@ -172,6 +176,7 @@
     "Сумма строки это `Quantity * UnitPrice`, сумма заказа это `SUM(...)` по группе `OrderId`."
    ],
    "timeLimitMs": 10000,
+   "forbid": [],
    "tests": [
     {
      "name": "Учебные данные",
@@ -202,6 +207,7 @@
     "Отмененные убираются в `WHERE`."
    ],
    "timeLimitMs": 10000,
+   "forbid": [],
    "tests": [
     {
      "name": "Учебные данные",

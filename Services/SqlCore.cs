@@ -185,6 +185,11 @@ public sealed class SqlJudge(ISqlEngine engine, IWebHostEnvironment env)
         if (string.IsNullOrWhiteSpace(code))
             return new SubmitResultDto("CE", 0, 0, p.Tests.Count, new(), new(), "Пустое решение");
 
+        var plain = System.Text.RegularExpressions.Regex.Replace(code, @"--[^\n]*|/\*[\s\S]*?\*/", " ");
+        foreach (var rule in p.Forbid)
+            if (System.Text.RegularExpressions.Regex.IsMatch(plain, rule.Pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return new SubmitResultDto("WA", 0, 0, p.Tests.Count, new(), new(), rule.Message);
+
         var tests = new List<TestResultDto>();
         int passed = 0;
         string verdict = "AC", message = null;

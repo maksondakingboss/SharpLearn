@@ -87,6 +87,8 @@ public sealed class Problem
     public string Alt { get; set; }
     /// <summary>Важен ли порядок строк результата (в задаче требуется ORDER BY).</summary>
     public bool Ordered { get; set; }
+    /// <summary>Запрещенные конструкции в решении (например, функция над столбцом в WHERE).</summary>
+    public List<ForbidRule> Forbid { get; set; } = new();
 
     public bool IsFunctionLike => Kind is "function" or "design";
     public CodeProfile Profile => Kind switch
@@ -95,6 +97,13 @@ public sealed class Problem
         "xunit" => CodeProfile.Xunit,
         _ => CodeProfile.Program
     };
+}
+
+public sealed class ForbidRule
+{
+    /// <summary>Регулярное выражение (без учета регистра), проверяется по коду без комментариев.</summary>
+    public string Pattern { get; set; }
+    public string Message { get; set; }
 }
 
 public sealed class TestCase

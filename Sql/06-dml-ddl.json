@@ -1,0 +1,225 @@
+{
+ "id": "s06",
+ "title": "Изменение данных и таблицы",
+ "description": "INSERT, UPDATE, DELETE, CREATE TABLE, ключи и ограничения",
+ "lessons": [
+  {
+   "id": "s06-l1",
+   "title": "INSERT, UPDATE и DELETE",
+   "md": "До сих пор мы только читали. Теперь будем менять данные: принимать товар, менять цены, удалять ошибки.\nЗдесь цена ошибки выше: неправильный `SELECT` просто покажет не то, а `UPDATE` без условия испортит всю таблицу.\n(В SharpLearn каждый запуск идет на свежей копии базы, так что ошибаться можно спокойно.)\n\n## INSERT\n\n```sql\nINSERT INTO Suppliers (Name, City, Phone, Rating)\nVALUES (N'Свежие овощи', N'Днепр', NULL, 5);\n\nSELECT SCOPE_IDENTITY() AS NewId;     -- Id, который выдала база только что\n```\n\n* перечисляй столбцы явно: так запрос не сломается, если в таблицу добавят новый столбец;\n* `Id` с `IDENTITY` база заполняет сама, его не указывают;\n* можно вставить несколько строк одним `VALUES (...), (...)` или результат запроса: `INSERT INTO t (...) SELECT ...`.\n\n## UPDATE\n\n```sql\nUPDATE Products\nSET Price = ROUND(Price * 1.10, 2)\nWHERE SupplierId = 5;\n```\n\n**Без `WHERE` обновятся все строки таблицы.** Хорошая привычка: сначала написать `SELECT` с тем же `WHERE`,\nпосмотреть, какие строки попадут, и только потом заменить его на `UPDATE`.\n\nОбновление с соединением (T-SQL):\n\n```sql\nUPDATE p\nSET p.Price = p.Price * 1.1\nFROM Products p\nJOIN Suppliers s ON s.Id = p.SupplierId\nWHERE s.Name = N'МастерТул';\n```\n\n## DELETE\n\n```sql\nDELETE FROM OrderItems WHERE OrderId IN (SELECT Id FROM Orders WHERE Status = N'cancelled');\nDELETE FROM Orders WHERE Status = N'cancelled';\n```\n\nПорядок важен: строки заказа ссылаются на заказ (внешний ключ). Если сначала удалить заказ, база не даст:\n\"The DELETE statement conflicted with the REFERENCE constraint\". Сначала удаляются **дочерние** строки, потом родительские.\n\n## OUTPUT: что изменилось\n\n```sql\nUPDATE Stock SET Quantity = Quantity - 5\nOUTPUT deleted.Quantity AS Was, inserted.Quantity AS Now\nWHERE WarehouseId = 1 AND ProductId = 1;\n```\n\n`deleted` содержит строки до изменения, `inserted` после. Те же псевдотаблицы используются в триггерах (модуль 9).\n\n## Удаление дубликатов\n\nЧастая практическая задача: оставить одну запись из одинаковых. Окно нумерует дубликаты, и из CTE можно удалять:\n\n```sql\nWITH d AS (\n    SELECT Id, ROW_NUMBER() OVER (PARTITION BY Email ORDER BY Id) AS rn\n    FROM Customers\n    WHERE Email IS NOT NULL\n)\nDELETE FROM d WHERE rn > 1;\n```\n\n> **Если помнишь PostgreSQL.** Вместо `RETURNING` в T-SQL `OUTPUT inserted.*`. `INSERT ... ON CONFLICT` нет, вместо него\n> пишут проверку `IF EXISTS` или `MERGE`.\n\n> **Частая ошибка новичка.** `UPDATE` или `DELETE` без `WHERE`. В рабочей базе это авария. Проверяй условие через `SELECT`.\n\n## Проверь себя\n\nВ каком порядке удалять заказ и его строки и почему?\n\n<details><summary>Ответ</summary>\n\nСначала строки (`OrderItems`), потом заказ: строки ссылаются на заказ внешним ключом, и пока они есть, заказ удалить нельзя.\n\n</details>",
+   "starter": "UPDATE Stock SET Quantity = Quantity - 5\nOUTPUT inserted.WarehouseId, inserted.ProductId, deleted.Quantity AS Was, inserted.Quantity AS Now\nWHERE WarehouseId = 1 AND ProductId = 1;",
+   "links": [
+    {
+     "title": "Microsoft Learn: INSERT",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/insert-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: UPDATE",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/update-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: OUTPUT",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/output-clause-transact-sql"
+    },
+    {
+     "title": "METANIT: добавление, изменение и удаление",
+     "url": "https://metanit.com/sql/sqlserver/3.1.php"
+    }
+   ]
+  },
+  {
+   "id": "s06-l2",
+   "title": "CREATE TABLE: типы, ключи и ограничения",
+   "md": "Таблица это не просто \"лист с колонками\". Хорошая таблица сама **не дает записать неправильные данные**:\nотрицательный остаток, отзыв на несуществующий товар, два одинаковых артикула. Эти правила называются **ограничениями**.\n\n```sql\nCREATE TABLE Reviews (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    ProductId INT NOT NULL REFERENCES Products(Id),\n    CustomerId INT NOT NULL REFERENCES Customers(Id),\n    Rating TINYINT NOT NULL CHECK (Rating BETWEEN 1 AND 5),\n    Comment NVARCHAR(500) NULL,\n    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(),\n    CONSTRAINT UQ_Reviews_Product_Customer UNIQUE (ProductId, CustomerId)\n);\n```\n\n## Типы данных\n\n| Нужно хранить | Тип |\n|---|---|\n| целое число | `INT` (до 2 млрд), `BIGINT`, `SMALLINT`, `TINYINT` (0-255) |\n| деньги, точные дроби | `DECIMAL(p, s)`: `DECIMAL(10,2)` это 8 цифр до точки и 2 после |\n| приблизительное число | `FLOAT` (для денег не используют) |\n| текст | `NVARCHAR(n)` с Unicode, `NVARCHAR(MAX)` для длинного |\n| да/нет | `BIT` |\n| дата, дата и время | `DATE`, `DATETIME2` |\n| уникальный идентификатор | `UNIQUEIDENTIFIER` (GUID) |\n\n`VARCHAR` без `N` хранит текст в однобайтовой кодировке, и русские буквы могут превратиться в вопросы. Для текста от пользователей бери `NVARCHAR`.\n\n## Ограничения\n\n| Ограничение | Что гарантирует |\n|---|---|\n| `PRIMARY KEY` | значение есть и не повторяется, по нему ищут строку |\n| `FOREIGN KEY ... REFERENCES` | ссылка указывает на существующую строку |\n| `UNIQUE` | значение не повторяется |\n| `CHECK (условие)` | условие выполняется |\n| `NOT NULL` | значение обязательно |\n| `DEFAULT` | значение, если при вставке его не указали |\n\nОграничениям удобно давать имена (`CONSTRAINT UQ_...`): тогда в сообщении об ошибке сразу видно, какое правило нарушено.\n\n## Изменение таблицы\n\n```sql\nALTER TABLE Products ADD MinStock INT NOT NULL CONSTRAINT DF_Products_MinStock DEFAULT 10;\nALTER TABLE Products ADD CONSTRAINT CK_Products_MinStock CHECK (MinStock >= 0);\nALTER TABLE Products DROP CONSTRAINT CK_Products_MinStock;\nDROP TABLE Reviews;\n```\n\nДобавить `NOT NULL` столбец в непустую таблицу можно только с `DEFAULT`: иначе непонятно, что записать в старые строки.\n\n## Нормализация в двух словах\n\nКаждый факт хранится в одном месте: название категории в `Categories`, а в товаре только ее номер. Если в строке\nпоявляются повторяющиеся группы (`Phone1`, `Phone2`, `Phone3`) или данные, зависящие не от ключа, это сигнал\nвынести их в отдельную таблицу.\n\n> **Если помнишь PostgreSQL.** Вместо `SERIAL` и `GENERATED AS IDENTITY` в T-SQL `IDENTITY(1,1)`. Вместо `TEXT` пишут\n> `NVARCHAR(MAX)`, вместо `BOOLEAN` пишут `BIT`, вместо `TIMESTAMP` пишут `DATETIME2`, а вместо `now()` пишут `SYSDATETIME()`.\n\n> **Частая ошибка новичка.** `UNIQUE` на столбце, где часто бывает `NULL`. В SQL Server `UNIQUE` разрешает только **один**\n> `NULL`. Для \"уникально среди заполненных\" нужен фильтрованный индекс (модуль 7).\n\n## Проверь себя\n\nПочему `DECIMAL(10,2)`, а не `FLOAT` для цены?\n\n<details><summary>Ответ</summary>\n\n`FLOAT` хранит числа приближенно в двоичном виде, и копейки могут \"уплыть\" (0.1 + 0.2 не равно 0.3).\n`DECIMAL` хранит десятичные дроби точно.\n\n</details>",
+   "starter": "CREATE TABLE Reviews (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    ProductId INT NOT NULL REFERENCES Products(Id),\n    Rating TINYINT NOT NULL CHECK (Rating BETWEEN 1 AND 5)\n);\n\nINSERT INTO Reviews (ProductId, Rating) VALUES (1, 5), (2, 4);\nSELECT * FROM Reviews;",
+   "links": [
+    {
+     "title": "Microsoft Learn: CREATE TABLE",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/create-table-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: типы данных",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/data-types/data-types-transact-sql"
+    },
+    {
+     "title": "METANIT: ограничения столбцов",
+     "url": "https://metanit.com/sql/sqlserver/2.5.php"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s06-new-supplier",
+   "title": "Новый поставщик и его товары",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Добавь поставщика и два его товара:\n\n| Поставщик | Город | Телефон | Рейтинг |\n|---|---|---|---|\n| Свежие овощи | Днепр | нет (NULL) | 5 |\n\n| Sku | Name | CategoryId | Price | WeightKg | IsActive | CreatedAt |\n|---|---|---|---|---|---|---|\n| VEG-001 | Картофель | 7 | 18.50 | 1.000 | 1 | 2026-01-15 |\n| VEG-002 | Морковь | 7 | 22.00 | 1.000 | 1 | 2026-01-15 |\n\nУ товаров `SupplierId` должен указывать на нового поставщика. Номер поставщика заранее неизвестен: возьми его после вставки (например, через `SCOPE_IDENTITY()`).",
+   "starter": "INSERT INTO Suppliers (Name, City, Phone, Rating)\nVALUES (N'Свежие овощи', N'Днепр', NULL, 5);\n",
+   "solution": "INSERT INTO Suppliers (Name, City, Phone, Rating)\nVALUES (N'Свежие овощи', N'Днепр', NULL, 5);\n\nDECLARE @sid INT = SCOPE_IDENTITY();\n\nINSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt) VALUES\n(N'VEG-001', N'Картофель', 7, @sid, 18.50, 1.000, 1, '2026-01-15'),\n(N'VEG-002', N'Морковь', 7, @sid, 22.00, 1.000, 1, '2026-01-15');\n",
+   "alt": "INSERT INTO Suppliers (Name, City, Rating) VALUES (N'Свежие овощи', N'Днепр', 5);\nINSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nSELECT v.Sku, v.Name, 7, s.Id, v.Price, 1.000, 1, '2026-01-15'\nFROM (VALUES (N'VEG-001', N'Картофель', 18.50), (N'VEG-002', N'Морковь', 22.00)) AS v (Sku, Name, Price)\nCROSS JOIN (SELECT MAX(Id) AS Id FROM Suppliers WHERE Name = N'Свежие овощи') AS s;\n",
+   "ordered": false,
+   "hints": [
+    "После `INSERT` поставщика запомни его номер: `DECLARE @sid INT = SCOPE_IDENTITY();`.",
+    "Не ищи поставщика по имени: поставщик с таким именем мог уже существовать."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT s.Name, s.City, s.Phone, s.Rating, p.Sku, p.Name AS Product, p.CategoryId, p.Price, p.WeightKg, p.IsActive, p.CreatedAt\nFROM Products p\nJOIN Suppliers s ON s.Id = p.SupplierId\nWHERE p.Sku LIKE N'VEG-%'\nORDER BY p.Sku;",
+     "sample": false
+    },
+    {
+     "name": "Поставщик с таким же именем уже был",
+     "setup": "INSERT INTO Suppliers (Name, City, Phone, Rating) VALUES (N'Свежие овощи', N'Херсон', NULL, 3);",
+     "check": "SELECT s.City, p.Sku, (SELECT COUNT(*) FROM Suppliers) AS Suppliers\nFROM Products p JOIN Suppliers s ON s.Id = p.SupplierId\nWHERE p.Sku LIKE N'VEG-%' ORDER BY p.Sku;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s06-raise-prices",
+   "title": "Поставщик поднял цены",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Поставщик **«МастерТул»** поднял цены на 10%. Обнови цены **только его** товаров, округлив до копеек.",
+   "starter": "UPDATE Products\nSET Price = Price * 1.10;\n",
+   "solution": "UPDATE Products\nSET Price = ROUND(Price * 1.10, 2)\nWHERE SupplierId = (SELECT Id FROM Suppliers WHERE Name = N'МастерТул');\n",
+   "alt": "UPDATE p\nSET p.Price = CAST(p.Price * 1.1 AS DECIMAL(10,2))\nFROM Products p\nJOIN Suppliers s ON s.Id = p.SupplierId\nWHERE s.Name = N'МастерТул';\n",
+   "ordered": false,
+   "hints": [
+    "Без `WHERE` подорожает весь склад.",
+    "Номер поставщика найди по имени подзапросом или через `JOIN`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT Sku, Price FROM Products ORDER BY Sku;",
+     "sample": false
+    },
+    {
+     "name": "Цена с округлением",
+     "setup": "UPDATE Products SET Price = 99.95 WHERE Sku = N'TLS-002';",
+     "check": "SELECT Sku, Price FROM Products ORDER BY Sku;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s06-purge-cancelled",
+   "title": "Удалить отмененные заказы",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Удали все **отмененные** заказы вместе с их строками. Остальные заказы трогать нельзя.",
+   "starter": "DELETE FROM Orders\nWHERE Status = N'cancelled';\n",
+   "solution": "DELETE FROM OrderItems\nWHERE OrderId IN (SELECT Id FROM Orders WHERE Status = N'cancelled');\n\nDELETE FROM Orders\nWHERE Status = N'cancelled';\n",
+   "alt": "DELETE i FROM OrderItems i JOIN Orders o ON o.Id = i.OrderId WHERE o.Status = N'cancelled';\nDELETE o FROM Orders o WHERE o.Status = N'cancelled';\n",
+   "ordered": false,
+   "hints": [
+    "Заготовка падает с ошибкой внешнего ключа. Почему?",
+    "Сначала удаляются строки заказов, потом сами заказы."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT (SELECT COUNT(*) FROM Orders) AS Orders,\n       (SELECT COUNT(*) FROM OrderItems) AS Items,\n       (SELECT COUNT(*) FROM Orders WHERE Status = N'cancelled') AS Cancelled,\n       (SELECT COUNT(*) FROM OrderItems i WHERE NOT EXISTS (SELECT 1 FROM Orders o WHERE o.Id = i.OrderId)) AS Orphans;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s06-dedupe",
+   "title": "Дубликаты клиентов",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "При импорте некоторые клиенты задвоились: у них одинаковая почта. Удали дубликаты, оставив у каждой почты клиента с **наименьшим** `Id`. Клиенты **без почты** дубликатами не считаются, их удалять нельзя.\n\nВ учебных данных дубликатов нет, они добавляются во втором тесте (у них нет заказов).",
+   "starter": "WITH d AS (\n    SELECT Id, ROW_NUMBER() OVER (PARTITION BY Email ORDER BY Id) AS rn\n    FROM Customers\n)\nDELETE FROM d\nWHERE rn > 1;\n",
+   "solution": "WITH d AS (\n    SELECT Id, ROW_NUMBER() OVER (PARTITION BY Email ORDER BY Id) AS rn\n    FROM Customers\n    WHERE Email IS NOT NULL\n)\nDELETE FROM d\nWHERE rn > 1;\n",
+   "alt": "DELETE c\nFROM Customers c\nWHERE c.Email IS NOT NULL\n  AND EXISTS (SELECT 1 FROM Customers x WHERE x.Email = c.Email AND x.Id < c.Id);\n",
+   "ordered": false,
+   "hints": [
+    "Пронумеруй клиентов внутри одной почты: `ROW_NUMBER() OVER (PARTITION BY Email ORDER BY Id)`.",
+    "Из CTE можно удалять: `DELETE FROM d WHERE rn > 1`.",
+    "Все `NULL` попадут в одну группу окна. Исключи их через `WHERE Email IS NOT NULL`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT Id, Name, Email FROM Customers ORDER BY Id;",
+     "sample": false
+    },
+    {
+     "name": "Дубликаты и клиенты без почты",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES\n(N'Иван П.', N'client1@mail.ua', N'Киев', '2025-10-01'),\n(N'Ольга К.', N'client2@mail.ua', NULL, '2025-10-02'),\n(N'Иван Петренко', N'client1@mail.ua', N'Киев', '2025-10-03'),\n(N'Без почты 1', NULL, N'Львов', '2025-10-04'),\n(N'Без почты 2', NULL, N'Львов', '2025-10-05');",
+     "check": "SELECT Id, Name, Email FROM Customers ORDER BY Id;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s06-reviews-table",
+   "title": "Таблица отзывов",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Создай таблицу `Reviews` для отзывов покупателей:\n\n| Столбец | Правило |\n|---|---|\n| `Id` | целое, первичный ключ, выдается автоматически |\n| `ProductId` | обязательный, ссылается на `Products` |\n| `CustomerId` | обязательный, ссылается на `Customers` |\n| `Rating` | обязательный, целое от 1 до 5 |\n| `Comment` | необязательный текст до 500 символов (русские буквы тоже) |\n| `CreatedAt` | дата и время, если не указано, ставится текущее |\n\nОдин клиент может оставить на товар только **один** отзыв. Проверка вставит в таблицу правильные и неправильные отзывы и посмотрит, какие база примет.",
+   "starter": "CREATE TABLE Reviews (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    ProductId INT,\n    CustomerId INT,\n    Rating INT,\n    Comment NVARCHAR(MAX),\n    CreatedAt DATETIME2\n);\n",
+   "solution": "CREATE TABLE Reviews (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    ProductId INT NOT NULL REFERENCES Products(Id),\n    CustomerId INT NOT NULL REFERENCES Customers(Id),\n    Rating TINYINT NOT NULL CHECK (Rating BETWEEN 1 AND 5),\n    Comment NVARCHAR(500) NULL,\n    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(),\n    CONSTRAINT UQ_Reviews_Product_Customer UNIQUE (ProductId, CustomerId)\n);\n",
+   "alt": "CREATE TABLE Reviews (\n    Id INT NOT NULL IDENTITY(1,1),\n    ProductId INT NOT NULL,\n    CustomerId INT NOT NULL,\n    Rating INT NOT NULL,\n    Comment NVARCHAR(500),\n    CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_Reviews_CreatedAt DEFAULT (GETDATE()),\n    CONSTRAINT PK_Reviews PRIMARY KEY (Id),\n    CONSTRAINT FK_Reviews_Products FOREIGN KEY (ProductId) REFERENCES Products (Id),\n    CONSTRAINT FK_Reviews_Customers FOREIGN KEY (CustomerId) REFERENCES Customers (Id),\n    CONSTRAINT CK_Reviews_Rating CHECK (Rating >= 1 AND Rating <= 5)\n);\nCREATE UNIQUE INDEX UX_Reviews_Product_Customer ON Reviews (ProductId, CustomerId);\n",
+   "ordered": false,
+   "hints": [
+    "Ссылка на другую таблицу: `ProductId INT NOT NULL REFERENCES Products(Id)`.",
+    "Диапазон оценки: `CHECK (Rating BETWEEN 1 AND 5)`.",
+    "\"Один отзыв клиента на товар\" это `UNIQUE (ProductId, CustomerId)` на два столбца сразу.",
+    "Текущее время по умолчанию: `DEFAULT SYSDATETIME()`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "DECLARE @r TABLE (N INT, CaseName NVARCHAR(100), Result NVARCHAR(20));\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating, Comment) VALUES (1, 1, 5, N'Отлично'); INSERT INTO @r VALUES (1, N'обычный отзыв', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (1, N'обычный отзыв', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (2, 1, 4); INSERT INTO @r VALUES (2, N'без комментария', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (2, N'без комментария', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (3, 1, 6); INSERT INTO @r VALUES (3, N'оценка 6', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (3, N'оценка 6', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (4, 1, 0); INSERT INTO @r VALUES (4, N'оценка 0', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (4, N'оценка 0', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (1, 1, 3); INSERT INTO @r VALUES (5, N'второй отзыв того же клиента на товар', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (5, N'второй отзыв того же клиента на товар', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (1, 2, 3); INSERT INTO @r VALUES (6, N'отзыв другого клиента на тот же товар', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (6, N'отзыв другого клиента на тот же товар', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (99999, 1, 5); INSERT INTO @r VALUES (7, N'несуществующий товар', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (7, N'несуществующий товар', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (5, 99999, 5); INSERT INTO @r VALUES (8, N'несуществующий клиент', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (8, N'несуществующий клиент', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating) VALUES (6, 1, NULL); INSERT INTO @r VALUES (9, N'без оценки', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (9, N'без оценки', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Reviews (ProductId, CustomerId, Rating, Comment) VALUES (7, 1, 5, REPLICATE(N'я', 501)); INSERT INTO @r VALUES (10, N'комментарий 501 символ', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (10, N'комментарий 501 символ', N'отклонен'); END CATCH;\nINSERT INTO @r SELECT 11, N'дата заполнилась сама',\n    CASE WHEN NOT EXISTS (SELECT 1 FROM Reviews WHERE CreatedAt IS NULL) AND EXISTS (SELECT 1 FROM Reviews) THEN N'да' ELSE N'нет' END;\nINSERT INTO @r SELECT 12, N'Id выдается автоматически', CASE WHEN COLUMNPROPERTY(OBJECT_ID(N'Reviews'), N'Id', 'IsIdentity') = 1 THEN N'да' ELSE N'нет' END;\nSELECT N, CaseName, Result FROM @r ORDER BY N;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s06-min-stock",
+   "title": "Новый столбец в таблице",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Складу нужен минимальный остаток для каждого товара. Добавь в `Products` столбец `MinStock`: целое, обязательное, по умолчанию 10 (и у уже существующих товаров тоже 10), не может быть отрицательным.",
+   "starter": "ALTER TABLE Products\nADD MinStock INT NULL;\n",
+   "solution": "ALTER TABLE Products\nADD MinStock INT NOT NULL CONSTRAINT DF_Products_MinStock DEFAULT 10;\nGO\n\nALTER TABLE Products\nADD CONSTRAINT CK_Products_MinStock CHECK (MinStock >= 0);\n",
+   "alt": "ALTER TABLE Products ADD MinStock INT NOT NULL DEFAULT (10) CHECK (MinStock >= 0);\n",
+   "ordered": false,
+   "hints": [
+    "`ALTER TABLE Products ADD MinStock INT NOT NULL DEFAULT 10`: для обязательного столбца в непустой таблице нужен `DEFAULT`.",
+    "Проверку добавь отдельной командой `ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)` или прямо в объявлении столбца.",
+    "Если вторая команда ссылается на только что добавленный столбец, раздели их строкой `GO`: SQL Server разбирает весь пакет до выполнения."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "DECLARE @r TABLE (N INT, CaseName NVARCHAR(100), Result NVARCHAR(50));\nINSERT INTO @r SELECT 1, N'у старых товаров 10', CASE WHEN NOT EXISTS (SELECT 1 FROM Products WHERE MinStock <> 10 OR MinStock IS NULL) THEN N'да' ELSE N'нет' END;\nBEGIN TRY\n    INSERT INTO Products (Sku, Name, CategoryId, Price, CreatedAt) VALUES (N'CHK-1', N'Проверка', 7, 1, '2026-01-01');\n    INSERT INTO @r SELECT 2, N'новый товар без MinStock', CONCAT(N'принят, MinStock = ', MinStock) FROM Products WHERE Sku = N'CHK-1';\nEND TRY BEGIN CATCH INSERT INTO @r VALUES (2, N'новый товар без MinStock', N'отклонен'); END CATCH;\nBEGIN TRY\n    INSERT INTO Products (Sku, Name, CategoryId, Price, CreatedAt, MinStock) VALUES (N'CHK-2', N'Проверка', 7, 1, '2026-01-01', -1);\n    INSERT INTO @r VALUES (3, N'MinStock = -1', N'принят');\nEND TRY BEGIN CATCH INSERT INTO @r VALUES (3, N'MinStock = -1', N'отклонен'); END CATCH;\nBEGIN TRY\n    INSERT INTO Products (Sku, Name, CategoryId, Price, CreatedAt, MinStock) VALUES (N'CHK-3', N'Проверка', 7, 1, '2026-01-01', NULL);\n    INSERT INTO @r VALUES (4, N'MinStock = NULL', N'принят');\nEND TRY BEGIN CATCH INSERT INTO @r VALUES (4, N'MinStock = NULL', N'отклонен'); END CATCH;\nBEGIN TRY\n    UPDATE Products SET MinStock = 0 WHERE Sku = N'MLK-001';\n    INSERT INTO @r VALUES (5, N'MinStock = 0', N'принят');\nEND TRY BEGIN CATCH INSERT INTO @r VALUES (5, N'MinStock = 0', N'отклонен'); END CATCH;\nSELECT N, CaseName, Result FROM @r ORDER BY N;",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}
