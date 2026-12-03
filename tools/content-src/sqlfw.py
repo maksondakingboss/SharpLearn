@@ -56,7 +56,18 @@ class SqlModule:
                     lessons=self.lessons, problems=self.problems)
 
 
+def apply_videos():
+    from sql_videos import VIDEOS
+    for m in MODULES:
+        for l in m.lessons:
+            for anchor, vid, title, author, dur in VIDEOS.get(l['id'], []):
+                assert anchor in l['md'], f"{l['id']}: нет якоря видео {anchor!r}"
+                assert '|' not in title + author + dur
+                l['md'] = l['md'].replace(anchor, f'[[video:{vid}|{title}|{author}|{dur}]]\n\n{anchor}', 1)
+
+
 def write_all():
+    apply_videos()
     os.makedirs(OUT_DIR, exist_ok=True)
     for f in os.listdir(OUT_DIR):
         if re.match(r'\d\d-.*\.json$', f): os.remove(os.path.join(OUT_DIR, f))
