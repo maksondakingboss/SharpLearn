@@ -42,7 +42,7 @@
      "url": "https://refactoring.guru/ru/design-patterns/decorator"
     }
    ],
-   "starter": null,
+   "starter": "var items = new List<(decimal Price, int Qty)> { (100m, 2), (50m, 1) };\n\nvar calc = new PriceCalculator(new RegularPricing());\nConsole.WriteLine(calc.Calculate(items));        // 250\ncalc.SetStrategy(new BlackFridayPricing());\nConsole.WriteLine(calc.Calculate(items));        // 175.0\n\npublic interface IPricingStrategy { decimal Apply(decimal subtotal); }\n\npublic class RegularPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal) => subtotal;\n}\n\npublic class BlackFridayPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal) => subtotal * 0.7m;\n}\n\npublic class PriceCalculator\n{\n    private IPricingStrategy _strategy;\n    public PriceCalculator(IPricingStrategy strategy) => _strategy = strategy;\n    public void SetStrategy(IPricingStrategy strategy) => _strategy = strategy;\n    public decimal Calculate(IEnumerable<(decimal Price, int Qty)> items) => _strategy.Apply(items.Sum(i => i.Price * i.Qty));\n}\n",
    "leetcode": []
   }
  ],

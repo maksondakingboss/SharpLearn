@@ -500,7 +500,7 @@ function setPanel(kind) {
     stdin.placeholder = 'Входные данные для запуска (то, что прочитает Console.ReadLine)';
   }
   $('#tab-output').innerHTML = `<div class="placeholder">${kind === 'ex' ? 'Нажми &laquo;Проверить тестами&raquo; (Ctrl+Shift+Enter)' : 'Нажми &laquo;Запустить&raquo; (Ctrl+Enter)'}</div>`;
-  $('#tab-judge').innerHTML = '<div class="placeholder">Нажми &laquo;Отправить&raquo;, чтобы проверить решение на всех тестах</div>';
+  $('#tab-judge').innerHTML = `<div class="placeholder">Нажми &laquo;${kind === 'ex' ? 'Проверить тестами' : 'Отправить'}&raquo;, чтобы проверить решение на всех тестах</div>`;
 }
 
 // ---------------------------------------------------------------- Главная

@@ -25,7 +25,7 @@
      "url": "https://metanit.com/sharp/tutorial/3.47.php"
     }
    ],
-   "starter": null,
+   "starter": "var deliveries = new List<Delivery> { new Courier(), new Post() };\nforeach (var d in deliveries)\n    Console.WriteLine($\"{d.GetType().Name}: {d.Cost(3)}\");\n\nobject[] items = { new Milk(42m, 1.0), \"просто строка\", new Milk(30m, 0.5) };\ndouble weight = 0;\nforeach (var item in items)\n    if (item is IWeighted w) weight += w.WeightKg;\nConsole.WriteLine($\"Общий вес: {weight} кг\");\n\npublic abstract class Delivery\n{\n    public decimal Cost(double weightKg) => Math.Max(MinCost, BaseCost(weightKg));\n    protected abstract decimal BaseCost(double weightKg);\n    protected virtual decimal MinCost => 0m;\n}\n\npublic class Courier : Delivery\n{\n    protected override decimal BaseCost(double kg) => 80m + 10m * (decimal)kg;\n}\n\npublic class Post : Delivery\n{\n    protected override decimal BaseCost(double kg) => 30m + 5m * (decimal)kg;\n    protected override decimal MinCost => 50m;\n}\n\npublic interface IWeighted { double WeightKg { get; } }\n\npublic class Milk : IWeighted\n{\n    public decimal Price { get; }\n    public double WeightKg { get; }\n    public Milk(decimal price, double weightKg) { Price = price; WeightKg = weightKg; }\n}\n",
    "leetcode": []
   },
   {
@@ -42,7 +42,7 @@
      "url": "https://metanit.com/sharp/patterns/5.1.php"
     }
    ],
-   "starter": null,
+   "starter": "var cart = new Cart();\ncart.Add(\"milk\", 40m, 5);\ncart.Add(\"bread\", 20m, 2);\n\nvar checkout = new Checkout(new IDiscountRule[] { new PercentOverThreshold(200m, 10m) });\nConsole.WriteLine(checkout.Total(cart));   // 216\n\n// Новая акция это новый класс, Checkout не меняется\nvar withCoupon = new Checkout(new IDiscountRule[] { new PercentOverThreshold(200m, 10m), new FixedCoupon(50m) });\nConsole.WriteLine(withCoupon.Total(cart)); // 166\n\npublic class Cart\n{\n    private readonly List<(string Sku, decimal Price, int Qty)> _lines = new();\n    public void Add(string sku, decimal price, int qty) => _lines.Add((sku, price, qty));\n    public decimal Subtotal => _lines.Sum(l => l.Price * l.Qty);\n}\n\npublic interface IDiscountRule { decimal GetDiscount(Cart cart); }\n\npublic class PercentOverThreshold : IDiscountRule\n{\n    private readonly decimal _threshold, _percent;\n    public PercentOverThreshold(decimal threshold, decimal percent) { _threshold = threshold; _percent = percent; }\n    public decimal GetDiscount(Cart cart) => cart.Subtotal >= _threshold ? cart.Subtotal * _percent / 100m : 0m;\n}\n\npublic class FixedCoupon : IDiscountRule\n{\n    private readonly decimal _amount;\n    public FixedCoupon(decimal amount) => _amount = amount;\n    public decimal GetDiscount(Cart cart) => _amount;\n}\n\npublic class Checkout\n{\n    private readonly List<IDiscountRule> _rules;\n    public Checkout(IEnumerable<IDiscountRule> rules) => _rules = rules.ToList();\n    public decimal Total(Cart cart) => Math.Max(0m, cart.Subtotal - _rules.Sum(r => r.GetDiscount(cart)));\n}\n",
    "leetcode": []
   },
   {
@@ -59,7 +59,7 @@
      "url": "https://learn.microsoft.com/ru-ru/dotnet/core/extensions/dependency-injection"
     }
    ],
-   "starter": null,
+   "starter": "var repo = new InMemoryStockRepository();\nrepo.SetQuantity(\"A1\", 10);\nvar service = new StockService(repo, new ConsoleNotifier(), lowStockThreshold: 5);\n\nConsole.WriteLine(service.Ship(\"A1\", 7));     // True, и придет уведомление\nConsole.WriteLine(repo.GetQuantity(\"A1\"));    // 3\n\npublic interface IStockRepository\n{\n    int GetQuantity(string sku);\n    void SetQuantity(string sku, int qty);\n}\n\npublic interface INotifier { void Send(string to, string message); }\n\npublic class InMemoryStockRepository : IStockRepository\n{\n    private readonly Dictionary<string, int> _stock = new();\n    public int GetQuantity(string sku) => _stock.GetValueOrDefault(sku);\n    public void SetQuantity(string sku, int qty) => _stock[sku] = qty;\n}\n\npublic class ConsoleNotifier : INotifier\n{\n    public void Send(string to, string message) => Console.WriteLine($\"[письмо для {to}] {message}\");\n}\n\npublic class StockService\n{\n    private readonly IStockRepository _repo;\n    private readonly INotifier _notifier;\n    private readonly int _threshold;\n\n    public StockService(IStockRepository repo, INotifier notifier, int lowStockThreshold)\n    {\n        _repo = repo;\n        _notifier = notifier;\n        _threshold = lowStockThreshold;\n    }\n\n    public bool Ship(string sku, int qty)\n    {\n        int left = _repo.GetQuantity(sku) - qty;\n        if (left < 0) return false;\n        _repo.SetQuantity(sku, left);\n        if (left < _threshold) _notifier.Send(\"manager@sklad\", $\"Мало товара {sku}: осталось {left}\");\n        return true;\n    }\n}\n",
    "leetcode": []
   }
  ],

@@ -55,7 +55,7 @@
      "url": "https://metanit.com/sharp/tutorial/4.11.php"
     }
    ],
-   "starter": null,
+   "starter": "foreach (var x in Evens(10)) Console.Write(x + \" \");\nConsole.WriteLine();\n\n// Бесконечная последовательность не зависает: элементы считаются по запросу\nforeach (var n in Naturals().Where(x => x % 7 == 0).Take(3))\n    Console.WriteLine(n);\n\nstatic IEnumerable<int> Evens(int limit)\n{\n    for (int i = 0; i < limit; i += 2)\n    {\n        Console.Write(\"[считаю] \");\n        yield return i;\n    }\n}\n\nstatic IEnumerable<int> Naturals()\n{\n    int i = 1;\n    while (true) yield return i++;\n}\n",
    "leetcode": [
     {
      "num": 284,

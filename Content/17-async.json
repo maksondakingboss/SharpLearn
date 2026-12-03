@@ -21,7 +21,7 @@
      "url": "https://metanit.com/sharp/tutorial/13.3.php"
     }
    ],
-   "starter": null,
+   "starter": "var checker = new StockChecker(new FakeApi());\nConsole.WriteLine(\"Запрос ушел...\");\nConsole.WriteLine(await checker.DescribeAsync(\"A1\"));\nConsole.WriteLine(await checker.DescribeAsync(\"B2\"));\n\npublic interface IStockApi { Task<int> GetStockAsync(string sku); }\n\npublic class FakeApi : IStockApi\n{\n    public async Task<int> GetStockAsync(string sku)\n    {\n        await Task.Delay(300);                 // имитация сетевого запроса\n        return sku == \"A1\" ? 5 : 0;\n    }\n}\n\npublic class StockChecker\n{\n    private readonly IStockApi _api;\n    public StockChecker(IStockApi api) => _api = api;\n\n    public async Task<string> DescribeAsync(string sku)\n    {\n        int qty = await _api.GetStockAsync(sku);\n        return qty > 0 ? $\"{sku}: {qty} шт.\" : $\"{sku}: нет в наличии\";\n    }\n}\n",
    "leetcode": []
   },
   {
@@ -38,7 +38,7 @@
      "url": "https://learn.microsoft.com/ru-ru/dotnet/standard/threading/cancellation-in-managed-threads"
     }
    ],
-   "starter": null,
+   "starter": "using System.Diagnostics;\n\nstring[] skus = { \"A1\", \"B2\", \"C3\", \"D4\", \"E5\" };\n\nvar sw = Stopwatch.StartNew();\nint total = 0;\nforeach (var sku in skus) total += await GetStockAsync(sku);       // по очереди\nConsole.WriteLine($\"По очереди: {total} за {sw.ElapsedMilliseconds} мс\");\n\nsw.Restart();\nint[] all = await Task.WhenAll(skus.Select(GetStockAsync));         // одновременно\nConsole.WriteLine($\"Одновременно: {all.Sum()} за {sw.ElapsedMilliseconds} мс\");\n\nusing var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));\ntry\n{\n    await Task.Delay(1000, cts.Token);\n}\ncatch (OperationCanceledException)\n{\n    Console.WriteLine(\"Отменено по таймауту\");\n}\n\nstatic async Task<int> GetStockAsync(string sku)\n{\n    await Task.Delay(200);\n    return sku.Length;\n}\n",
    "leetcode": []
   },
   {
@@ -51,7 +51,7 @@
      "url": "https://learn.microsoft.com/ru-ru/archive/msdn-magazine/2013/march/async-await-best-practices-in-asynchronous-programming"
     }
    ],
-   "starter": null,
+   "starter": "// Ошибка из async Task ловится обычным try/catch вокруг await\ntry\n{\n    await SaveAsync(\"bad\");\n}\ncatch (InvalidOperationException ex)\n{\n    Console.WriteLine($\"Поймали: {ex.Message}\");\n}\n\n// Забытый await: работа ушла \"в фон\", и следующая строка выполнится раньше\nvar task = SaveAsync(\"A1\");\nConsole.WriteLine(\"Эта строка напечатается до сохранения\");\nawait task;\n\nstatic async Task SaveAsync(string sku)\n{\n    await Task.Delay(100);\n    if (sku == \"bad\") throw new InvalidOperationException(\"не удалось сохранить\");\n    Console.WriteLine($\"Сохранено: {sku}\");\n}\n",
    "leetcode": []
   }
  ],

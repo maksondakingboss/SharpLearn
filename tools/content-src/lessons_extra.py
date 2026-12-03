@@ -83,6 +83,7 @@ VIDEOS = {
 
 
 from video_meta import DUR
+from lesson_starters import STARTERS
 
 
 MEDIUM_OK = {155, 284}
@@ -107,6 +108,8 @@ def apply(modules):
                 assert '|' not in title + author + dur
                 md = md.replace(anchor, f'[[video:{vid}|{title}|{author}|{dur}]]\n\n{anchor}', 1)
             l['md'] = md
+            if l['id'] in STARTERS:
+                l['starter'] = STARTERS[l['id']]
             l['leetcode'] = refs
     assert len(used) >= 34, len(used)
     print('меток LeetCode:', len(used), 'видео:', sum(len(v) for v in VIDEOS.values()))

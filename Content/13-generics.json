@@ -17,7 +17,7 @@
      "url": "https://metanit.com/sharp/tutorial/3.12.php"
     }
    ],
-   "starter": null,
+   "starter": "var shelf = new Shelf<string>(capacity: 2);\nConsole.WriteLine(shelf.Put(\"молоко\"));\nConsole.WriteLine(shelf.Put(\"хлеб\"));\nConsole.WriteLine(shelf.Put(\"сыр\"));      // False: полка полна\nConsole.WriteLine(shelf.Take(0));\n\nConsole.WriteLine(First(new[] { 3, 1, 2 }));     // T = int\nConsole.WriteLine(First(new[] { \"a\", \"b\" }));    // T = string\n\nstatic T First<T>(T[] items) => items[0];\n\npublic class Shelf<T>\n{\n    private readonly List<T> _items = new();\n    private readonly int _capacity;\n\n    public Shelf(int capacity) => _capacity = capacity;\n\n    public bool Put(T item)\n    {\n        if (_items.Count >= _capacity) return false;\n        _items.Add(item);\n        return true;\n    }\n\n    public T Take(int index) => _items[index];\n}\n",
    "leetcode": [
     {
      "num": 225,
