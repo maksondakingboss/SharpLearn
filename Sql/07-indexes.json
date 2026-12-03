@@ -1,0 +1,190 @@
+{
+ "id": "s07",
+ "title": "Индексы и планы выполнения",
+ "description": "Как работает индекс, составные и покрывающие индексы, SARGable-запросы",
+ "lessons": [
+  {
+   "id": "s07-l1",
+   "title": "Индексы",
+   "md": "Найти в толстом справочнике фамилию \"Петренко\" можно двумя способами: листать все страницы подряд или открыть\nалфавитный указатель в конце книги. **Индекс** в базе данных это и есть такой указатель: отсортированная копия\nнекоторых столбцов со ссылками на строки.\n\nБез индекса базе приходится читать всю таблицу (**scan**). С подходящим индексом она находит нужное место сразу\n(**seek**), как по алфавиту. На таблице в миллион строк это разница между секундами и миллисекундами.\n\n## Кластерный и некластерный\n\n* **Кластерный индекс** определяет, в каком порядке лежат сами строки таблицы. Он один на таблицу, обычно это первичный ключ.\n* **Некластерный индекс** это отдельная структура (сбалансированное дерево, B-tree): значения ключа плюс ссылка на строку.\n  Их может быть много.\n\n```sql\nCREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);\n```\n\nТеперь `WHERE CustomerId = 7` найдет заказы клиента без чтения всей таблицы. Индексы обычно создают на\n**внешних ключах** и на столбцах, по которым часто фильтруют, соединяют или сортируют.\n\n## Составной индекс: порядок важен\n\n```sql\nCREATE INDEX IX_Orders_Status_Date ON Orders (Status, OrderDate);\n```\n\nИндекс отсортирован сначала по `Status`, внутри статуса по `OrderDate`, как телефонная книга по фамилии, потом по имени.\nОн помогает запросам по `Status` и по `Status + OrderDate`, но **не** помогает запросу только по `OrderDate`\n(в книге нельзя быстро найти всех \"Иванов\" без фамилии). Правило: сначала столбцы с условием равенства, потом с диапазоном.\n\n## Покрывающий индекс: INCLUDE\n\nЕсли в индексе есть **все** столбцы запроса, база вообще не обращается к таблице:\n\n```sql\nCREATE INDEX IX_Orders_Status_Date ON Orders (Status, OrderDate) INCLUDE (CustomerId);\n\nSELECT OrderDate, CustomerId FROM Orders WHERE Status = N'paid' AND OrderDate >= '2025-10-01';\n```\n\n`INCLUDE` кладет столбец в листья индекса без участия в сортировке.\n\n## Уникальный и фильтрованный индекс\n\n```sql\nCREATE UNIQUE INDEX UX_Customers_Email ON Customers (Email) WHERE Email IS NOT NULL;\n```\n\nТакой индекс запрещает повтор почты, но разрешает сколько угодно клиентов без почты (обычный `UNIQUE` пустил бы только один `NULL`).\n\n## Цена индексов\n\nИндекс ускоряет чтение, но **замедляет запись**: каждый `INSERT`, `UPDATE`, `DELETE` обновляет все индексы таблицы,\nи они занимают место. Поэтому индексы создают под реальные запросы, а не на все столбцы подряд.\n\n> **Частая ошибка новичка.** \"Сделаем индекс на каждый столбец\". Индекс на `IsActive` (два значения) почти бесполезен:\n> половину таблицы все равно читать. Индекс полезен, когда условие отбирает малую часть строк.\n\n## Проверь себя\n\nЕсть индекс `(Status, OrderDate)`. Поможет ли он запросу `WHERE OrderDate = '2025-10-05'`?\n\n<details><summary>Ответ</summary>\n\nПочти нет: индекс отсортирован сначала по статусу, и даты одного дня разбросаны по разным статусам. Нужен индекс,\nгде `OrderDate` первый.\n\n</details>",
+   "starter": "CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);\n\nSELECT i.name, c.name AS column_name\nFROM sys.indexes i\nJOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id\nJOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id\nWHERE i.object_id = OBJECT_ID(N'Orders');",
+   "links": [
+    {
+     "title": "Microsoft Learn: руководство по индексам",
+     "url": "https://learn.microsoft.com/ru-ru/sql/relational-databases/sql-server-index-design-guide"
+    },
+    {
+     "title": "Microsoft Learn: CREATE INDEX",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/create-index-transact-sql"
+    },
+    {
+     "title": "METANIT: индексы",
+     "url": "https://metanit.com/sql/sqlserver/2.9.php"
+    }
+   ]
+  },
+  {
+   "id": "s07-l2",
+   "title": "Планы выполнения и SARGable-запросы",
+   "md": "Ты пишешь, **что** нужно получить, а **как** это сделать, решает оптимизатор: в каком порядке соединять таблицы,\nкакой индекс взять, читать все или искать. Его решение называется **планом выполнения**.\n\n## Как посмотреть план\n\nВ SQL Server Management Studio или Azure Data Studio есть кнопки \"Estimated Execution Plan\" и \"Include Actual Execution Plan\".\nВ плане ищи:\n\n* **Index Seek**: поиск по индексу, хорошо;\n* **Index Scan / Table Scan / Clustered Index Scan**: чтение всего, на больших таблицах плохо;\n* **Key Lookup**: индекс нашел строку, но за недостающими столбцами пришлось идти в таблицу (лечится `INCLUDE`).\n\nСколько страниц прочитано, покажет:\n\n```sql\nSET STATISTICS IO ON;\nSELECT * FROM Orders WHERE CustomerId = 7;\n-- во вкладке Messages: Table 'Orders'. Scan count 1, logical reads ...\n```\n\n## SARGable: условие, с которым индекс работает\n\nSARGable (Search ARGument able) значит \"условие можно использовать для поиска по индексу\". Главное правило:\n**не применяй функцию к столбцу** в `WHERE`.\n\n| Плохо (scan) | Хорошо (seek) |\n|---|---|\n| `WHERE YEAR(OrderDate) = 2025` | `WHERE OrderDate >= '2025-01-01' AND OrderDate < '2026-01-01'` |\n| `WHERE LEFT(Sku, 3) = N'TLS'` | `WHERE Sku LIKE N'TLS%'` |\n| `WHERE Price * 1.2 > 100` | `WHERE Price > 100 / 1.2` |\n| `WHERE ISNULL(Email, '') = ''` | `WHERE Email IS NULL OR Email = ''` |\n| `WHERE Name LIKE N'%сок%'` | (полнотекстовый поиск; с `%` в начале индекс не поможет) |\n\nПочему: индекс отсортирован по значениям столбца, а не по `YEAR(столбца)`. Чтобы вычислить функцию, базе приходится\nпройти все строки.\n\nОбрати внимание на диапазон дат: `< '2026-01-01'`, а не `<= '2025-12-31'`. Для `DATETIME2` второе потеряло бы\nсобытия 31 декабря после полуночи.\n\n## Неявное преобразование типов\n\nЕсли столбец `NVARCHAR`, а сравниваешь с числом (`WHERE Sku = 123`), база преобразует **каждое значение столбца**,\nи индекс не используется. Сравнивай с литералом того же типа: `N'123'`. Та же проблема бывает, когда приложение\nпередает параметр не того типа (в EF Core и ADO.NET это частый источник медленных запросов).\n\n> **Частая ошибка новичка.** Думать, что `SELECT *` ничего не стоит. Лишние столбцы мешают индексу покрыть запрос,\n> и база делает Key Lookup на каждую строку.\n\n## Проверь себя\n\nПерепиши условие `WHERE MONTH(OrderDate) = 10 AND YEAR(OrderDate) = 2025` так, чтобы оно было SARGable.\n\n<details><summary>Ответ</summary>\n\n`WHERE OrderDate >= '2025-10-01' AND OrderDate < '2025-11-01'`.\n\n</details>",
+   "starter": "SET STATISTICS IO ON;\n\n-- Сравни сообщения (вкладка вывода) для двух запросов\nSELECT Id, OrderDate FROM Orders WHERE YEAR(OrderDate) = 2025 AND MONTH(OrderDate) = 10;\nSELECT Id, OrderDate FROM Orders WHERE OrderDate >= '2025-10-01' AND OrderDate < '2025-11-01';",
+   "links": [
+    {
+     "title": "Microsoft Learn: планы выполнения",
+     "url": "https://learn.microsoft.com/ru-ru/sql/relational-databases/performance/execution-plans"
+    },
+    {
+     "title": "Microsoft Learn: SET STATISTICS IO",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/set-statistics-io-transact-sql"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s07-index-fk",
+   "title": "Индекс на внешний ключ",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Заказы клиента часто ищут по `CustomerId`. Создай некластерный индекс с именем `IX_Orders_CustomerId` по этому столбцу.",
+   "starter": "-- Создай индекс IX_Orders_CustomerId\n",
+   "solution": "CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);\n",
+   "alt": "CREATE NONCLUSTERED INDEX IX_Orders_CustomerId ON dbo.Orders (CustomerId ASC);\n",
+   "ordered": false,
+   "hints": [
+    "`CREATE INDEX имя ON таблица (столбец);`"
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT i.name AS IndexName, i.is_unique AS IsUnique, i.has_filter AS HasFilter,\n       c.name AS ColumnName, ic.key_ordinal AS KeyOrder, ic.is_included_column AS Included\nFROM sys.indexes i\nJOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id\nJOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id\nWHERE i.object_id = OBJECT_ID(N'Orders') AND i.type = 2 AND i.is_unique_constraint = 0\nORDER BY i.name, ic.is_included_column, ic.key_ordinal, c.name;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s07-covering-index",
+   "title": "Покрывающий индекс под запрос",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Отчет менеджера постоянно выполняет запрос\n\n```sql\nSELECT OrderDate, CustomerId\nFROM Orders\nWHERE Status = N'paid' AND OrderDate >= '2025-10-01';\n```\n\nСоздай индекс `IX_Orders_Status_OrderDate`, который позволяет выполнить этот запрос **только по индексу**: ключ из столбцов условия в правильном порядке (сначала равенство, потом диапазон), остальные столбцы запроса добавь в `INCLUDE`.",
+   "starter": "CREATE INDEX IX_Orders_Status_OrderDate ON Orders (OrderDate, Status);\n",
+   "solution": "CREATE INDEX IX_Orders_Status_OrderDate ON Orders (Status, OrderDate) INCLUDE (CustomerId);\n",
+   "alt": "CREATE NONCLUSTERED INDEX IX_Orders_Status_OrderDate ON dbo.Orders (Status ASC, OrderDate ASC) INCLUDE (CustomerId) WITH (FILLFACTOR = 90);\n",
+   "ordered": false,
+   "hints": [
+    "В ключе сначала столбец с равенством (`Status`), потом с диапазоном (`OrderDate`).",
+    "Столбец, который только выводится, кладется в `INCLUDE (...)`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT i.name AS IndexName, i.is_unique AS IsUnique, i.has_filter AS HasFilter,\n       c.name AS ColumnName, ic.key_ordinal AS KeyOrder, ic.is_included_column AS Included\nFROM sys.indexes i\nJOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id\nJOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id\nWHERE i.object_id = OBJECT_ID(N'Orders') AND i.type = 2 AND i.is_unique_constraint = 0\nORDER BY i.name, ic.is_included_column, ic.key_ordinal, c.name;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s07-sargable-dates",
+   "title": "Заказы за октябрь без функций над датой",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Выведи `Id` и `OrderDate` **не отмененных** заказов за октябрь 2025 года, сортировка по дате и `Id`. Условие должно позволять использовать индекс по `OrderDate`: функции `YEAR`, `MONTH`, `DATEPART`, `FORMAT`, `CONVERT` и `CAST` в решении запрещены. Используй диапазон дат.",
+   "starter": "SELECT Id, OrderDate\nFROM Orders\nWHERE YEAR(OrderDate) = 2025 AND MONTH(OrderDate) = 10\n  AND Status <> N'cancelled'\nORDER BY OrderDate, Id;\n",
+   "solution": "SELECT Id, OrderDate\nFROM Orders\nWHERE OrderDate >= '2025-10-01' AND OrderDate < '2025-11-01'\n  AND Status <> N'cancelled'\nORDER BY OrderDate, Id;\n",
+   "alt": "SELECT Id, OrderDate\nFROM Orders\nWHERE OrderDate BETWEEN '2025-10-01' AND '2025-10-31' AND Status IN (N'new', N'paid', N'shipped')\nORDER BY OrderDate, Id;\n",
+   "ordered": true,
+   "hints": [
+    "Октябрь это даты не раньше 1 октября и **раньше** 1 ноября.",
+    "Литерал даты: `'2025-10-01'`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [
+    {
+     "pattern": "\\b(YEAR|MONTH|DATEPART|DATENAME|FORMAT|CONVERT|CAST|EOMONTH)\\s*\\(",
+     "message": "Функция над датой мешает индексу: перепиши условие диапазоном `OrderDate >= ... AND OrderDate < ...`."
+    }
+   ],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Границы месяца",
+     "setup": "INSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES\n(1, 1, '2025-09-30', N'new'), (1, 1, '2025-10-01', N'new'), (2, 1, '2025-10-31', N'paid'), (2, 1, '2025-11-01', N'paid');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s07-sargable-prefix",
+   "title": "Поиск по началу артикула",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Выведи `Sku` и `Name` товаров, артикул которых начинается на `TLS`, сортировка по артикулу. Функции `LEFT`, `SUBSTRING`, `CHARINDEX` и `PATINDEX` запрещены: используй условие, с которым работает индекс по `Sku`.",
+   "starter": "SELECT Sku, Name\nFROM Products\nWHERE LEFT(Sku, 3) = N'TLS'\nORDER BY Sku;\n",
+   "solution": "SELECT Sku, Name\nFROM Products\nWHERE Sku LIKE N'TLS%'\nORDER BY Sku;\n",
+   "alt": "SELECT Sku, Name\nFROM Products\nWHERE Sku >= N'TLS' AND Sku < N'TLT'\nORDER BY Sku;\n",
+   "ordered": true,
+   "hints": [
+    "`LIKE` с шаблоном, у которого `%` только в конце, умеет искать по индексу."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [
+    {
+     "pattern": "\\b(LEFT|SUBSTRING|CHARINDEX|PATINDEX|RIGHT)\\s*\\(",
+     "message": "Функция над столбцом мешает индексу: используй `LIKE N'TLS%'`."
+    }
+   ],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Похожие артикулы",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'TLS-100', N'Уровень', 9, 5, 120.00, 0.300, 1, '2025-06-01'),\n       (N'XTLS-01', N'Не инструмент', 7, NULL, 10.00, NULL, 1, '2025-06-01'),\n       (N'TL-01', N'Тоже не он', 7, NULL, 10.00, NULL, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s07-unique-email",
+   "title": "Уникальная почта, но пустая разрешена",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Сделай так, чтобы два клиента не могли иметь одинаковую почту, но клиентов **без почты** (`NULL`) могло быть сколько угодно. Обычный `UNIQUE` не подойдет: в SQL Server он пропускает только один `NULL`. Создай уникальный фильтрованный индекс `UX_Customers_Email`.",
+   "starter": "ALTER TABLE Customers ADD CONSTRAINT UX_Customers_Email UNIQUE (Email);\n",
+   "solution": "CREATE UNIQUE INDEX UX_Customers_Email ON Customers (Email) WHERE Email IS NOT NULL;\n",
+   "alt": "CREATE UNIQUE NONCLUSTERED INDEX UX_Customers_Email ON dbo.Customers (Email ASC) WHERE (Email IS NOT NULL);\n",
+   "ordered": false,
+   "hints": [
+    "`CREATE UNIQUE INDEX ... ON ... (Email) WHERE Email IS NOT NULL;`",
+    "Заготовка с `UNIQUE` не даст добавить второго клиента без почты: проверь сам в песочнице."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "DECLARE @r TABLE (N INT, CaseName NVARCHAR(100), Result NVARCHAR(20));\nBEGIN TRY INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Без почты A', NULL, NULL, '2026-01-01'), (N'Без почты B', NULL, NULL, '2026-01-01');\n    INSERT INTO @r VALUES (1, N'два клиента без почты', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (1, N'два клиента без почты', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Новый', N'new@mail.ua', NULL, '2026-01-01');\n    INSERT INTO @r VALUES (2, N'новая почта', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (2, N'новая почта', N'отклонен'); END CATCH;\nBEGIN TRY INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Двойник', N'client1@mail.ua', NULL, '2026-01-01');\n    INSERT INTO @r VALUES (3, N'повтор почты', N'принят'); END TRY\nBEGIN CATCH INSERT INTO @r VALUES (3, N'повтор почты', N'отклонен'); END CATCH;\nINSERT INTO @r SELECT 4, N'это индекс (не ограничение)', CASE WHEN EXISTS (\n    SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Customers') AND name = N'UX_Customers_Email'\n      AND is_unique = 1 AND has_filter = 1) THEN N'да' ELSE N'нет' END;\nSELECT N, CaseName, Result FROM @r ORDER BY N;",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

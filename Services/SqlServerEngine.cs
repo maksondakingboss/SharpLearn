@@ -204,9 +204,14 @@ EXEC sp_executesql @sql;", ct);
                 }
                 catch (SqlException e)
                 {
-                    res.Error = e.Errors.Count > 0 ? e.Errors[0].Message : e.Message;
-                    res.ErrorLine = e.LineNumber > 0 ? startLine + e.LineNumber - 1 : null;
-                    break;
+                    // Как в SSMS: ошибка прерывает текущий пакет, следующие пакеты (после GO) выполняются.
+                    // В ответ попадает первая ошибка, и шаг все равно считается неуспешным.
+                    if (res.Error == null)
+                    {
+                        res.Error = e.Errors.Count > 0 ? e.Errors[0].Message : e.Message;
+                        res.ErrorLine = e.LineNumber > 0 ? startLine + e.LineNumber - 1 : null;
+                    }
+                    else res.Messages.Add("Ошибка: " + (e.Errors.Count > 0 ? e.Errors[0].Message : e.Message));
                 }
             }
         }

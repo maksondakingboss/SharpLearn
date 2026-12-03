@@ -1,0 +1,227 @@
+{
+ "id": "s09",
+ "title": "Представления, функции, процедуры, триггеры",
+ "description": "VIEW, скалярные и табличные функции, хранимые процедуры, триггеры",
+ "lessons": [
+  {
+   "id": "s09-l1",
+   "title": "Представления и функции",
+   "md": "Один и тот же запрос \"активные товары с категорией\" нужен в пяти отчетах. Копировать его в пять мест плохо:\nпри изменении правил придется править везде. SQL Server позволяет сохранить запрос в базе и дать ему имя.\n\n## Представление (VIEW)\n\n```sql\nCREATE VIEW dbo.ActiveProducts AS\nSELECT p.Sku, p.Name, c.Name AS Category, p.Price\nFROM Products p\nJOIN Categories c ON c.Id = p.CategoryId\nWHERE p.IsActive = 1;\nGO\n\nSELECT * FROM dbo.ActiveProducts WHERE Price < 50;\n```\n\nПредставление это **сохраненный запрос**, а не копия данных: при каждом обращении он выполняется заново и видит\nактуальные строки. С ним работают как с таблицей. Внутри представления нельзя `ORDER BY` (без `TOP`):\nсортируют там, где читают.\n\n`CREATE VIEW`, `CREATE FUNCTION`, `CREATE PROCEDURE` и `CREATE TRIGGER` должны быть **первой командой в пакете**,\nпоэтому перед ними и после них ставят `GO`. Изменить объект можно через `CREATE OR ALTER`.\n\n## Скалярная функция\n\nВозвращает одно значение:\n\n```sql\nCREATE OR ALTER FUNCTION dbo.OrderTotal (@OrderId INT)\nRETURNS DECIMAL(12, 2)\nAS\nBEGIN\n    DECLARE @total DECIMAL(12, 2);\n    SELECT @total = SUM(Quantity * UnitPrice) FROM OrderItems WHERE OrderId = @OrderId;\n    RETURN ISNULL(@total, 0);\nEND;\nGO\n\nSELECT Id, dbo.OrderTotal(Id) AS Total FROM Orders;\n```\n\nСхему (`dbo.`) у функций указывать обязательно. Скалярная функция вызывается **для каждой строки**, поэтому на больших\nтаблицах она бывает медленной.\n\n## Табличная функция\n\nВозвращает таблицу и принимает параметры, \"представление с параметрами\":\n\n```sql\nCREATE OR ALTER FUNCTION dbo.LowStock (@Threshold INT)\nRETURNS TABLE\nAS\nRETURN (\n    SELECT s.WarehouseId, p.Sku, s.Quantity\n    FROM Stock s JOIN Products p ON p.Id = s.ProductId\n    WHERE s.Quantity < @Threshold\n);\nGO\n\nSELECT * FROM dbo.LowStock(10);\n```\n\nТакая встроенная (inline) табличная функция работает быстро: оптимизатор подставляет ее текст в запрос.\n\n> **Частая ошибка новичка.** Сделать `SELECT ... INTO NewTable` вместо представления. Получится копия данных\n> на момент создания, которая не обновляется.\n\n## Проверь себя\n\nПочему у представления нельзя написать `ORDER BY` внутри?\n\n<details><summary>Ответ</summary>\n\nПредставление это набор строк, как таблица, а у таблицы нет порядка. Порядок задают в запросе, который читает\nпредставление.\n\n</details>",
+   "starter": "CREATE OR ALTER FUNCTION dbo.LowStock (@Threshold INT)\nRETURNS TABLE\nAS\nRETURN (\n    SELECT s.WarehouseId, p.Sku, s.Quantity\n    FROM Stock s JOIN Products p ON p.Id = s.ProductId\n    WHERE s.Quantity < @Threshold\n);\nGO\n\nSELECT * FROM dbo.LowStock(10) ORDER BY WarehouseId, Sku;",
+   "links": [
+    {
+     "title": "Microsoft Learn: CREATE VIEW",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/create-view-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: CREATE FUNCTION",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/create-function-transact-sql"
+    },
+    {
+     "title": "METANIT: представления",
+     "url": "https://metanit.com/sql/sqlserver/7.1.php"
+    }
+   ]
+  },
+  {
+   "id": "s09-l2",
+   "title": "Хранимые процедуры",
+   "md": "Оприходование товара это несколько шагов: проверить количество, обновить остаток или создать строку, записать в журнал.\nЕсли эту логику повторяет каждое приложение, где-нибудь забудут журнал. **Хранимая процедура** хранит такую\nпоследовательность в базе, а приложения просто ее вызывают.\n\n```sql\nCREATE OR ALTER PROCEDURE dbo.ReceiveStock\n    @WarehouseId INT,\n    @ProductId INT,\n    @Qty INT\nAS\nBEGIN\n    SET NOCOUNT ON;          -- не отправлять сообщения \"затронуто строк\"\n    SET XACT_ABORT ON;\n\n    IF @Qty <= 0\n        THROW 50001, N'Количество должно быть больше нуля', 1;\n\n    BEGIN TRANSACTION;\n    UPDATE Stock SET Quantity = Quantity + @Qty WHERE WarehouseId = @WarehouseId AND ProductId = @ProductId;\n    IF @@ROWCOUNT = 0\n        INSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (@WarehouseId, @ProductId, @Qty);\n    INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason) VALUES (@WarehouseId, @ProductId, @Qty, N'receipt');\n    COMMIT;\nEND;\nGO\n\nEXEC dbo.ReceiveStock @WarehouseId = 1, @ProductId = 5, @Qty = 12;\n```\n\n## Выходные параметры\n\nПроцедура может вернуть значения через параметры с `OUTPUT`:\n\n```sql\nCREATE OR ALTER PROCEDURE dbo.CustomerStats\n    @CustomerId INT,\n    @Orders INT OUTPUT,\n    @Spent DECIMAL(12, 2) OUTPUT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SELECT @Orders = COUNT(DISTINCT o.Id), @Spent = ISNULL(SUM(i.Quantity * i.UnitPrice), 0)\n    FROM Orders o JOIN OrderItems i ON i.OrderId = o.Id\n    WHERE o.CustomerId = @CustomerId AND o.Status <> N'cancelled';\nEND;\nGO\n\nDECLARE @o INT, @s DECIMAL(12, 2);\nEXEC dbo.CustomerStats @CustomerId = 1, @Orders = @o OUTPUT, @Spent = @s OUTPUT;\nSELECT @o AS Orders, @s AS Spent;\n```\n\n`OUTPUT` пишется **и** в объявлении процедуры, **и** при вызове. Еще процедура может вернуть наборы строк обычным `SELECT`\nи код возврата через `RETURN n`.\n\n## Процедура или функция\n\n| | Функция | Процедура |\n|---|---|---|\n| вызов | внутри запроса: `SELECT dbo.F(x)` | отдельной командой `EXEC` |\n| может менять данные | нет | да |\n| транзакции, `TRY/CATCH`, `THROW` | нет | да |\n\n## Процедуры и приложение\n\nИз C# процедуру вызывают так же, как запрос, с параметрами (это будет в модуле ADO.NET). Параметры защищают\nот SQL-инъекций: значение никогда не склеивается с текстом запроса.\n\n> **Частая ошибка новичка.** Склеивать SQL внутри процедуры из параметров и выполнять через `EXEC(@sql)`.\n> Это та же SQL-инъекция. Если динамический SQL действительно нужен, используют `sp_executesql` с параметрами.\n\n## Проверь себя\n\nКак получить значение `@Spent` из процедуры, если забыть `OUTPUT` при вызове?\n\n<details><summary>Ответ</summary>\n\nНикак: без `OUTPUT` при вызове переменная передается как обычный входной параметр, и после вызова в ней останется старое значение.\n\n</details>",
+   "starter": "CREATE OR ALTER PROCEDURE dbo.CustomerStats\n    @CustomerId INT,\n    @Orders INT OUTPUT,\n    @Spent DECIMAL(12, 2) OUTPUT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SELECT @Orders = COUNT(DISTINCT o.Id), @Spent = ISNULL(SUM(i.Quantity * i.UnitPrice), 0)\n    FROM Orders o JOIN OrderItems i ON i.OrderId = o.Id\n    WHERE o.CustomerId = @CustomerId AND o.Status <> N'cancelled';\nEND;\nGO\n\nDECLARE @o INT, @s DECIMAL(12, 2);\nEXEC dbo.CustomerStats @CustomerId = 1, @Orders = @o OUTPUT, @Spent = @s OUTPUT;\nSELECT @o AS Orders, @s AS Spent;",
+   "links": [
+    {
+     "title": "Microsoft Learn: CREATE PROCEDURE",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/create-procedure-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: THROW",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/language-elements/throw-transact-sql"
+    },
+    {
+     "title": "METANIT: хранимые процедуры",
+     "url": "https://metanit.com/sql/sqlserver/8.1.php"
+    }
+   ]
+  },
+  {
+   "id": "s09-l3",
+   "title": "Триггеры",
+   "md": "Нужно, чтобы **любое** изменение остатков попадало в журнал: из приложения, из процедуры, из ручного запроса\nадминистратора. Договориться \"все пишем в журнал\" не получится, кто-нибудь забудет. **Триггер** это код, который\nбаза запускает сама после `INSERT`, `UPDATE` или `DELETE` в таблице.\n\n```sql\nCREATE OR ALTER TRIGGER trg_Stock_Log\nON Stock\nAFTER UPDATE\nAS\nBEGIN\n    SET NOCOUNT ON;\n    INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason)\n    SELECT i.WarehouseId, i.ProductId, i.Quantity - d.Quantity, N'update'\n    FROM inserted i\n    JOIN deleted d ON d.WarehouseId = i.WarehouseId AND d.ProductId = i.ProductId\n    WHERE i.Quantity <> d.Quantity;\nEND;\n```\n\n## inserted и deleted\n\nВнутри триггера есть две псевдотаблицы:\n\n| Операция | `inserted` | `deleted` |\n|---|---|---|\n| `INSERT` | новые строки | пусто |\n| `DELETE` | пусто | удаленные строки |\n| `UPDATE` | строки после изменения | строки до изменения |\n\n## Главное правило: триггер срабатывает один раз на команду\n\nНе на строку, а на **всю команду**. `UPDATE Stock SET Quantity = Quantity + 1 WHERE ProductId = 2` изменит три строки\n(по одной на склад), а триггер выполнится **один раз**, и в `inserted` будет три строки. Поэтому триггер пишут через\nнаборы (`INSERT ... SELECT ... FROM inserted`), а не через переменные:\n\n```sql\n-- НЕПРАВИЛЬНО: при изменении трех строк в журнал попадет одна\nDECLARE @delta INT;\nSELECT @delta = i.Quantity - d.Quantity FROM inserted i JOIN deleted d ON ...;\nINSERT INTO StockMovements (...) VALUES (..., @delta, ...);\n```\n\n## Когда триггер уместен\n\n* журнал изменений (аудит);\n* сложные проверки, которые не выражаются через `CHECK` и внешние ключи;\n* поддержка производных данных.\n\nБизнес-логику в триггерах лучше не прятать: их не видно в коде приложения, и поведение базы становится неожиданным.\nТриггер выполняется внутри той же транзакции, что и команда: ошибка в триггере откатит и саму команду.\n\n> **Если помнишь PostgreSQL.** В PostgreSQL триггер это функция плюс `CREATE TRIGGER ... FOR EACH ROW`, и есть `NEW` и `OLD`.\n> В SQL Server триггеров \"на строку\" нет, только на команду, и вместо `NEW`/`OLD` таблицы `inserted`/`deleted`.\n\n> **Частая ошибка новичка.** Писать триггер в расчете на одну строку. Он ломается на первой массовой операции.\n\n## Проверь себя\n\nСколько раз выполнится триггер `AFTER UPDATE` на команду `UPDATE Stock SET Quantity = 0 WHERE WarehouseId = 3`,\nесли команда изменила 15 строк?\n\n<details><summary>Ответ</summary>\n\nОдин раз. В `inserted` и `deleted` будет по 15 строк.\n\n</details>",
+   "starter": "CREATE OR ALTER TRIGGER trg_Stock_Log\nON Stock\nAFTER UPDATE\nAS\nBEGIN\n    SET NOCOUNT ON;\n    INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason)\n    SELECT i.WarehouseId, i.ProductId, i.Quantity - d.Quantity, N'update'\n    FROM inserted i\n    JOIN deleted d ON d.WarehouseId = i.WarehouseId AND d.ProductId = i.ProductId\n    WHERE i.Quantity <> d.Quantity;\nEND;\nGO\n\nUPDATE Stock SET Quantity = Quantity + 1 WHERE ProductId = 2;\nSELECT WarehouseId, ProductId, Delta, Reason FROM StockMovements;",
+   "links": [
+    {
+     "title": "Microsoft Learn: CREATE TRIGGER",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/create-trigger-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: inserted и deleted",
+     "url": "https://learn.microsoft.com/ru-ru/sql/relational-databases/triggers/use-the-inserted-and-deleted-tables"
+    },
+    {
+     "title": "METANIT: триггеры",
+     "url": "https://metanit.com/sql/sqlserver/10.1.php"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s09-view",
+   "title": "Представление активных товаров",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Создай представление `dbo.ActiveProducts` со столбцами `Sku`, `Name`, `Category` (название категории) и `Price` для товаров в продаже. Проверка добавит новый товар и снимет один с продажи, а потом прочитает представление: оно должно показать актуальные данные.",
+   "starter": "SELECT p.Sku, p.Name, c.Name AS Category, p.Price\nINTO ActiveProducts\nFROM Products p\nJOIN Categories c ON c.Id = p.CategoryId\nWHERE p.IsActive = 1;\n",
+   "solution": "CREATE VIEW dbo.ActiveProducts AS\nSELECT p.Sku, p.Name, c.Name AS Category, p.Price\nFROM Products p\nJOIN Categories c ON c.Id = p.CategoryId\nWHERE p.IsActive = 1;\n",
+   "alt": "CREATE OR ALTER VIEW dbo.ActiveProducts (Sku, Name, Category, Price) AS\nSELECT p.Sku, p.Name, (SELECT c.Name FROM Categories c WHERE c.Id = p.CategoryId), p.Price\nFROM dbo.Products AS p\nWHERE p.IsActive <> 0;\n",
+   "ordered": false,
+   "hints": [
+    "`CREATE VIEW dbo.ActiveProducts AS SELECT ...`",
+    "Заготовка создает таблицу-копию, которая не видит новые товары."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'CHK-VIEW', N'Добавлен после представления', 6, 2, 19.00, 0.200, 1, '2026-01-01');\nUPDATE Products SET IsActive = 0 WHERE Sku = N'MLK-001';\nSELECT Sku, Name, Category, Price FROM dbo.ActiveProducts ORDER BY Sku;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s09-order-total-fn",
+   "title": "Скалярная функция суммы заказа",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Создай функцию `dbo.OrderTotal(@OrderId INT)`, которая возвращает `DECIMAL(12, 2)`: сумму строк заказа (количество × цена). Для заказа без строк или несуществующего заказа функция возвращает `0`, а не `NULL`.",
+   "starter": "CREATE FUNCTION dbo.OrderTotal (@OrderId INT)\nRETURNS DECIMAL(12, 2)\nAS\nBEGIN\n    RETURN (SELECT SUM(Quantity * UnitPrice) FROM OrderItems WHERE OrderId = @OrderId);\nEND;\n",
+   "solution": "CREATE FUNCTION dbo.OrderTotal (@OrderId INT)\nRETURNS DECIMAL(12, 2)\nAS\nBEGIN\n    DECLARE @total DECIMAL(12, 2);\n    SELECT @total = SUM(Quantity * UnitPrice) FROM OrderItems WHERE OrderId = @OrderId;\n    RETURN ISNULL(@total, 0);\nEND;\n",
+   "alt": "CREATE OR ALTER FUNCTION dbo.OrderTotal (@OrderId INT)\nRETURNS DECIMAL(12, 2)\nWITH SCHEMABINDING\nAS\nBEGIN\n    RETURN COALESCE((SELECT SUM(i.Quantity * i.UnitPrice) FROM dbo.OrderItems AS i WHERE i.OrderId = @OrderId), 0);\nEND;\n",
+   "ordered": false,
+   "hints": [
+    "`SUM` по пустому набору дает `NULL`: оберни в `ISNULL(..., 0)` или `COALESCE`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT Id, dbo.OrderTotal(Id) AS Total FROM Orders\nUNION ALL\nSELECT -1, dbo.OrderTotal(-1)\nORDER BY Id;",
+     "sample": false
+    },
+    {
+     "name": "Заказ без строк",
+     "setup": "INSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (1, 1, '2026-01-01', N'new');",
+     "check": "SELECT Id, dbo.OrderTotal(Id) AS Total FROM Orders\nUNION ALL\nSELECT -1, dbo.OrderTotal(-1)\nORDER BY Id;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s09-low-stock-fn",
+   "title": "Табличная функция малых остатков",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Создай встроенную табличную функцию `dbo.LowStock(@Threshold INT)`, которая возвращает остатки **меньше** порога: столбцы `WarehouseId`, `Sku` (артикул товара) и `Quantity`. Товары, снятые с продажи, не показывать.",
+   "starter": "CREATE FUNCTION dbo.LowStock (@Threshold INT)\nRETURNS TABLE\nAS\nRETURN (\n    SELECT WarehouseId, ProductId AS Sku, Quantity\n    FROM Stock\n    WHERE Quantity <= @Threshold\n);\n",
+   "solution": "CREATE FUNCTION dbo.LowStock (@Threshold INT)\nRETURNS TABLE\nAS\nRETURN (\n    SELECT s.WarehouseId, p.Sku, s.Quantity\n    FROM Stock s\n    JOIN Products p ON p.Id = s.ProductId\n    WHERE s.Quantity < @Threshold AND p.IsActive = 1\n);\n",
+   "alt": "CREATE OR ALTER FUNCTION dbo.LowStock (@Threshold INT)\nRETURNS @r TABLE (WarehouseId INT, Sku NVARCHAR(20), Quantity INT)\nAS\nBEGIN\n    INSERT INTO @r SELECT s.WarehouseId, p.Sku, s.Quantity FROM Stock s JOIN Products p ON p.Id = s.ProductId\n    WHERE s.Quantity < @Threshold AND p.IsActive <> 0;\n    RETURN;\nEND;\n",
+   "ordered": false,
+   "hints": [
+    "Встроенная табличная функция: `RETURNS TABLE AS RETURN (SELECT ...)`.",
+    "Строго меньше порога: `<`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "SELECT 5 AS Threshold, WarehouseId, Sku, Quantity FROM dbo.LowStock(5)\nUNION ALL\nSELECT 30, WarehouseId, Sku, Quantity FROM dbo.LowStock(30)\nORDER BY Threshold, WarehouseId, Sku;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s09-receive-proc",
+   "title": "Процедура оприходования",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Создай процедуру `dbo.ReceiveStock @WarehouseId INT, @ProductId INT, @Qty INT`:\n\n* если `@Qty <= 0`, бросает ошибку с номером **50001** (`THROW 50001, ...`) и ничего не меняет;\n* увеличивает остаток товара на складе, а если строки остатка нет, создает ее;\n* пишет в `StockMovements` строку с `Delta = @Qty` и `Reason = 'receipt'`;\n* изменение остатка и запись в журнал выполняются в одной транзакции.",
+   "starter": "CREATE PROCEDURE dbo.ReceiveStock\n    @WarehouseId INT,\n    @ProductId INT,\n    @Qty INT\nAS\nBEGIN\n    UPDATE Stock SET Quantity = Quantity + @Qty\n    WHERE WarehouseId = @WarehouseId AND ProductId = @ProductId;\nEND;\n",
+   "solution": "CREATE PROCEDURE dbo.ReceiveStock\n    @WarehouseId INT,\n    @ProductId INT,\n    @Qty INT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SET XACT_ABORT ON;\n\n    IF @Qty <= 0\n        THROW 50001, N'Количество должно быть больше нуля', 1;\n\n    BEGIN TRANSACTION;\n    UPDATE Stock SET Quantity = Quantity + @Qty\n    WHERE WarehouseId = @WarehouseId AND ProductId = @ProductId;\n    IF @@ROWCOUNT = 0\n        INSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (@WarehouseId, @ProductId, @Qty);\n    INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason) VALUES (@WarehouseId, @ProductId, @Qty, N'receipt');\n    COMMIT;\nEND;\n",
+   "alt": "CREATE OR ALTER PROCEDURE dbo.ReceiveStock @WarehouseId INT, @ProductId INT, @Qty INT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    IF @Qty < 1 BEGIN; THROW 50001, N'Неверное количество', 1; END;\n    BEGIN TRY\n        BEGIN TRAN;\n        MERGE Stock AS t\n        USING (SELECT @WarehouseId AS W, @ProductId AS P) AS s ON t.WarehouseId = s.W AND t.ProductId = s.P\n        WHEN MATCHED THEN UPDATE SET Quantity = t.Quantity + @Qty\n        WHEN NOT MATCHED THEN INSERT (WarehouseId, ProductId, Quantity) VALUES (@WarehouseId, @ProductId, @Qty);\n        INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason) VALUES (@WarehouseId, @ProductId, @Qty, N'receipt');\n        COMMIT TRAN;\n    END TRY\n    BEGIN CATCH\n        IF @@TRANCOUNT > 0 ROLLBACK TRAN;\n        THROW;\n    END CATCH;\nEND;\n",
+   "ordered": false,
+   "hints": [
+    "`THROW 50001, N'текст', 1;` бросает ошибку с нужным номером.",
+    "После `UPDATE` проверь `@@ROWCOUNT`: 0 значит, что строки остатка нет и ее надо вставить.",
+    "Перед `THROW` внутри `IF` без `BEGIN ... END` предыдущая команда должна заканчиваться точкой с запятой."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": "DELETE FROM Stock WHERE WarehouseId = 2 AND ProductId = 30;\nUPDATE Stock SET Quantity = 10 WHERE WarehouseId = 1 AND ProductId = 1;",
+     "check": "EXEC dbo.ReceiveStock @WarehouseId = 1, @ProductId = 1, @Qty = 5;\nEXEC dbo.ReceiveStock @WarehouseId = 2, @ProductId = 30, @Qty = 7;\nDECLARE @err INT = 0;\nBEGIN TRY EXEC dbo.ReceiveStock @WarehouseId = 1, @ProductId = 1, @Qty = 0; END TRY BEGIN CATCH SET @err = ERROR_NUMBER(); END CATCH;\nSELECT (SELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 1) AS Stock1,\n       (SELECT Quantity FROM Stock WHERE WarehouseId = 2 AND ProductId = 30) AS Stock2,\n       @err AS ErrorNumber,\n       (SELECT COUNT(*) FROM StockMovements WHERE Reason = N'receipt') AS Movements,\n       (SELECT SUM(Delta) FROM StockMovements) AS TotalDelta;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s09-stats-proc",
+   "title": "Процедура с выходными параметрами",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Создай процедуру `dbo.CustomerStats @CustomerId INT, @Orders INT OUTPUT, @Spent DECIMAL(12, 2) OUTPUT`, которая возвращает через параметры число **не отмененных** заказов клиента и их общую сумму. Для клиента без заказов (и для несуществующего) оба значения равны `0`.",
+   "starter": "CREATE PROCEDURE dbo.CustomerStats\n    @CustomerId INT,\n    @Orders INT OUTPUT,\n    @Spent DECIMAL(12, 2) OUTPUT\nAS\nBEGIN\n    SELECT COUNT(*) AS Orders FROM Orders WHERE CustomerId = @CustomerId;\nEND;\n",
+   "solution": "CREATE PROCEDURE dbo.CustomerStats\n    @CustomerId INT,\n    @Orders INT OUTPUT,\n    @Spent DECIMAL(12, 2) OUTPUT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SELECT @Orders = COUNT(*) FROM Orders WHERE CustomerId = @CustomerId AND Status <> N'cancelled';\n    SELECT @Spent = ISNULL(SUM(i.Quantity * i.UnitPrice), 0)\n    FROM Orders o\n    JOIN OrderItems i ON i.OrderId = o.Id\n    WHERE o.CustomerId = @CustomerId AND o.Status <> N'cancelled';\nEND;\n",
+   "alt": "CREATE OR ALTER PROCEDURE dbo.CustomerStats @CustomerId INT, @Orders INT OUTPUT, @Spent DECIMAL(12, 2) OUTPUT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SET @Orders = (SELECT COUNT(*) FROM Orders WHERE CustomerId = @CustomerId AND Status IN (N'new', N'paid', N'shipped'));\n    SET @Spent = COALESCE((SELECT SUM(i.Quantity * i.UnitPrice) FROM OrderItems i\n                           WHERE i.OrderId IN (SELECT Id FROM Orders WHERE CustomerId = @CustomerId AND Status IN (N'new', N'paid', N'shipped'))), 0);\nEND;\n",
+   "ordered": false,
+   "hints": [
+    "Значение в выходной параметр: `SELECT @Orders = COUNT(*) ...` или `SET @Orders = (SELECT ...)`.",
+    "Сумма по пустому набору это `NULL`: оберни в `ISNULL(..., 0)`.",
+    "Заказ без строк тоже заказ: считай заказы отдельно от суммы, иначе `JOIN` со строками его потеряет."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "DECLARE @o INT, @s DECIMAL(12, 2), @r TABLE (CustomerId INT, Orders INT, Spent DECIMAL(12, 2));\nEXEC dbo.CustomerStats @CustomerId = 1, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (1, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 7, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (7, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 14, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (14, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 999, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (999, @o, @s);\nSELECT CustomerId, Orders, Spent FROM @r ORDER BY CustomerId;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s09-stock-trigger",
+   "title": "Триггер журнала остатков",
+   "difficulty": 3,
+   "kind": "sql",
+   "statement": "Создай триггер на таблице `Stock`, который после **каждого изменения остатков** (`UPDATE`) пишет в `StockMovements` строку на каждую измененную строку остатка: `WarehouseId`, `ProductId`, `Delta` (новое количество минус старое) и `Reason = 'update'`. Если количество не изменилось, запись не нужна. Вставка новых строк остатка в журнал не пишется.\n\nПроверка обновит одну строку, потом сразу несколько, потом \"обновит\" без изменения.",
+   "starter": "CREATE TRIGGER trg_Stock_Log\nON Stock\nAFTER UPDATE\nAS\nBEGIN\n    DECLARE @w INT, @p INT, @delta INT;\n    SELECT @w = i.WarehouseId, @p = i.ProductId, @delta = i.Quantity - d.Quantity\n    FROM inserted i\n    JOIN deleted d ON d.WarehouseId = i.WarehouseId AND d.ProductId = i.ProductId;\n    INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason) VALUES (@w, @p, @delta, N'update');\nEND;\n",
+   "solution": "CREATE TRIGGER trg_Stock_Log\nON Stock\nAFTER UPDATE\nAS\nBEGIN\n    SET NOCOUNT ON;\n    INSERT INTO StockMovements (WarehouseId, ProductId, Delta, Reason)\n    SELECT i.WarehouseId, i.ProductId, i.Quantity - d.Quantity, N'update'\n    FROM inserted i\n    JOIN deleted d ON d.WarehouseId = i.WarehouseId AND d.ProductId = i.ProductId\n    WHERE i.Quantity <> d.Quantity;\nEND;\n",
+   "alt": "CREATE OR ALTER TRIGGER dbo.trg_Stock_Log ON dbo.Stock\nFOR UPDATE\nAS\nBEGIN\n    SET NOCOUNT ON;\n    IF NOT UPDATE(Quantity) RETURN;\n    INSERT INTO dbo.StockMovements (WarehouseId, ProductId, Delta, Reason)\n    SELECT d.WarehouseId, d.ProductId, i.Quantity - d.Quantity, N'update'\n    FROM deleted d\n    JOIN inserted i ON i.WarehouseId = d.WarehouseId AND i.ProductId = d.ProductId\n    WHERE i.Quantity - d.Quantity <> 0;\nEND;\n",
+   "ordered": false,
+   "hints": [
+    "Триггер срабатывает один раз на всю команду, даже если она изменила много строк.",
+    "Пиши `INSERT INTO StockMovements (...) SELECT ... FROM inserted JOIN deleted ...` без переменных.",
+    "Условие `WHERE i.Quantity <> d.Quantity` уберет строки без изменений."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": "UPDATE Stock SET Quantity = Quantity + 5 WHERE WarehouseId = 1 AND ProductId = 1;\nUPDATE Stock SET Quantity = Quantity - 1 WHERE ProductId = 2 AND Quantity > 0;\nUPDATE Stock SET Quantity = Quantity WHERE ProductId = 3;\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) SELECT 3, 29, 4 WHERE NOT EXISTS (SELECT 1 FROM Stock WHERE WarehouseId = 3 AND ProductId = 29);\nSELECT WarehouseId, ProductId, Delta, Reason FROM StockMovements ORDER BY WarehouseId, ProductId, Delta;",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,218 @@
+{
+ "id": "s08",
+ "title": "Транзакции и ACID",
+ "description": "BEGIN TRAN, COMMIT, ROLLBACK, TRY/CATCH, XACT_ABORT, точки сохранения, изоляция",
+ "lessons": [
+  {
+   "id": "s08-l1",
+   "title": "Транзакции и обработка ошибок",
+   "md": "Перемещение товара со склада на склад это две операции: списать на одном складе и оприходовать на другом.\nЕсли после списания свет погаснет, товар \"исчезнет\". Нужно, чтобы обе операции выполнились **вместе или ни одна**.\nЭто и есть **транзакция**.\n\n```sql\nBEGIN TRANSACTION;\nUPDATE Stock SET Quantity = Quantity - 10 WHERE WarehouseId = 1 AND ProductId = 1;\nUPDATE Stock SET Quantity = Quantity + 10 WHERE WarehouseId = 2 AND ProductId = 1;\nCOMMIT;            -- зафиксировать\n-- или ROLLBACK;   -- отменить все изменения с начала транзакции\n```\n\n## TRY/CATCH\n\nОшибка внутри транзакции сама по себе транзакцию **не откатывает**: в SQL Server многие ошибки прерывают только\nодну команду, а следующие команды и `COMMIT` выполнятся. Поэтому транзакцию оборачивают в обработку ошибок:\n\n```sql\nBEGIN TRY\n    BEGIN TRANSACTION;\n    UPDATE Stock SET Quantity = Quantity - 10 WHERE WarehouseId = 1 AND ProductId = 1;\n    UPDATE Stock SET Quantity = Quantity + 10 WHERE WarehouseId = 2 AND ProductId = 1;\n    COMMIT;\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK;                  -- есть открытая транзакция? откатить\n    PRINT N'Ошибка: ' + ERROR_MESSAGE();          -- или THROW; чтобы передать ошибку дальше\nEND CATCH;\n```\n\nВ `CATCH` доступны `ERROR_NUMBER()`, `ERROR_MESSAGE()`, `ERROR_LINE()`. `THROW;` без параметров пробрасывает\nпойманную ошибку дальше, а `THROW 50001, N'текст', 1;` бросает свою.\n\n## SET XACT_ABORT ON\n\nС этой настройкой **любая** ошибка откатывает всю транзакцию автоматически. Хорошая практика для процедур, которые\nменяют данные: `SET XACT_ABORT ON;` в начале плюс `TRY/CATCH`.\n\n## Проверка и @@ROWCOUNT\n\n`@@ROWCOUNT` хранит число строк, затронутых последней командой. С ним удобно проверять, что изменение случилось:\n\n```sql\nUPDATE Stock SET Quantity = Quantity - @qty\nWHERE WarehouseId = @from AND ProductId = @product AND Quantity >= @qty;   -- спишем, только если хватает\nIF @@ROWCOUNT = 0 THROW 50001, N'Не хватает товара', 1;\n```\n\n## Точки сохранения\n\n`SAVE TRANSACTION имя` ставит закладку, и `ROLLBACK TRANSACTION имя` откатывает только до нее, а сама транзакция продолжается.\nОбычный `ROLLBACK` без имени откатывает **все**, даже если `BEGIN TRANSACTION` вызывали несколько раз\n(вложенных транзакций в SQL Server по-настоящему нет, `@@TRANCOUNT` просто считает уровни).\n\n> **Если помнишь PostgreSQL.** В PostgreSQL ошибка в транзакции переводит ее в состояние \"aborted\", и дальше работают\n> только `ROLLBACK` или откат к точке сохранения. В SQL Server без `XACT_ABORT` транзакция часто остается живой\n> и может \"закоммитить половину\". Это одно из самых опасных отличий.\n\n> **Частая ошибка новичка.** `ROLLBACK` в `CATCH` без проверки `@@TRANCOUNT`: если ошибка случилась до `BEGIN TRANSACTION`,\n> откатывать нечего, и `ROLLBACK` сам вызовет ошибку.\n\n## Проверь себя\n\nЧто останется в базе после этого скрипта без `XACT_ABORT` и без `TRY/CATCH`, если второй `INSERT` нарушит внешний ключ?\n\n```sql\nBEGIN TRANSACTION;\nINSERT INTO Warehouses (Name, City) VALUES (N'Северный', N'Харьков');\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (SCOPE_IDENTITY(), 99999, 1);\nCOMMIT;\n```\n\n<details><summary>Ответ</summary>\n\nНовый склад останется: ошибка прервала только второй `INSERT`, а `COMMIT` зафиксировал первый.\n\n</details>",
+   "starter": "BEGIN TRANSACTION;\nINSERT INTO Warehouses (Name, City) VALUES (N'Северный', N'Харьков');\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (SCOPE_IDENTITY(), 99999, 1);\nCOMMIT;\nGO\n-- Ошибка выше, но склад создан: проверь\nSELECT * FROM Warehouses;",
+   "links": [
+    {
+     "title": "Microsoft Learn: транзакции",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/language-elements/transactions-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: TRY...CATCH",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/language-elements/try-catch-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: SET XACT_ABORT",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/set-xact-abort-transact-sql"
+    },
+    {
+     "title": "METANIT: транзакции",
+     "url": "https://metanit.com/sql/sqlserver/9.1.php"
+    }
+   ]
+  },
+  {
+   "id": "s08-l2",
+   "title": "ACID и уровни изоляции",
+   "md": "На собеседовании почти наверняка спросят: \"Что такое ACID?\". Это четыре гарантии транзакций.\n\n| Буква | Свойство | Что значит |\n|---|---|---|\n| A | Atomicity (атомарность) | все изменения транзакции применяются целиком или не применяются вовсе |\n| C | Consistency (согласованность) | после транзакции все ограничения (ключи, CHECK) соблюдены |\n| I | Isolation (изоляция) | параллельные транзакции не мешают друг другу (насколько именно, задает уровень изоляции) |\n| D | Durability (долговечность) | после `COMMIT` данные не пропадут даже при сбое: они уже в журнале транзакций на диске |\n\n## Проблемы параллельной работы\n\nДва менеджера одновременно работают с одними строками. Что может пойти не так:\n\n| Проблема | Пример |\n|---|---|\n| грязное чтение (dirty read) | ты прочитал остаток, который другая транзакция изменила, а потом откатила |\n| неповторяющееся чтение (non-repeatable read) | дважды прочитал остаток в одной транзакции и получил разные числа: между чтениями его изменили |\n| фантомы (phantom read) | дважды посчитал заказы клиента, а между подсчетами добавился новый заказ |\n| потерянное обновление (lost update) | оба прочитали остаток 10, оба списали по 3 и записали 7, хотя должно быть 4 |\n\n## Уровни изоляции SQL Server\n\n| Уровень | Грязное чтение | Неповторяющееся | Фантомы |\n|---|---|---|---|\n| `READ UNCOMMITTED` (или `WITH (NOLOCK)`) | возможно | возможно | возможны |\n| `READ COMMITTED` (**по умолчанию**) | нет | возможно | возможны |\n| `REPEATABLE READ` | нет | нет | возможны |\n| `SERIALIZABLE` | нет | нет | нет |\n| `SNAPSHOT` | нет | нет | нет (читает \"снимок\" на начало транзакции, без блокировок чтения) |\n\n```sql\nSET TRANSACTION ISOLATION LEVEL REPEATABLE READ;\nBEGIN TRANSACTION;\n...\n```\n\nЧем выше уровень, тем больше блокировок и тем чаще транзакции ждут друг друга. Поэтому по умолчанию стоит\nкомпромиссный `READ COMMITTED`.\n\n## Как избежать потерянного обновления\n\nНе \"прочитать, посчитать в коде, записать\", а изменять **одной командой с условием**:\n\n```sql\nUPDATE Stock SET Quantity = Quantity - 3\nWHERE WarehouseId = 1 AND ProductId = 1 AND Quantity >= 3;\n```\n\nБаза сама заблокирует строку на время изменения. Тот же прием защищает от двойной оплаты:\n`UPDATE Orders SET Status = N'paid' WHERE Id = @id AND Status = N'new'` сработает только один раз.\n\n## Взаимоблокировка (deadlock)\n\nТранзакция A заблокировала товар 1 и ждет товар 2, а транзакция B заблокировала товар 2 и ждет товар 1. SQL Server\nзаметит это и откатит одну из них с ошибкой 1205. Профилактика: короткие транзакции и обращение к таблицам и строкам\nв одинаковом порядке.\n\n> **Частая ошибка новичка.** Лепить `WITH (NOLOCK)` \"для скорости\". Запрос начинает читать незафиксированные и даже\n> дублирующиеся строки. Для отчетов без блокировок правильнее `SNAPSHOT`.\n\n## Проверь себя\n\nКакой уровень изоляции в SQL Server по умолчанию и какую проблему он не решает?\n\n<details><summary>Ответ</summary>\n\n`READ COMMITTED`. Он запрещает грязное чтение, но допускает неповторяющееся чтение и фантомы.\n\n</details>",
+   "starter": "-- Защита от потерянного обновления: условие прямо в UPDATE\nUPDATE Stock SET Quantity = Quantity - 3\nWHERE WarehouseId = 1 AND ProductId = 1 AND Quantity >= 3;\n\nSELECT @@ROWCOUNT AS Updated;\nSELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 1;",
+   "links": [
+    {
+     "title": "Microsoft Learn: уровни изоляции",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/statements/set-transaction-isolation-level-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: блокировки и управление версиями строк",
+     "url": "https://learn.microsoft.com/ru-ru/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s08-transfer",
+   "title": "Перемещение между складами",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Перемести 10 штук товара 1 со склада 1 на склад 2. Требования:\n\n* все или ничего: списание и приход в одной транзакции;\n* если на складе 1 меньше 10 штук, ничего не меняется;\n* если на складе 2 этого товара еще нет, строка остатка создается;\n* ошибка не должна выходить из скрипта наружу: поймай ее и выведи сообщение через `PRINT`.\n\nНачни скрипт с переменных `DECLARE @from INT = 1, @to INT = 2, @product INT = 1, @qty INT = 10;`.",
+   "starter": "DECLARE @from INT = 1, @to INT = 2, @product INT = 1, @qty INT = 10;\n\nUPDATE Stock SET Quantity = Quantity - @qty WHERE WarehouseId = @from AND ProductId = @product;\nUPDATE Stock SET Quantity = Quantity + @qty WHERE WarehouseId = @to AND ProductId = @product;\n",
+   "solution": "DECLARE @from INT = 1, @to INT = 2, @product INT = 1, @qty INT = 10;\n\nBEGIN TRY\n    BEGIN TRANSACTION;\n\n    UPDATE Stock SET Quantity = Quantity - @qty\n    WHERE WarehouseId = @from AND ProductId = @product AND Quantity >= @qty;\n    IF @@ROWCOUNT = 0 THROW 50001, N'Не хватает товара на складе-источнике', 1;\n\n    IF EXISTS (SELECT 1 FROM Stock WHERE WarehouseId = @to AND ProductId = @product)\n        UPDATE Stock SET Quantity = Quantity + @qty WHERE WarehouseId = @to AND ProductId = @product;\n    ELSE\n        INSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (@to, @product, @qty);\n\n    COMMIT;\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK;\n    PRINT N'Перемещение отменено: ' + ERROR_MESSAGE();\nEND CATCH;\n",
+   "alt": "SET XACT_ABORT ON;\nDECLARE @from INT = 1, @to INT = 2, @product INT = 1, @qty INT = 10;\nBEGIN TRY\n    BEGIN TRAN;\n    UPDATE Stock SET Quantity = Quantity - @qty WHERE WarehouseId = @from AND ProductId = @product;   -- CHECK (Quantity >= 0) не даст уйти в минус\n    MERGE Stock AS t\n    USING (SELECT @to AS WarehouseId, @product AS ProductId) AS s\n    ON t.WarehouseId = s.WarehouseId AND t.ProductId = s.ProductId\n    WHEN MATCHED THEN UPDATE SET Quantity = t.Quantity + @qty\n    WHEN NOT MATCHED THEN INSERT (WarehouseId, ProductId, Quantity) VALUES (@to, @product, @qty);\n    COMMIT TRAN;\nEND TRY\nBEGIN CATCH\n    IF XACT_STATE() <> 0 ROLLBACK TRAN;\n    PRINT ERROR_MESSAGE();\nEND CATCH;\n",
+   "ordered": false,
+   "hints": [
+    "Списывай только если хватает: условие `AND Quantity >= @qty` прямо в `UPDATE`, потом проверь `@@ROWCOUNT`.",
+    "Для склада 2 нужно два варианта: `UPDATE`, если строка есть, иначе `INSERT`.",
+    "Шаблон: `BEGIN TRY BEGIN TRANSACTION ... COMMIT END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; PRINT ... END CATCH`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Товара хватает",
+     "setup": "UPDATE Stock SET Quantity = 50 WHERE WarehouseId = 1 AND ProductId = 1;\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (2, 1, 3);",
+     "check": "SELECT WarehouseId, Quantity FROM Stock WHERE ProductId = 1 ORDER BY WarehouseId;",
+     "sample": false
+    },
+    {
+     "name": "Товара не хватает",
+     "setup": "UPDATE Stock SET Quantity = 5 WHERE WarehouseId = 1 AND ProductId = 1;\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (2, 1, 3);",
+     "check": "SELECT WarehouseId, Quantity FROM Stock WHERE ProductId = 1 ORDER BY WarehouseId;",
+     "sample": false
+    },
+    {
+     "name": "На складе 2 товара еще нет",
+     "setup": "UPDATE Stock SET Quantity = 50 WHERE WarehouseId = 1 AND ProductId = 1;",
+     "check": "SELECT WarehouseId, Quantity FROM Stock WHERE ProductId = 1 ORDER BY WarehouseId;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s08-place-order",
+   "title": "Оформить заказ целиком",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Клиент 3 заказывает со склада 1: **2 штуки** товара 1 и **1 штуку** товара 6. Оформи заказ одной транзакцией:\n\n1. создай заказ (`OrderDate` = `'2026-01-20'`, статус `new`);\n2. добавь строки заказа с текущими ценами товаров (`UnitPrice` бери из `Products.Price`);\n3. спиши товар со склада 1.\n\nЕсли какого-то товара не хватает (остаток ушел бы в минус, это запрещает `CHECK`), **ничего** не должно сохраниться: ни заказа, ни строк, ни списаний. Ошибку поймай и выведи через `PRINT`.",
+   "starter": "INSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (3, 1, '2026-01-20', N'new');\nDECLARE @orderId INT = SCOPE_IDENTITY();\n\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES\n(@orderId, 1, 2, 42.50), (@orderId, 6, 1, 24.00);\n\nUPDATE Stock SET Quantity = Quantity - 2 WHERE WarehouseId = 1 AND ProductId = 1;\nUPDATE Stock SET Quantity = Quantity - 1 WHERE WarehouseId = 1 AND ProductId = 6;\n",
+   "solution": "SET XACT_ABORT ON;\nBEGIN TRY\n    BEGIN TRANSACTION;\n\n    INSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (3, 1, '2026-01-20', N'new');\n    DECLARE @orderId INT = SCOPE_IDENTITY();\n\n    INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice)\n    SELECT @orderId, p.Id, x.Qty, p.Price\n    FROM (VALUES (1, 2), (6, 1)) AS x (ProductId, Qty)\n    JOIN Products p ON p.Id = x.ProductId;\n\n    UPDATE s SET s.Quantity = s.Quantity - i.Quantity\n    FROM Stock s\n    JOIN OrderItems i ON i.ProductId = s.ProductId\n    WHERE s.WarehouseId = 1 AND i.OrderId = @orderId;\n\n    COMMIT;\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK;\n    PRINT N'Заказ не оформлен: ' + ERROR_MESSAGE();\nEND CATCH;\n",
+   "alt": "BEGIN TRY\n    BEGIN TRAN;\n    DECLARE @id TABLE (Id INT);\n    INSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) OUTPUT inserted.Id INTO @id VALUES (3, 1, '2026-01-20', N'new');\n    DECLARE @o INT = (SELECT Id FROM @id);\n    INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) SELECT @o, 1, 2, Price FROM Products WHERE Id = 1;\n    INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) SELECT @o, 6, 1, Price FROM Products WHERE Id = 6;\n    UPDATE Stock SET Quantity = Quantity - 2 WHERE WarehouseId = 1 AND ProductId = 1;\n    UPDATE Stock SET Quantity = Quantity - 1 WHERE WarehouseId = 1 AND ProductId = 6;\n    COMMIT TRAN;\nEND TRY\nBEGIN CATCH\n    IF XACT_STATE() <> 0 ROLLBACK TRAN;\n    PRINT ERROR_MESSAGE();\nEND CATCH;\n",
+   "ordered": false,
+   "hints": [
+    "`SET XACT_ABORT ON` в начале: любая ошибка откатит всю транзакцию.",
+    "Номер нового заказа: `SCOPE_IDENTITY()` сразу после `INSERT INTO Orders`.",
+    "Цены не пиши руками: они берутся из `Products` (во втором тесте цена изменена)."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Товара хватает",
+     "setup": "UPDATE Stock SET Quantity = 10 WHERE WarehouseId = 1 AND ProductId IN (1, 6);\nUPDATE Products SET Price = 45.00 WHERE Id = 1;",
+     "check": "SELECT (SELECT COUNT(*) FROM Orders) AS Orders,\n       (SELECT COUNT(*) FROM OrderItems) AS Items,\n       (SELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 1) AS StockMilk,\n       (SELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 6) AS StockBread,\n       (SELECT SUM(i.Quantity * i.UnitPrice) FROM OrderItems i WHERE i.OrderId = (SELECT MAX(Id) FROM Orders WHERE CustomerId = 3)) AS LastOrderTotal,\n       (SELECT TOP 1 Status FROM Orders WHERE CustomerId = 3 ORDER BY Id DESC) AS LastStatus;",
+     "sample": false
+    },
+    {
+     "name": "Хлеба нет",
+     "setup": "UPDATE Stock SET Quantity = 10 WHERE WarehouseId = 1 AND ProductId = 1;\nUPDATE Stock SET Quantity = 0 WHERE WarehouseId = 1 AND ProductId = 6;",
+     "check": "SELECT (SELECT COUNT(*) FROM Orders) AS Orders,\n       (SELECT COUNT(*) FROM OrderItems) AS Items,\n       (SELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 1) AS StockMilk,\n       (SELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 6) AS StockBread,\n       (SELECT SUM(i.Quantity * i.UnitPrice) FROM OrderItems i WHERE i.OrderId = (SELECT MAX(Id) FROM Orders WHERE CustomerId = 3)) AS LastOrderTotal,\n       (SELECT TOP 1 Status FROM Orders WHERE CustomerId = 3 ORDER BY Id DESC) AS LastStatus;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s08-savepoint",
+   "title": "Частичный откат: точка сохранения",
+   "difficulty": 3,
+   "kind": "sql",
+   "statement": "В одной транзакции нужно:\n\n1. принять на склад 1 **20 штук** товара 2 (это обязательно должно сохраниться);\n2. попробовать списать со склада 1 **1000 штук** товара 3. Если не получилось (нарушен `CHECK`), отменить **только это списание**;\n3. зафиксировать транзакцию.\n\nИспользуй `SAVE TRANSACTION` и `TRY/CATCH`. Ошибка не должна выходить наружу.",
+   "starter": "BEGIN TRANSACTION;\n\nUPDATE Stock SET Quantity = Quantity + 20 WHERE WarehouseId = 1 AND ProductId = 2;\n\nBEGIN TRY\n    UPDATE Stock SET Quantity = Quantity - 1000 WHERE WarehouseId = 1 AND ProductId = 3;\nEND TRY\nBEGIN CATCH\n    ROLLBACK;\nEND CATCH;\n\nIF @@TRANCOUNT > 0 COMMIT;\n",
+   "solution": "BEGIN TRANSACTION;\n\nUPDATE Stock SET Quantity = Quantity + 20 WHERE WarehouseId = 1 AND ProductId = 2;\n\nSAVE TRANSACTION BeforeWriteOff;\nBEGIN TRY\n    UPDATE Stock SET Quantity = Quantity - 1000 WHERE WarehouseId = 1 AND ProductId = 3;\nEND TRY\nBEGIN CATCH\n    ROLLBACK TRANSACTION BeforeWriteOff;\n    PRINT N'Списание отменено: ' + ERROR_MESSAGE();\nEND CATCH;\n\nCOMMIT;\n",
+   "alt": "BEGIN TRAN;\nUPDATE Stock SET Quantity = Quantity + 20 WHERE WarehouseId = 1 AND ProductId = 2;\nIF (SELECT Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId = 3) >= 1000\n    UPDATE Stock SET Quantity = Quantity - 1000 WHERE WarehouseId = 1 AND ProductId = 3;\nELSE\n    PRINT N'Списание отменено: не хватает товара';\nCOMMIT TRAN;\n",
+   "ordered": false,
+   "hints": [
+    "`SAVE TRANSACTION имя` перед рискованной операцией, `ROLLBACK TRANSACTION имя` в `CATCH`.",
+    "Обычный `ROLLBACK` без имени отменит и прием 20 штук."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Списать не получится",
+     "setup": "UPDATE Stock SET Quantity = 30 WHERE WarehouseId = 1 AND ProductId = 2;\nUPDATE Stock SET Quantity = 40 WHERE WarehouseId = 1 AND ProductId = 3;",
+     "check": "SELECT ProductId, Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId IN (2, 3) ORDER BY ProductId;",
+     "sample": false
+    },
+    {
+     "name": "Списать получится",
+     "setup": "UPDATE Stock SET Quantity = 30 WHERE WarehouseId = 1 AND ProductId = 2;\nUPDATE Stock SET Quantity = 1500 WHERE WarehouseId = 1 AND ProductId = 3;",
+     "check": "SELECT ProductId, Quantity FROM Stock WHERE WarehouseId = 1 AND ProductId IN (2, 3) ORDER BY ProductId;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s08-price-list",
+   "title": "Новый прайс: все или ничего",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Во временной таблице `#NewPrices (Sku, Price)` лежит новый прайс (ее создает тест). Для всех товаров из прайса нужно **включить продажу** (`IsActive = 1`) и **поставить новую цену**. Если хоть одна цена недопустима (база отклонит ее ограничением `CHECK (Price >= 0)`), не должно примениться **ничего**, в том числе включение продажи. Ошибка не должна выходить наружу.",
+   "starter": "UPDATE p SET p.IsActive = 1\nFROM Products p JOIN #NewPrices n ON n.Sku = p.Sku;\n\nUPDATE p SET p.Price = n.Price\nFROM Products p JOIN #NewPrices n ON n.Sku = p.Sku;\n",
+   "solution": "SET XACT_ABORT ON;\nBEGIN TRY\n    BEGIN TRANSACTION;\n\n    UPDATE p SET p.IsActive = 1\n    FROM Products p JOIN #NewPrices n ON n.Sku = p.Sku;\n\n    UPDATE p SET p.Price = n.Price\n    FROM Products p JOIN #NewPrices n ON n.Sku = p.Sku;\n\n    COMMIT;\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK;\n    PRINT N'Прайс не применен: ' + ERROR_MESSAGE();\nEND CATCH;\n",
+   "alt": "BEGIN TRY\n    BEGIN TRAN;\n    UPDATE p SET p.IsActive = 1, p.Price = n.Price FROM Products p JOIN #NewPrices n ON n.Sku = p.Sku;\n    COMMIT TRAN;\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK TRAN;\n    PRINT ERROR_MESSAGE();\nEND CATCH;\n",
+   "ordered": false,
+   "hints": [
+    "Два `UPDATE` без транзакции: первый успеет примениться, даже если второй упадет.",
+    "Оберни оба в транзакцию с `SET XACT_ABORT ON` и `TRY/CATCH`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Правильный прайс",
+     "setup": "CREATE TABLE #NewPrices (Sku NVARCHAR(20) NOT NULL, Price DECIMAL(10,2) NOT NULL);\nINSERT INTO #NewPrices (Sku, Price) VALUES (N'MLK-005', 31.00), (N'GRC-006', 47.50), (N'MLK-001', 43.00);",
+     "check": "SELECT p.Sku, p.Price, p.IsActive FROM Products p WHERE p.Sku IN (SELECT Sku FROM #NewPrices) ORDER BY p.Sku;",
+     "sample": false
+    },
+    {
+     "name": "Одна цена отрицательная",
+     "setup": "CREATE TABLE #NewPrices (Sku NVARCHAR(20) NOT NULL, Price DECIMAL(10,2) NOT NULL);\nINSERT INTO #NewPrices (Sku, Price) VALUES (N'MLK-005', 31.00), (N'GRC-006', -1.00), (N'MLK-001', 43.00);",
+     "check": "SELECT p.Sku, p.Price, p.IsActive FROM Products p WHERE p.Sku IN (SELECT Sku FROM #NewPrices) ORDER BY p.Sku;",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s08-pay-once",
+   "title": "Оплата без двойного списания",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Оплата заказа №1: статус меняется с `new` на `paid`, и товар заказа списывается со склада заказа (`Orders.WarehouseId`). Пользователь может нажать \"Оплатить\" дважды, поэтому скрипт должен быть **идемпотентным**: если заказ уже не в статусе `new`, ничего не меняется (ни статус, ни остатки). Обе операции выполняются в одной транзакции.\n\nНачни с `DECLARE @id INT = 1;`.",
+   "starter": "DECLARE @id INT = 1;\n\nUPDATE Orders SET Status = N'paid' WHERE Id = @id;\n\nUPDATE s SET s.Quantity = s.Quantity - i.Quantity\nFROM Stock s\nJOIN OrderItems i ON i.ProductId = s.ProductId\nJOIN Orders o ON o.Id = i.OrderId AND o.WarehouseId = s.WarehouseId\nWHERE o.Id = @id;\n",
+   "solution": "DECLARE @id INT = 1;\nSET XACT_ABORT ON;\nBEGIN TRANSACTION;\n\nUPDATE Orders SET Status = N'paid'\nWHERE Id = @id AND Status = N'new';\n\nIF @@ROWCOUNT = 1\n    UPDATE s SET s.Quantity = s.Quantity - i.Quantity\n    FROM Stock s\n    JOIN OrderItems i ON i.ProductId = s.ProductId\n    JOIN Orders o ON o.Id = i.OrderId AND o.WarehouseId = s.WarehouseId\n    WHERE o.Id = @id;\n\nCOMMIT;\n",
+   "alt": "DECLARE @id INT = 1;\nBEGIN TRAN;\nIF EXISTS (SELECT 1 FROM Orders WITH (UPDLOCK, HOLDLOCK) WHERE Id = @id AND Status = N'new')\nBEGIN\n    UPDATE Stock SET Quantity = Stock.Quantity - i.Quantity\n    FROM OrderItems i JOIN Orders o ON o.Id = i.OrderId\n    WHERE i.OrderId = @id AND Stock.ProductId = i.ProductId AND Stock.WarehouseId = o.WarehouseId;\n    UPDATE Orders SET Status = N'paid' WHERE Id = @id;\nEND\nCOMMIT TRAN;\n",
+   "ordered": false,
+   "hints": [
+    "Меняй статус условием `WHERE Id = @id AND Status = N'new'`, а потом смотри `@@ROWCOUNT`: 1 значит \"это первая оплата\".",
+    "Списание делай только если статус действительно сменился."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Новый заказ",
+     "setup": "UPDATE Orders SET WarehouseId = 1, Status = N'new' WHERE Id = 1;\nUPDATE Stock SET Quantity = 100 WHERE WarehouseId = 1;",
+     "check": "SELECT o.Status, s.ProductId, s.Quantity\nFROM Orders o\nJOIN OrderItems i ON i.OrderId = o.Id\nJOIN Stock s ON s.ProductId = i.ProductId AND s.WarehouseId = o.WarehouseId\nWHERE o.Id = 1\nORDER BY s.ProductId;",
+     "sample": false
+    },
+    {
+     "name": "Уже оплачен (повторное нажатие)",
+     "setup": "UPDATE Orders SET WarehouseId = 1, Status = N'paid' WHERE Id = 1;\nUPDATE Stock SET Quantity = 100 WHERE WarehouseId = 1;",
+     "check": "SELECT o.Status, s.ProductId, s.Quantity\nFROM Orders o\nJOIN OrderItems i ON i.OrderId = o.Id\nJOIN Stock s ON s.ProductId = i.ProductId AND s.WarehouseId = o.WarehouseId\nWHERE o.Id = 1\nORDER BY s.ProductId;",
+     "sample": false
+    },
+    {
+     "name": "Уже отправлен",
+     "setup": "UPDATE Orders SET WarehouseId = 1, Status = N'shipped' WHERE Id = 1;\nUPDATE Stock SET Quantity = 100 WHERE WarehouseId = 1;",
+     "check": "SELECT o.Status, s.ProductId, s.Quantity\nFROM Orders o\nJOIN OrderItems i ON i.OrderId = o.Id\nJOIN Stock s ON s.ProductId = i.ProductId AND s.WarehouseId = o.WarehouseId\nWHERE o.Id = 1\nORDER BY s.ProductId;",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}
