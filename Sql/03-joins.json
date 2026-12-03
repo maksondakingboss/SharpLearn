@@ -1,0 +1,220 @@
+{
+ "id": "s03",
+ "title": "JOIN: соединение таблиц",
+ "description": "INNER JOIN, LEFT JOIN, соединение с собой, несколько таблиц",
+ "lessons": [
+  {
+   "id": "s03-l1",
+   "title": "INNER JOIN",
+   "md": "В таблице `Products` у товара хранится не название категории, а только ее номер `CategoryId`. Это как в накладной,\nгде вместо адреса поставщика написан его код, а адреса лежат в отдельном справочнике. Чтобы увидеть товар\nвместе с названием категории, нужно **соединить** две таблицы по совпадающему номеру.\n\n```sql\nSELECT p.Sku, p.Name, c.Name AS Category\nFROM Products AS p\nJOIN Categories AS c ON c.Id = p.CategoryId;\n```\n\n* `JOIN` (полностью `INNER JOIN`) берет пары строк, для которых условие `ON` истинно;\n* псевдонимы таблиц `p` и `c` сокращают запрос и нужны, когда в двух таблицах есть столбцы с одинаковым именем (`Name`, `Id`);\n* строки, для которых пары не нашлось, в результат **не попадают**.\n\n## Почему данные разнесены по таблицам\n\nЕсли хранить название категории прямо в каждом товаре, то при переименовании категории придется менять тысячи\nстрок, и где-нибудь останется старое название. Хранение каждого факта в одном месте называется **нормализацией**,\nа связь через номер называется **внешним ключом** (`FOREIGN KEY`): `Products.CategoryId` ссылается на `Categories.Id`.\n\n## Несколько таблиц\n\nСоединения можно выстраивать цепочкой:\n\n```sql\nSELECT o.Id, c.Name AS Customer, p.Name AS Product, i.Quantity\nFROM Orders AS o\nJOIN Customers AS c ON c.Id = o.CustomerId\nJOIN OrderItems AS i ON i.OrderId = o.Id\nJOIN Products AS p ON p.Id = i.ProductId\nWHERE o.Status = N'shipped';\n```\n\n## Соединение и группировка\n\nПосле соединения можно группировать, как обычную таблицу:\n\n```sql\nSELECT w.Name, SUM(s.Quantity * p.Price) AS StockValue\nFROM Stock AS s\nJOIN Warehouses AS w ON w.Id = s.WarehouseId\nJOIN Products AS p ON p.Id = s.ProductId\nGROUP BY w.Name;\n```\n\n> **Частая ошибка новичка.** Забыть условие `ON` или указать не те столбцы (`ON c.Id = p.Id`). Запрос выполнится,\n> но результат будет бессмысленным. Связывай **внешний ключ** с **первичным ключом**: `p.CategoryId = c.Id`.\n\n## Проверь себя\n\nТовар с `CategoryId = 99`, которой нет в `Categories`, попадет в результат `INNER JOIN`?\n\n<details><summary>Ответ</summary>\n\nНет: для него нет пары. (На самом деле такой товар нельзя даже добавить: внешний ключ не даст.)\n\n</details>",
+   "starter": "SELECT p.Sku, p.Name, c.Name AS Category\nFROM Products AS p\nJOIN Categories AS c ON c.Id = p.CategoryId\nORDER BY c.Name, p.Name;",
+   "links": [
+    {
+     "title": "Microsoft Learn: соединения",
+     "url": "https://learn.microsoft.com/ru-ru/sql/relational-databases/performance/joins"
+    },
+    {
+     "title": "METANIT: INNER JOIN",
+     "url": "https://metanit.com/sql/sqlserver/4.12.php"
+    }
+   ]
+  },
+  {
+   "id": "s03-l2",
+   "title": "LEFT JOIN, соединение с собой и другие",
+   "md": "`INNER JOIN` выбрасывает строки без пары. Но часто нужны **все** записи слева, даже если справа ничего нет:\nвсе клиенты, в том числе те, у кого еще нет заказов.\n\n## LEFT JOIN\n\n```sql\nSELECT c.Name, o.Id AS OrderId\nFROM Customers AS c\nLEFT JOIN Orders AS o ON o.CustomerId = c.Id;\n```\n\nКлиент без заказов появится один раз, а в столбцах из `Orders` у него будет `NULL`. Отсюда классический прием\n\"найти тех, у кого нет пары\":\n\n```sql\nSELECT c.Name\nFROM Customers AS c\nLEFT JOIN Orders AS o ON o.CustomerId = c.Id\nWHERE o.Id IS NULL;           -- пары не нашлось\n```\n\n## Где писать условие: ON или WHERE\n\nДля `LEFT JOIN` это важно:\n\n```sql\n-- все клиенты, а рядом только их оплаченные заказы (у остальных NULL)\nSELECT c.Name, o.Id FROM Customers c LEFT JOIN Orders o ON o.CustomerId = c.Id AND o.Status = N'paid';\n\n-- только клиенты с оплаченными заказами: WHERE выбросил строки с NULL, LEFT превратился в INNER\nSELECT c.Name, o.Id FROM Customers c LEFT JOIN Orders o ON o.CustomerId = c.Id WHERE o.Status = N'paid';\n```\n\n## Другие виды\n\n| Вид | Что вернет |\n|---|---|\n| `RIGHT JOIN` | все строки справа (то же, что LEFT, если поменять таблицы местами; используют редко) |\n| `FULL JOIN` | все строки с обеих сторон, без пары с `NULL` |\n| `CROSS JOIN` | все комбинации (каждый склад с каждым товаром) |\n\n## Соединение таблицы с самой собой\n\nУ категории есть родитель из той же таблицы (`ParentId`). Чтобы показать категорию рядом с родителем, таблицу\nподключают дважды под разными псевдонимами:\n\n```sql\nSELECT c.Name AS Category, parent.Name AS Parent\nFROM Categories AS c\nLEFT JOIN Categories AS parent ON parent.Id = c.ParentId;\n```\n\nТут нужен `LEFT`: у корневых категорий родителя нет.\n\n## COUNT после LEFT JOIN\n\n```sql\nSELECT c.Name, COUNT(o.Id) AS Orders     -- COUNT(o.Id), а не COUNT(*)!\nFROM Customers c LEFT JOIN Orders o ON o.CustomerId = c.Id\nGROUP BY c.Id, c.Name;\n```\n\n`COUNT(*)` посчитал бы строку клиента без заказов как 1, а `COUNT(o.Id)` правильно даст 0.\n\n> **Частая ошибка новичка.** Группировать только по `c.Name`: у двух разных клиентов может быть одинаковое имя,\n> и они слипнутся в одну группу. Группируй по ключу (`c.Id`) и добавляй имя для показа.\n\n## Проверь себя\n\nСколько строк вернет `CROSS JOIN` трех складов и тридцати товаров?\n\n<details><summary>Ответ</summary>\n\n90: каждая строка слева с каждой строкой справа.\n\n</details>",
+   "starter": "SELECT c.Name, COUNT(o.Id) AS Orders\nFROM Customers AS c\nLEFT JOIN Orders AS o ON o.CustomerId = c.Id\nGROUP BY c.Id, c.Name\nORDER BY Orders DESC, c.Name;",
+   "links": [
+    {
+     "title": "Microsoft Learn: FROM и JOIN",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/from-transact-sql"
+    },
+    {
+     "title": "METANIT: OUTER JOIN",
+     "url": "https://metanit.com/sql/sqlserver/4.13.php"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s03-product-category",
+   "title": "Товар и категория",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Выведи артикул товара, его название и название категории. Столбцы: `Sku`, `Product`, `Category`. Сортировка по артикулу.",
+   "starter": "SELECT Sku, Name AS Product, CategoryId AS Category\nFROM Products\nORDER BY Sku;\n",
+   "solution": "SELECT p.Sku, p.Name AS Product, c.Name AS Category\nFROM Products AS p\nJOIN Categories AS c ON c.Id = p.CategoryId\nORDER BY p.Sku;\n",
+   "alt": "SELECT p.Sku, p.Name AS Product, (SELECT c.Name FROM Categories c WHERE c.Id = p.CategoryId) AS Category\nFROM Products p\nORDER BY 1;\n",
+   "ordered": true,
+   "hints": [
+    "`JOIN Categories AS c ON c.Id = p.CategoryId`.",
+    "У обеих таблиц есть столбец `Name`: укажи, из какой брать, и дай псевдоним."
+   ],
+   "timeLimitMs": 10000,
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Новая категория",
+     "setup": "INSERT INTO Categories (Name, ParentId) VALUES (N'Сладости', 1);\nINSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'SWT-001', N'Шоколад', SCOPE_IDENTITY(), NULL, 55.00, 0.100, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s03-no-orders",
+   "title": "Клиенты без заказов",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Найди клиентов, у которых нет ни одного заказа. Выведи их `Id` и `Name`.",
+   "starter": "SELECT c.Id, c.Name\nFROM Customers AS c\nJOIN Orders AS o ON o.CustomerId = c.Id;\n",
+   "solution": "SELECT c.Id, c.Name\nFROM Customers AS c\nLEFT JOIN Orders AS o ON o.CustomerId = c.Id\nWHERE o.Id IS NULL;\n",
+   "alt": "SELECT Id, Name\nFROM Customers c\nWHERE NOT EXISTS (SELECT 1 FROM Orders o WHERE o.CustomerId = c.Id);\n",
+   "ordered": false,
+   "hints": [
+    "`LEFT JOIN` оставит всех клиентов, а у клиентов без заказов столбцы `Orders` будут `NULL`."
+   ],
+   "timeLimitMs": 10000,
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Новый клиент и новый заказ",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);\nINSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Еще без заказов', NULL, N'Львов', '2025-11-11');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s03-stock-value",
+   "title": "Стоимость товара на складах",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Для каждого склада посчитай стоимость лежащего на нем товара: сумма количества × цена товара. Столбцы `Warehouse` (название склада) и `Value`. Сортировка по убыванию стоимости.",
+   "starter": "SELECT WarehouseId AS Warehouse, SUM(Quantity) AS Value\nFROM Stock\nGROUP BY WarehouseId;\n",
+   "solution": "SELECT w.Name AS Warehouse, SUM(s.Quantity * p.Price) AS Value\nFROM Stock AS s\nJOIN Warehouses AS w ON w.Id = s.WarehouseId\nJOIN Products AS p ON p.Id = s.ProductId\nGROUP BY w.Id, w.Name\nORDER BY Value DESC;\n",
+   "alt": "SELECT w.Name AS Warehouse,\n       (SELECT SUM(s.Quantity * p.Price) FROM Stock s JOIN Products p ON p.Id = s.ProductId WHERE s.WarehouseId = w.Id) AS Value\nFROM Warehouses w\nORDER BY 2 DESC;\n",
+   "ordered": true,
+   "hints": [
+    "Нужны три таблицы: остатки, склады (название) и товары (цена).",
+    "Группируй по складу."
+   ],
+   "timeLimitMs": 10000,
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Дрели на западный склад",
+     "setup": "UPDATE Stock SET Quantity = Quantity + 100 WHERE WarehouseId = 2 AND ProductId = 1;\nINSERT INTO Stock (WarehouseId, ProductId, Quantity)\nSELECT 2, 29, 50 WHERE NOT EXISTS (SELECT 1 FROM Stock WHERE WarehouseId = 2 AND ProductId = 29);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s03-category-parent",
+   "title": "Категория и родитель",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Выведи каждую категорию и название ее родительской категории (для корневых `NULL`). Столбцы `Category` и `Parent`, сортировка по `Id` категории.",
+   "starter": "SELECT c.Name AS Category, parent.Name AS Parent\nFROM Categories AS c\nJOIN Categories AS parent ON parent.Id = c.ParentId\nORDER BY c.Id;\n",
+   "solution": "SELECT c.Name AS Category, parent.Name AS Parent\nFROM Categories AS c\nLEFT JOIN Categories AS parent ON parent.Id = c.ParentId\nORDER BY c.Id;\n",
+   "alt": "SELECT Name AS Category, (SELECT p.Name FROM Categories p WHERE p.Id = c.ParentId) AS Parent\nFROM Categories c\nORDER BY Id;\n",
+   "ordered": true,
+   "hints": [
+    "Подключи `Categories` второй раз под другим псевдонимом.",
+    "Корневые категории пропадут при обычном `JOIN`: нужен `LEFT JOIN`."
+   ],
+   "timeLimitMs": 10000,
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Третий уровень вложенности",
+     "setup": "INSERT INTO Categories (Name, ParentId) VALUES (N'Сыры', 5), (N'Электроинструмент', 4);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s03-customer-spend",
+   "title": "Сколько потратил каждый клиент",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Для каждого клиента, у которого есть **не отмененные** заказы, посчитай общую сумму этих заказов (количество × цена по строкам). Столбцы `Customer` (имя) и `Spent`. Сортировка по убыванию суммы, при равенстве по имени.",
+   "starter": "SELECT c.Name AS Customer, SUM(i.Quantity * i.UnitPrice) AS Spent\nFROM Customers AS c\nJOIN Orders AS o ON o.CustomerId = c.Id\nJOIN OrderItems AS i ON i.OrderId = o.Id\nGROUP BY c.Id, c.Name\nORDER BY Spent DESC, Customer;\n",
+   "solution": "SELECT c.Name AS Customer, SUM(i.Quantity * i.UnitPrice) AS Spent\nFROM Customers AS c\nJOIN Orders AS o ON o.CustomerId = c.Id\nJOIN OrderItems AS i ON i.OrderId = o.Id\nWHERE o.Status <> N'cancelled'\nGROUP BY c.Id, c.Name\nORDER BY Spent DESC, Customer;\n",
+   "alt": "WITH spent AS (\n    SELECT o.CustomerId, SUM(i.Quantity * i.UnitPrice) AS Spent\n    FROM Orders o JOIN OrderItems i ON i.OrderId = o.Id\n    WHERE o.Status IN (N'new', N'paid', N'shipped')\n    GROUP BY o.CustomerId)\nSELECT c.Name AS Customer, s.Spent\nFROM spent s JOIN Customers c ON c.Id = s.CustomerId\nORDER BY 2 DESC, 1;\n",
+   "ordered": true,
+   "hints": [
+    "Цепочка: клиенты → заказы → строки заказов.",
+    "Отмененные заказы убери в `WHERE`.",
+    "Группируй по `c.Id, c.Name`: в базе могут быть тезки."
+   ],
+   "timeLimitMs": 10000,
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Тезки и новый заказ",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);\nINSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Иван Петренко', NULL, N'Днепр', '2025-02-02');\nDECLARE @c2 INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c2, 1, '2025-12-01', N'shipped');\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (SCOPE_IDENTITY(), 3, 1, 310.00);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s03-never-sold",
+   "title": "Товары, которые ни разу не заказывали",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Найди товары, которых нет ни в одной строке заказа. Выведи `Sku` и `Name`, сортировка по артикулу.",
+   "starter": "SELECT p.Sku, p.Name\nFROM Products AS p\nORDER BY p.Sku;\n",
+   "solution": "SELECT p.Sku, p.Name\nFROM Products AS p\nLEFT JOIN OrderItems AS i ON i.ProductId = p.Id\nWHERE i.OrderId IS NULL\nORDER BY p.Sku;\n",
+   "alt": "SELECT Sku, Name\nFROM Products\nWHERE Id NOT IN (SELECT ProductId FROM OrderItems)\nORDER BY Sku;\n",
+   "ordered": true,
+   "hints": [
+    "Тот же прием, что с клиентами без заказов: `LEFT JOIN` и проверка на `NULL`."
+   ],
+   "timeLimitMs": 10000,
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Новый товар",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt) VALUES\n(N'TST-001', N'Тестовый товар дешевый', 7, NULL, 10.00, NULL, 1, '2025-06-01'),\n(N'TST-002', N'Снятый с продажи дешевый', 7, 3, 5.00, 0.100, 0, '2025-06-01'),\n(N'TST-003', N'Сок томатный', 8, 6, 49.99, 1.000, 1, '2025-06-01'),\n(N'TST-004', N'Граница цены', 7, 3, 50.00, 1.000, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

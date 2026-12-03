@@ -39,18 +39,25 @@ require(['vs/editor/editor.main'], async () => {
   applySettings();
   createEditor();
   registerLanguageFeatures();
+  registerSqlCompletion();
   bindUi();
   window.addEventListener('hashchange', route);
   route();
 });
 
 async function loadAll() {
-  const [course, tasks, ex] = await Promise.all([api('/course'), api('/tasks'), api('/exercism')]);
+  const [course, tasks, ex, sql] = await Promise.all([api('/course'), api('/tasks'), api('/exercism'), api('/sql')]);
   state.course = course;
   state.tasks = tasks;
   state.exercism = ex;
+  state.sql = sql;
   course.leetcodeSolvedSet = new Set(course.leetcodeSolved || []);
   state.settings = course.settings || {};
+  state.sqlOrder = [];
+  for (const m of sql.modules) {
+    for (const l of m.lessons) state.sqlOrder.push({ type: 'sql-lesson', id: l.id, title: l.title, moduleId: m.id });
+    for (const p of m.problems) state.sqlOrder.push({ type: 'sql-problem', id: p.id, title: p.title, moduleId: m.id });
+  }
   state.order = [];
   for (const m of course.modules) {
     for (const l of m.lessons) state.order.push({ type: 'lesson', id: l.id, title: l.title, moduleId: m.id });
@@ -60,10 +67,11 @@ async function loadAll() {
 }
 
 async function refreshSummaries() {
-  const [course, tasks, ex] = await Promise.all([api('/course'), api('/tasks'), api('/exercism')]);
+  const [course, tasks, ex, sql] = await Promise.all([api('/course'), api('/tasks'), api('/exercism'), api('/sql')]);
   state.course = course;
   state.tasks = tasks;
   state.exercism = ex;
+  state.sql = sql;
   course.leetcodeSolvedSet = new Set(course.leetcodeSolved || []);
   renderSidebar();
   renderProgress();
@@ -82,6 +90,7 @@ function renderProgress() {
   let solved, total, title;
   if (state.mode === 'tasks') ({ solved, total } = state.course.tasks), title = 'Решено задач раздела';
   else if (state.mode === 'exercism') ({ solved, total } = state.course.exercism), title = 'Решено задач Exercism';
+  else if (state.mode === 'sql') ({ solved, total } = state.sql), title = 'Решено задач SQL';
   else solved = state.course.solved, total = state.course.totalProblems, title = 'Решено задач курса';
   $('#ptext').textContent = `${solved} / ${total}`;
   $('#pfill').style.width = total ? (100 * solved / total) + '%' : '0';
@@ -93,6 +102,7 @@ function renderProgress() {
 function renderSidebar() {
   if (state.mode === 'tasks') renderSetSidebar(state.tasks, 'task');
   else if (state.mode === 'exercism') renderSetSidebar(state.exercism, 'ex');
+  else if (state.mode === 'sql') renderCourseSidebar(true);
   else renderCourseSidebar();
   markActiveItem();
 }
@@ -101,20 +111,22 @@ function statusMark(p) {
   return p.status === 'solved' ? '&#10003;' : p.status === 'attempted' ? (p.score + '%') : '';
 }
 
-function renderCourseSidebar() {
+function renderCourseSidebar(sql = false) {
   const openIds = new Set($$('.module.open').map(e => e.dataset.id));
   const cur = state.view;
   const lc = state.course.leetcode;
-  const modules = state.course.modules.map((m, i) => {
+  const order = sql ? state.sqlOrder : state.order;
+  const pre = sql ? 'sql-' : '';
+  const modules = (sql ? state.sql.modules : state.course.modules).map((m, i) => {
     const solved = m.problems.filter(p => p.status === 'solved').length;
     const done = m.problems.length > 0 && solved === m.problems.length;
-    const isOpen = openIds.has(m.id) || (cur && state.order.find(o => o.id === cur.id)?.moduleId === m.id);
+    const isOpen = openIds.has(m.id) || (cur && order.find(o => o.id === cur.id)?.moduleId === m.id);
     const lessons = m.lessons.map(l => `
-      <a class="item ${l.read ? 'read' : ''}" href="#/lesson/${l.id}" data-id="${l.id}">
+      <a class="item ${l.read ? 'read' : ''}" href="#/${pre}lesson/${l.id}" data-id="${l.id}">
         <span class="ic">${l.read ? '&#10003;' : '&#128214;'}</span><span class="t">${esc(l.title)}</span>
         ${l.leetcode ? `<span class="lc-count" title="Задач LeetCode после урока: ${l.leetcode}">LC ${l.leetcode}</span>` : ''}</a>`).join('');
     const problems = m.problems.map(p => `
-      <a class="item" href="#/problem/${p.id}" data-id="${p.id}">
+      <a class="item" href="#/${pre}problem/${p.id}" data-id="${p.id}">
         <span class="ic">&#9998;</span><span class="t">${esc(p.title)}</span>
         <span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span>
         <span class="st ${p.status ? 'st-' + p.status : ''}">${statusMark(p)}</span></a>`).join('');
@@ -124,8 +136,10 @@ function renderCourseSidebar() {
         <span class="module-count">${solved}/${m.problems.length}</span></div>
       <div class="module-items">${lessons}${problems}</div></div>`;
   }).join('');
-  $('#course').innerHTML = `
-    <a class="side-link" href="#/leetcode" data-id="leetcode"><span>&#128506; Карта LeetCode</span><span class="muted">${lc.solved}/${lc.total}</span></a>
+  $('#course').innerHTML = sql
+    ? `<a class="side-link" href="#/sql" data-id="sql"><span>&#128452; Учебная база и песочница</span><span class="muted">${state.sql.solved}/${state.sql.total}</span></a>
+    ${modules || '<div class="placeholder" style="padding:12px">Модулей SQL пока нет</div>'}`
+    : `<a class="side-link" href="#/leetcode" data-id="leetcode"><span>&#128506; Карта LeetCode</span><span class="muted">${lc.solved}/${lc.total}</span></a>
     ${modules}`;
   $$('.module-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
 }
@@ -247,20 +261,21 @@ function codeMode() {
   return state.view?.codeMode || 'program';
 }
 
-function getModel(key, initial) {
+function getModel(key, initial, lang = 'csharp') {
   let m = state.models.get(key);
   if (!m) {
-    m = monaco.editor.createModel(initial ?? '', 'csharp', monaco.Uri.parse(`file:///${encodeURIComponent(key)}/Program.cs`));
+    m = monaco.editor.createModel(initial ?? '', lang, monaco.Uri.parse(`file:///${encodeURIComponent(key)}/${lang === 'sql' ? 'query.sql' : 'Program.cs'}`));
     m.updateOptions({ tabSize: 4, insertSpaces: true });
     state.models.set(key, m);
   }
   return m;
 }
 
-function setEditorModel(key, code, starter, fileName = 'Program.cs') {
+function setEditorModel(key, code, starter, fileName = 'Program.cs', lang = 'csharp') {
   state.starters.set(key, starter ?? '');
   const existed = state.models.has(key);
-  const m = getModel(key, code);
+  const m = getModel(key, code, lang);
+  if (m.getLanguageId() !== lang) monaco.editor.setModelLanguage(m, lang);
   if (!existed) m.setValue(code ?? '');
   editor.setModel(m);
   $('#fileName').textContent = fileName;
@@ -279,8 +294,9 @@ function replaceEditorText(text) {
 function currentKey() {
   const v = state.view;
   if (!v) return 'sandbox';
-  if (['problem', 'task', 'ex'].includes(v.type)) return 'p:' + v.id;
+  if (['problem', 'task', 'ex', 'sql'].includes(v.type)) return 'p:' + v.id;
   if (v.type === 'lesson') return 'l:' + v.id;
+  if (v.type === 'sqlhome') return 'sqlsandbox';
   return 'sandbox';
 }
 
@@ -305,6 +321,7 @@ function scheduleDiagnostics(delay = 450) {
   diagTimer = setTimeout(async () => {
     const model = editor.getModel();
     const seq = ++diagSeq;
+    if (codeMode() === 'sql') { monaco.editor.setModelMarkers(model, 'roslyn', []); return; }
     try {
       const diags = await api('/diagnostics', { code: model.getValue(), mode: codeMode() });
       if (seq !== diagSeq || model !== editor.getModel()) return;
@@ -465,6 +482,9 @@ async function route() {
       case 'task': setSection('tasks'); await openProblem(id, 'task'); break;
       case 'exercism': setSection('exercism'); await openExercismHome(); break;
       case 'ex': setSection('exercism'); await openProblem(id, 'ex'); break;
+      case 'sql': setSection('sql'); await openSqlHome(); break;
+      case 'sql-lesson': setSection('sql'); await openLesson(id, true); break;
+      case 'sql-problem': setSection('sql'); await openProblem(id, 'sql'); break;
       case 'sandbox': await openSandbox(); break;
       default: setSection('learn'); await openHome();
     }
@@ -472,7 +492,7 @@ async function route() {
     $('#content').innerHTML = `<h1>Не найдено</h1><p>${esc(e.message)}</p>`;
   }
   markActiveItem();
-  if (!['tasks', 'exercism', 'leetcode'].includes(type)) localStorage.setItem('sl:last', location.hash);
+  if (!['tasks', 'exercism', 'leetcode', 'sql'].includes(type)) localStorage.setItem('sl:last', location.hash);
   $('#left').scrollTop = 0;
 }
 
@@ -480,17 +500,22 @@ async function route() {
 function setPanel(kind) {
   const run = $('#btnRun'), submit = $('#btnSubmit'), reset = $('#btnReset');
   const stdin = $('#stdin');
-  submit.style.display = ['problem', 'task', 'ex'].includes(kind) ? '' : 'none';
+  submit.style.display = ['problem', 'task', 'ex', 'sql'].includes(kind) ? '' : 'none';
   run.style.display = kind === 'ex' ? 'none' : '';
   reset.style.display = kind === 'sandbox' ? 'none' : '';
   submit.dataset.label = kind === 'ex' ? '&#10003; Проверить тестами' : '&#10003; Отправить';
-  run.dataset.label = kind === 'task' ? '&#9654; Запустить примеры' : '&#9654; Запустить';
+  run.dataset.label = kind === 'task' ? '&#9654; Запустить примеры' : ['sql', 'sqllesson', 'sqlhome'].includes(kind) ? '&#9654; Выполнить' : '&#9654; Запустить';
   submit.innerHTML = submit.dataset.label;
   run.innerHTML = run.dataset.label;
-  stdin.disabled = kind === 'ex';
+  stdin.disabled = ['ex', 'sql', 'sqllesson', 'sqlhome'].includes(kind);
+  reset.style.display = ['sandbox', 'sqlhome'].includes(kind) ? 'none' : '';
   if (kind === 'task') {
     $('#inputTitle').innerHTML = 'Тесткейсы <span class="muted">(по строке на параметр, как на LeetCode)</span>';
     stdin.placeholder = 'Например:\n[2,7,11,15]\n9';
+  } else if (['sql', 'sqllesson', 'sqlhome'].includes(kind)) {
+    $('#inputTitle').innerHTML = 'Ввод <span class="muted">не нужен</span>';
+    stdin.value = '';
+    stdin.placeholder = 'Запрос выполняется на свежей копии учебной базы склада. Схема: раздел SQL, ссылка «Учебная база».';
   } else if (kind === 'ex') {
     $('#inputTitle').innerHTML = 'Ввод <span class="muted">не нужен</span>';
     stdin.value = '';
@@ -499,7 +524,8 @@ function setPanel(kind) {
     $('#inputTitle').innerHTML = 'Ввод <span class="muted">(stdin)</span>';
     stdin.placeholder = 'Входные данные для запуска (то, что прочитает Console.ReadLine)';
   }
-  $('#tab-output').innerHTML = `<div class="placeholder">${kind === 'ex' ? 'Нажми &laquo;Проверить тестами&raquo; (Ctrl+Shift+Enter)' : 'Нажми &laquo;Запустить&raquo; (Ctrl+Enter)'}</div>`;
+  $('#tab-output').innerHTML = `<div class="placeholder">${kind === 'ex' ? 'Нажми &laquo;Проверить тестами&raquo; (Ctrl+Shift+Enter)'
+    : ['sql', 'sqllesson', 'sqlhome'].includes(kind) ? 'Нажми &laquo;Выполнить&raquo; (Ctrl+Enter): результат запроса появится здесь' : 'Нажми &laquo;Запустить&raquo; (Ctrl+Enter)'}</div>`;
   $('#tab-judge').innerHTML = `<div class="placeholder">Нажми &laquo;${kind === 'ex' ? 'Проверить тестами' : 'Отправить'}&raquo;, чтобы проверить решение на всех тестах</div>`;
 }
 
@@ -572,7 +598,7 @@ function findCourseProblem(id) {
 }
 
 function findLessonMeta(id) {
-  for (const m of state.course.modules) for (const l of m.lessons) if (l.id === id) return l;
+  for (const m of [...state.course.modules, ...(state.sql?.modules || [])]) for (const l of m.lessons) if (l.id === id) return l;
   return null;
 }
 
@@ -582,8 +608,9 @@ function moduleTitle(mid) {
 }
 
 function navRowHtml(id) {
-  const i = state.order.findIndex(o => o.id === id);
-  const prev = state.order[i - 1], next = state.order[i + 1];
+  const list = state.order.some(o => o.id === id) ? state.order : (state.sqlOrder || []);
+  const i = list.findIndex(o => o.id === id);
+  const prev = list[i - 1], next = list[i + 1];
   const a = (o, label) => o ? `<button onclick="location.hash='#/${o.type}/${o.id}'">${label}</button>` : '<span></span>';
   return `<div class="nav-row">${a(prev, '&larr; ' + esc(prev?.title ?? ''))}${a(next, esc(next?.title ?? '') + ' &rarr;')}</div>`;
 }
@@ -597,14 +624,14 @@ function setNavRowHtml(list, id, kind) {
 
 // ---------------------------------------------------------------- Урок
 
-async function openLesson(id) {
+async function openLesson(id, sql = false) {
   const l = await api('/lesson/' + id);
-  state.view = { type: 'lesson', id, data: l, codeMode: 'program' };
-  setPanel('lesson');
-  const mod = state.course.modules.find(m => m.id === l.module);
-  $('#crumb').textContent = (mod ? mod.title + ' / ' : '') + l.title;
-  const starter = l.starter || firstCodeBlock(l.md) || DEFAULT_SANDBOX;
-  setEditorModel('l:' + id, l.draft ?? starter, starter);
+  state.view = { type: 'lesson', id, data: l, codeMode: sql ? 'sql' : 'program', sql };
+  setPanel(sql ? 'sqllesson' : 'lesson');
+  const mod = (sql ? state.sql.modules : state.course.modules).find(m => m.id === l.module);
+  $('#crumb').textContent = (sql ? 'SQL / ' : '') + (mod ? mod.title + ' / ' : '') + l.title;
+  const starter = l.starter || firstCodeBlock(l.md, sql ? 'sql' : 'csharp') || (sql ? DEFAULT_SQL : DEFAULT_SANDBOX);
+  setEditorModel('l:' + id, l.draft ?? starter, starter, sql ? 'query.sql' : 'Program.cs', sql ? 'sql' : 'csharp');
 
   const links = (l.links || []).length ? `<div class="box"><h3>Почитать подробнее</h3><ul class="links">${l.links.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></div>` : '';
   const lcBlock = (l.leetcode || []).length ? `<div class="box lc-box"><h3>&#128275; Теперь тебе по силам на LeetCode</h3>
@@ -653,8 +680,8 @@ function bindLcChecks(root) {
   });
 }
 
-function firstCodeBlock(md) {
-  const m = /```csharp\n([\s\S]*?)```/.exec(md || '');
+function firstCodeBlock(md, lang = 'csharp') {
+  const m = new RegExp('```' + lang + '\\n([\\s\\S]*?)```').exec(md || '');
   return m ? m[1] : null;
 }
 
@@ -714,8 +741,8 @@ function decorateCode(root, withButton = true) {
     const lang = (code.className.match(/language-(\w+)/) || [])[1];
     const pre = code.parentElement;
     const text = code.textContent.replace(/\n$/, '');
-    if (lang === 'csharp' || lang === 'cs') {
-      monaco.editor.colorize(text, 'csharp', { tabSize: 4 }).then(html => { code.innerHTML = html; });
+    if (lang === 'csharp' || lang === 'cs' || lang === 'sql') {
+      monaco.editor.colorize(text, lang === 'sql' ? 'sql' : 'csharp', { tabSize: 4 }).then(html => { code.innerHTML = html; });
       if (withButton && !pre.classList.contains('no-btn')) {
         const b = document.createElement('button');
         b.className = 'to-editor';
@@ -835,11 +862,14 @@ async function openExercismHome() {
 
 async function openProblem(id, type) {
   const p = await api('/problem/' + id);
-  const codeModeOf = { program: 'program', function: 'function', design: 'function', xunit: 'xunit' };
-  state.view = { type, id, data: p, hintsShown: 0, codeMode: codeModeOf[p.kind] || 'program' };
+  const codeModeOf = { program: 'program', function: 'function', design: 'function', xunit: 'xunit', sql: 'sql' };
+  state.view = { type, id, data: p, hintsShown: 0, codeMode: codeModeOf[p.kind] || 'program', sql: p.kind === 'sql' };
   // задачи курса с юнит-тестами ведут себя как Exercism: ввода нет, проверка тестами
   setPanel(p.kind === 'xunit' ? 'ex' : type);
-  if (type === 'problem') {
+  if (type === 'sql') {
+    const mod = state.sql.modules.find(m => m.id === p.module);
+    $('#crumb').textContent = 'SQL / ' + (mod ? mod.title + ' / ' : '') + p.title;
+  } else if (type === 'problem') {
     const mod = state.course.modules.find(m => m.id === p.module);
     $('#crumb').textContent = (mod ? mod.title + ' / ' : '') + p.title;
   } else if (type === 'task') {
@@ -849,7 +879,8 @@ async function openProblem(id, type) {
     $('#crumb').textContent = 'Exercism / ' + p.title;
   }
   const starter = p.starter ?? '';
-  setEditorModel('p:' + id, p.draft ?? starter, starter, (p.kind || 'program') === 'program' ? 'Program.cs' : 'Solution.cs');
+  setEditorModel('p:' + id, p.draft ?? starter, starter,
+    p.kind === 'sql' ? 'query.sql' : (p.kind || 'program') === 'program' ? 'Program.cs' : 'Solution.cs', p.kind === 'sql' ? 'sql' : 'csharp');
   if (type === 'task') $('#stdin').value = (p.samples || []).map(s => s.raw).join('\n');
   else if (type === 'problem' && p.kind !== 'xunit') $('#stdin').value = p.samples?.[0]?.input ?? '';
   renderProblem();
@@ -902,6 +933,10 @@ function renderProblem() {
     after = `<details class="box"><summary><b>Тесты</b> <span class="muted">(только чтение: по ним проверяется решение)</span></summary>
         <pre class="no-btn"><code class="language-csharp">${esc(p.testsSource || '')}</code></pre></details>
       <p class="muted license">Задача из <a href="https://github.com/exercism/csharp" target="_blank" rel="noopener">exercism/csharp</a>, лицензия MIT. Условие переведено на русский.</p>`;
+  } else if (type === 'sql') {
+    meta = `<span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span><span>Тестов: ${p.testCount}</span>
+      <span>${p.ordered ? 'Порядок строк важен' : 'Порядок строк не важен'}</span>${statusTag}`;
+    after = `<details class="box"><summary><b>Схема базы</b> <span class="muted">(таблицы и столбцы)</span></summary>${sqlTablesHtml()}</details>`;
   } else {
     meta = `<span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span>
       <span>Лимит времени: ${(p.timeLimitMs / 1000).toFixed(1)} с</span><span>Тестов: ${p.testCount}</span>
@@ -910,7 +945,7 @@ function renderProblem() {
         <pre class="no-btn"><code class="language-csharp">${esc(p.testsSource || '')}</code></pre></details>`;
   }
 
-  const navRow = type === 'problem' ? navRowHtml(p.id)
+  const navRow = type === 'problem' || type === 'sql' ? navRowHtml(p.id)
     : type === 'task' ? setNavRowHtml(state.tasks.problems, p.id, 'task')
     : setNavRowHtml(groupByModule(state.exercism, state.exercism.problems).flatMap(g => g.items), p.id, 'ex');
 
@@ -968,9 +1003,132 @@ async function showSolution() {
   const p = state.view.data;
   if (p.status !== 'solved' && !confirm('Точно показать решение? Лучше сначала попробовать подсказки.')) return;
   const r = await api(`/problem/${p.id}/solution`);
-  $('#solutionBox').innerHTML = `<h3>Эталонное решение</h3><pre><code class="language-csharp">${esc(r.solution)}</code></pre>
+  $('#solutionBox').innerHTML = `<h3>Эталонное решение</h3><pre><code class="language-${p.kind === 'sql' ? 'sql' : 'csharp'}">${esc(r.solution)}</code></pre>
     <p class="muted">Сравни со своим: что сделано иначе и почему? Попробуй потом написать его по памяти.</p>`;
   decorateCode($('#solutionBox'));
+}
+
+// ===================================================================== Раздел SQL
+
+const DEFAULT_SQL = `-- Песочница SQL: любой запрос к учебной базе склада, Ctrl+Enter
+SELECT TOP 10 Sku, Name, Price
+FROM Products
+ORDER BY Price DESC;`;
+
+const SQL_KEYWORDS = ['SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'NOT', 'IN', 'BETWEEN', 'LIKE', 'IS NULL', 'IS NOT NULL', 'ORDER BY',
+  'GROUP BY', 'HAVING', 'DISTINCT', 'TOP', 'AS', 'ASC', 'DESC', 'JOIN', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'FULL JOIN',
+  'CROSS JOIN', 'ON', 'UNION', 'UNION ALL', 'INTERSECT', 'EXCEPT', 'EXISTS', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'WITH',
+  'OVER', 'PARTITION BY', 'ROW_NUMBER()', 'RANK()', 'DENSE_RANK()', 'LAG', 'LEAD', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX',
+  'COALESCE', 'ISNULL', 'CAST', 'CONVERT', 'ROUND', 'LEN', 'UPPER', 'LOWER', 'LEFT', 'RIGHT', 'SUBSTRING', 'CONCAT',
+  'DATEADD', 'DATEDIFF', 'YEAR', 'MONTH', 'DAY', 'GETDATE()', 'INSERT INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE FROM',
+  'CREATE TABLE', 'ALTER TABLE', 'DROP TABLE', 'PRIMARY KEY', 'FOREIGN KEY', 'REFERENCES', 'UNIQUE', 'CHECK', 'DEFAULT',
+  'NOT NULL', 'IDENTITY(1,1)', 'CREATE INDEX', 'BEGIN TRANSACTION', 'COMMIT', 'ROLLBACK', 'BEGIN TRY', 'END TRY',
+  'BEGIN CATCH', 'END CATCH', 'THROW', 'CREATE PROCEDURE', 'CREATE FUNCTION', 'CREATE VIEW', 'CREATE TRIGGER', 'RETURNS',
+  'RETURN', 'DECLARE', 'EXEC', 'OUTPUT', 'INSERTED', 'DELETED', 'GO', 'INT', 'NVARCHAR', 'DECIMAL', 'DATE', 'DATETIME2', 'BIT'];
+
+function registerSqlCompletion() {
+  monaco.languages.registerCompletionItemProvider('sql', {
+    triggerCharacters: ['.'],
+    provideCompletionItems(model, position) {
+      const word = model.getWordUntilPosition(position);
+      const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
+      const K = monaco.languages.CompletionItemKind;
+      const tables = state.sql?.tables || [];
+      const before = model.getLineContent(position.lineNumber).slice(0, word.startColumn - 1);
+      const dot = /([A-Za-z_][\w]*)\.$/.exec(before);
+      if (dot) {
+        // после "Products." или "p." подсказываем столбцы (алиас ищем в тексте: FROM Products p)
+        const name = dot[1];
+        const text = model.getValue();
+        let t = tables.find(x => x.name.toLowerCase() === name.toLowerCase());
+        if (!t) {
+          const m = new RegExp('(\\w+)\\s+(?:AS\\s+)?' + name + '\\b', 'i').exec(text.replace(/\b(ON|WHERE|JOIN|SET)\b/gi, ' $1 '));
+          t = m && tables.find(x => x.name.toLowerCase() === m[1].toLowerCase());
+        }
+        const cols = t ? t.columns : [...new Map(tables.flatMap(x => x.columns).map(c => [c.name, c])).values()];
+        return { suggestions: cols.map(c => ({ label: c.name, kind: K.Field, insertText: c.name, detail: c.type, documentation: c.note, range })) };
+      }
+      return {
+        suggestions: [
+          ...SQL_KEYWORDS.map(k => ({ label: k, kind: K.Keyword, insertText: k, range })),
+          ...tables.map(t => ({ label: t.name, kind: K.Class, insertText: t.name, detail: 'таблица', documentation: t.note, range })),
+          ...tables.flatMap(t => t.columns.map(c => ({ label: c.name, kind: K.Field, insertText: c.name, detail: `${t.name}.${c.name} ${c.type}`, documentation: c.note, range, sortText: 'z' + c.name }))),
+        ],
+      };
+    },
+  });
+}
+
+function sqlTablesHtml() {
+  return (state.sql?.tables || []).map(t => `
+    <div class="sql-table"><div class="sql-table-name">${esc(t.name)} <span class="muted">${esc(t.note || '')}</span></div>
+      <table class="sql-cols">${t.columns.map(c => `<tr><td><code>${esc(c.name)}</code></td><td class="muted">${esc(c.type)}</td><td>${esc(c.note || '')}</td></tr>`).join('')}</table></div>`).join('');
+}
+
+async function openSqlHome() {
+  state.sql = await api('/sql');
+  state.view = { type: 'sqlhome', id: 'sql', codeMode: 'sql', sql: true };
+  setPanel('sqlhome');
+  $('#crumb').textContent = 'SQL / Учебная база';
+  setEditorModel('sqlsandbox', DEFAULT_SQL, DEFAULT_SQL, 'sandbox.sql', 'sql');
+  const e = state.sql.engine;
+  $('#content').innerHTML = `<h1>SQL: учебная база склада</h1>
+    <div class="note ${e.available ? '' : 'warn'}">${e.available ? '' : '<b>SQL Server недоступен.</b> '}${esc(e.status)}</div>
+    <div class="md">${renderMd(state.sql.diagram)}</div>
+    <div class="box"><h3>Сервер</h3>
+      <p class="muted">По умолчанию используется LocalDB: <code>(localdb)\\MSSQLLocalDB</code>. Если у тебя другой SQL Server
+      (например, в Docker на виртуальной машине), укажи его адрес. Подключение по учетной записи Windows.</p>
+      <div style="display:flex;gap:8px"><input id="sqlServer" type="text" style="flex:1" placeholder="(localdb)\\MSSQLLocalDB" value="${esc(e.server || '')}">
+      <button id="btnSqlServer">Сохранить</button></div></div>
+    <h2>Таблицы</h2>${sqlTablesHtml()}
+    <p class="muted">Справа песочница: пиши любой запрос и жми Ctrl+Enter. Каждый запуск получает свежую копию базы.</p>`;
+  decorateCode($('#content'));
+  $('#btnSqlServer').onclick = async () => {
+    await api('/settings', { sqlServer: $('#sqlServer').value.trim() });
+    toast('Сохранено. Новые запросы пойдут на этот сервер');
+  };
+}
+
+async function runSql() {
+  if (busy) return;
+  busy = true;
+  setBusy(true, 'run');
+  switchTab('output');
+  const out = $('#tab-output');
+  out.innerHTML = '<div class="placeholder">Готовлю копию базы и выполняю запрос...</div>';
+  try {
+    const body = { code: editor.getValue() };
+    if (state.view?.type === 'sql') body.problemId = state.view.id;
+    const r = await api('/sql/run', body);
+    out.innerHTML = sqlRunHtml(r);
+    if (r.errorLine) {
+      const m = editor.getModel();
+      monaco.editor.setModelMarkers(m, 'roslyn', [{ severity: monaco.MarkerSeverity.Error, message: r.error,
+        startLineNumber: r.errorLine, startColumn: 1, endLineNumber: r.errorLine, endColumn: m.getLineMaxColumn(r.errorLine) }]);
+    } else monaco.editor.setModelMarkers(editor.getModel(), 'roslyn', []);
+  } catch (e) {
+    out.innerHTML = `<div class="out-hint">Сервер не ответил: ${esc(e.message)}</div>`;
+  } finally {
+    busy = false;
+    setBusy(false);
+  }
+}
+
+function sqlRunHtml(r) {
+  if (r.engineError) return `<div class="out-hint err">${esc(r.engineError).replace(/\n/g, '<br>')}</div>`;
+  const parts = [];
+  if (r.error) parts.push(`<div class="out-hint err">${r.timedOut ? '' : 'Ошибка SQL'}${r.errorLine ? ` в строке ${r.errorLine}` : ''}: ${esc(r.error)}</div>`);
+  (r.sets || []).forEach((set, i) => {
+    const shown = set.rows.slice(0, 200);
+    parts.push(`<div class="sql-result">
+      ${r.sets.length > 1 ? `<div class="muted">Результат ${i + 1}</div>` : ''}
+      <table class="sql-grid"><tr>${set.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr>
+      ${shown.map(row => `<tr>${row.map(v => v === null ? '<td class="null">NULL</td>' : `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>
+      <div class="muted">Строк: ${set.rowCount}${set.rowCount > shown.length ? `, показаны первые ${shown.length}` : ''}</div></div>`);
+  });
+  if ((r.messages || []).length) parts.push(`<pre class="sql-msg">${esc(r.messages.join('\n'))}</pre>`);
+  if (!parts.length) parts.push('<div class="placeholder">Выполнено, запрос ничего не вернул</div>');
+  return `<div class="out-meta">${r.error ? 'Ошибка' : 'Выполнено'} &middot; ${r.timeMs ?? 0} мс</div>` + parts.join('');
 }
 
 // ===================================================================== Запуск и проверка
@@ -980,6 +1138,7 @@ async function runCode() {
   if (busy) return;
   const type = state.view?.type;
   if (type === 'ex' || state.view?.data?.kind === 'xunit') return submitCode();
+  if (codeMode() === 'sql') return runSql();
   busy = true;
   setBusy(true, 'run');
   switchTab('output');
@@ -1038,7 +1197,7 @@ function renderFunctionRun(r) {
 
 async function submitCode() {
   const type = state.view?.type;
-  if (busy || !['problem', 'task', 'ex'].includes(type)) return;
+  if (busy || !['problem', 'task', 'ex', 'sql'].includes(type)) return;
   busy = true;
   setBusy(true, 'submit');
   switchTab('judge');
@@ -1067,7 +1226,7 @@ async function submitCode() {
 }
 
 function verdictName(v) {
-  return { AC: 'Принято', WA: 'Неправильный ответ', TLE: 'Превышено время', RE: 'Ошибка выполнения', CE: 'Ошибка компиляции', OLE: 'Слишком большой вывод', SKIP: 'Не запускался' }[v] || v;
+  return { AC: 'Принято', WA: 'Неправильный ответ', TLE: 'Превышено время', RE: 'Ошибка выполнения', CE: 'Ошибка компиляции', OLE: 'Слишком большой вывод', SKIP: 'Не запускался', SE: 'SQL Server недоступен' }[v] || v;
 }
 
 function renderJudge(r) {
@@ -1156,7 +1315,7 @@ function bindUi() {
   $('#btnSandbox').onclick = () => location.hash = '#/sandbox';
   $('#btnSidebar').onclick = () => { document.body.classList.toggle('no-sidebar'); };
   $$('#modeSwitch button').forEach(b => b.onclick = () => {
-    const target = { learn: '#/', tasks: '#/tasks', exercism: '#/exercism' }[b.dataset.mode];
+    const target = { learn: '#/', tasks: '#/tasks', exercism: '#/exercism', sql: '#/sql' }[b.dataset.mode];
     location.hash = target;
   });
   $('#btnReset').onclick = () => {

@@ -18,6 +18,12 @@ builder.Services.AddSingleton<VideoCheckService>();
 builder.Services.AddSingleton<IntelliService>();
 builder.Services.AddSingleton<ContentService>();
 builder.Services.AddSingleton<ProgressService>();
+#if NO_SQLCLIENT
+builder.Services.AddSingleton<ISqlEngine, UnavailableSqlEngine>();
+#else
+builder.Services.AddSingleton<ISqlEngine, SqlServerEngine>();
+#endif
+builder.Services.AddSingleton<SqlJudge>();
 
 var app = builder.Build();
 app.UseDefaultFiles();
@@ -109,6 +115,54 @@ api.MapPost("/leetcode/{num:int}", (int num, LeetcodeMark req, ProgressService p
     return Results.Ok();
 });
 
+// ------------------------------------------------------------ Раздел SQL
+
+api.MapGet("/sql", (ContentService content, ProgressService progress, ISqlEngine engine) => progress.Read(pd => Results.Ok(new
+{
+    modules = content.SqlModules.Select(m => new
+    {
+        m.Id, m.Title, m.Description,
+        lessons = m.Lessons.Select(l => new { l.Id, l.Title, read = pd.LessonsRead.Contains(l.Id), leetcode = 0 }),
+        problems = m.Problems.Select(p => new
+        {
+            p.Id, p.Title, p.Difficulty, p.Kind,
+            status = pd.Problems.TryGetValue(p.Id, out var pp) ? pp.Status : null,
+            score = pd.Problems.TryGetValue(p.Id, out var pp2) ? pp2.BestScore : 0,
+        }),
+    }),
+    total = content.SqlModules.Sum(m => m.Problems.Count),
+    solved = content.SqlModules.SelectMany(m => m.Problems).Count(p => pd.Problems.TryGetValue(p.Id, out var x) && x.Status == "solved"),
+    diagram = content.SqlDb.Diagram,
+    tables = content.SqlDb.Tables,
+    engine = new { engine.Available, engine.Status, server = pd.Settings.GetValueOrDefault("sqlServer") },
+})));
+
+api.MapPost("/sql/run", async (SqlRunRequest req, ISqlEngine engine, ContentService content) =>
+{
+    var p = content.GetProblem(req.ProblemId);
+    var setup = p?.Tests.FirstOrDefault()?.Setup;
+    var r = await engine.RunAsync(new[] { setup, req.Code ?? "" });
+    if (r.EngineError != null) return Results.Ok(new { engineError = r.EngineError });
+    var user = r.Steps.ElementAtOrDefault(1) ?? r.Steps.LastOrDefault(s => s != null);
+    if (user == null)
+        return Results.Ok(new { engineError = r.Steps.FirstOrDefault(s => s != null)?.Error is string e ? "Ошибка в подготовке данных задачи: " + e : "Нет результата" });
+    return Results.Ok(new
+    {
+        sets = user.Sets.Select(s => new { s.Columns, s.Rows, s.RowCount, s.Truncated }),
+        user.Messages, user.Error, user.ErrorLine, user.TimedOut, user.TimeMs,
+    });
+});
+
+// Самопроверка контента SQL на компьютере ученика: эталоны проходят, заготовки нет
+api.MapPost("/sql/selfcheck", async (string ids, ContentService content, SqlJudge judge) =>
+{
+    var filter = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+    var problems = content.SqlModules.SelectMany(m => m.Problems)
+        .Where(p => p.Kind == "sql" && (filter.Count == 0 || filter.Any(f => p.Id.StartsWith(f))));
+    var report = await judge.SelfCheckAsync(problems, content.SqlDb);
+    return Results.Ok(report);
+});
+
 api.MapGet("/lesson/{id}", (string id, ContentService content, ProgressService progress) =>
 {
     var l = content.GetLesson(id);
@@ -140,7 +194,8 @@ api.MapGet("/problem/{id}", (string id, ContentService content, ProgressService 
         {
             p.Id, p.Title, p.Difficulty, p.Statement, p.InputFormat, p.OutputFormat, p.Notes,
             p.Starter, p.TimeLimitMs, p.Checker, p.Kind, p.Section, p.Topic, p.Lessons, p.Leetcode, p.Constraints,
-            p.Params, p.Method, p.ClassName, p.TestsSource, p.SourceUrl, p.SourceName,
+            p.Params, p.Method, p.ClassName, p.TestsSource, p.SourceUrl, p.SourceName, p.Ordered,
+            testNames = p.Kind == "sql" ? p.Tests.Select(t => t.Name) : null,
             mode = p.Profile.ToString().ToLowerInvariant(),
             hintCount = p.Hints.Count,
             samples = p.IsFunctionLike
@@ -204,13 +259,14 @@ api.MapPost("/run", async (RunRequest req, CompilerService compiler, RunnerServi
     finally { runner.Cleanup(dll); }
 });
 
-api.MapPost("/submit", async (SubmitRequest req, ContentService content, JudgeService judge, FunctionJudge fj, ProgressService progress) =>
+api.MapPost("/submit", async (SubmitRequest req, ContentService content, JudgeService judge, FunctionJudge fj, SqlJudge sqlJudge, ProgressService progress) =>
 {
     var p = content.GetProblem(req.ProblemId);
     if (p == null) return Results.NotFound();
-    var result = p.Kind == "program"
-        ? await judge.JudgeAsync(p, req.Code ?? "")
+    var result = p.Kind == "program" ? await judge.JudgeAsync(p, req.Code ?? "")
+        : p.Kind == "sql" ? await sqlJudge.JudgeAsync(p, req.Code ?? "", content.SqlDb)
         : await fj.JudgeAsync(p, req.Code ?? "");
+    if (result.Verdict == "SE") return Results.Ok(result);   // SQL Server недоступен: попытку не считаем
     progress.Update(pd =>
     {
         if (!pd.Problems.TryGetValue(p.Id, out var pp)) pd.Problems[p.Id] = pp = new ProblemProgress();
@@ -301,3 +357,4 @@ record DraftRequest(string Key, string Code);
 record CodeRequest(string Code, string Mode);
 record CodeAtRequest(string Code, int Position, string Mode);
 record LeetcodeMark(bool Solved);
+record SqlRunRequest(string Code, string ProblemId);
