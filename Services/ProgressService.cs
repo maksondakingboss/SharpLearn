@@ -6,6 +6,8 @@ public sealed class ProgressData
 {
     public Dictionary<string, ProblemProgress> Problems { get; set; } = new();
     public HashSet<string> LessonsRead { get; set; } = new();
+    /// <summary>Номера задач LeetCode, отмеченных как решенные на самом LeetCode.</summary>
+    public HashSet<int> LeetcodeSolved { get; set; } = new();
     public Dictionary<string, string> Drafts { get; set; } = new();
     public Dictionary<string, string> Settings { get; set; } = new();
 }

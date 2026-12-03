@@ -6,7 +6,7 @@
   {
    "id": "m03-l1",
    "title": "Ветвления: if, else, switch",
-   "md": "В жизни мы постоянно решаем по условию: **если** идет дождь, **то** берем зонт, **иначе** идем так.\nВ программе то же самое делает `if`.\n\n```csharp\nint t = int.Parse(Console.ReadLine());\nif (t < 0)\n{\n    Console.WriteLine(\"Мороз\");\n}\nelse if (t < 15)\n{\n    Console.WriteLine(\"Прохладно\");\n}\nelse\n{\n    Console.WriteLine(\"Тепло\");\n}\n```\n\nУсловие в скобках должно быть типа `bool`. Ветки проверяются сверху вниз, выполняется **первая**\nподходящая, остальные пропускаются.\n\n## Операторы сравнения и логики\n\n| Оператор | Смысл |\n|---|---|\n| `==`, `!=` | равно, не равно |\n| `<`, `<=`, `>`, `>=` | сравнения |\n| `&&` | И (оба условия истинны) |\n| `\\|\\|` | ИЛИ (хотя бы одно) |\n| `!` | НЕ |\n\n```csharp\nint age = 20;\nbool hasTicket = true;\nif (age >= 18 && hasTicket) Console.WriteLine(\"Проходите\");\nif (age < 7 || age > 65) Console.WriteLine(\"Льгота\");\n```\n\nЕсли в ветке одна инструкция, фигурные скобки можно не ставить, но со скобками надежнее.\n\n## Тернарный оператор\n\nКороткое \"если-иначе\", которое **возвращает значение**:\n\n```csharp\nint n = 7;\nstring kind = n % 2 == 0 ? \"четное\" : \"нечетное\";\nConsole.WriteLine(kind);\n```\n\n## switch\n\nКогда сравниваем одну переменную со многими значениями:\n\n```csharp\nint day = 3;\nswitch (day)\n{\n    case 6:\n    case 7:\n        Console.WriteLine(\"Выходной\");\n        break;\n    default:\n        Console.WriteLine(\"Будний день\");\n        break;\n}\n\n// Современная форма: switch-выражение с шаблонами\nint score = 82;\nstring mark = score switch\n{\n    >= 90 => \"A\",\n    >= 75 => \"B\",\n    >= 60 => \"C\",\n    _ => \"F\"      // _ значит \"все остальное\"\n};\nConsole.WriteLine(mark);\n```\n\n> **Частая ошибка новичка.** `if (x = 5)` вместо `if (x == 5)`. Один знак `=` это присваивание,\n> C# такое не скомпилирует для `int`. Вторая ловушка: точка с запятой сразу после условия\n> `if (x > 0);` делает пустую ветку, и код в скобках ниже выполнится **всегда**.\n\n> **Ловушка с отрицательными числами.** В C# `-7 % 2` равно `-1`, а не `1`. Поэтому проверка\n> нечетности `n % 2 == 1` ошибается на отрицательных числах. Надежно: `n % 2 != 0`.\n\n## Проверь себя\n\nЧто выведет код?\n\n```csharp\nint x = 10;\nif (x > 5) Console.WriteLine(\"A\");\nelse if (x > 8) Console.WriteLine(\"B\");\nelse Console.WriteLine(\"C\");\n```\n\n<details><summary>Ответ</summary>\n\nТолько `A`. Первое же истинное условие срабатывает, до `x > 8` очередь не доходит.\n\n</details>\n",
+   "md": "В жизни мы постоянно решаем по условию: **если** идет дождь, **то** берем зонт, **иначе** идем так.\nВ программе то же самое делает `if`.\n\n```csharp\nint t = int.Parse(Console.ReadLine());\nif (t < 0)\n{\n    Console.WriteLine(\"Мороз\");\n}\nelse if (t < 15)\n{\n    Console.WriteLine(\"Прохладно\");\n}\nelse\n{\n    Console.WriteLine(\"Тепло\");\n}\n```\n\nУсловие в скобках должно быть типа `bool`. Ветки проверяются сверху вниз, выполняется **первая**\nподходящая, остальные пропускаются.\n\n[[video:pSPQnXleaS8|C# if statements|Bro Code (англ.)|]]\n\n## Операторы сравнения и логики\n\n| Оператор | Смысл |\n|---|---|\n| `==`, `!=` | равно, не равно |\n| `<`, `<=`, `>`, `>=` | сравнения |\n| `&&` | И (оба условия истинны) |\n| `\\|\\|` | ИЛИ (хотя бы одно) |\n| `!` | НЕ |\n\n```csharp\nint age = 20;\nbool hasTicket = true;\nif (age >= 18 && hasTicket) Console.WriteLine(\"Проходите\");\nif (age < 7 || age > 65) Console.WriteLine(\"Льгота\");\n```\n\nЕсли в ветке одна инструкция, фигурные скобки можно не ставить, но со скобками надежнее.\n\n[[lc:2413]]\n\n[[video:uxS_0S0dNs8|C# logical operators: И, ИЛИ (&&, OR)|Bro Code (англ.)|]]\n\n## Тернарный оператор\n\nКороткое \"если-иначе\", которое **возвращает значение**:\n\n```csharp\nint n = 7;\nstring kind = n % 2 == 0 ? \"четное\" : \"нечетное\";\nConsole.WriteLine(kind);\n```\n\n[[lc:1523]]\n\n## switch\n\nКогда сравниваем одну переменную со многими значениями:\n\n```csharp\nint day = 3;\nswitch (day)\n{\n    case 6:\n    case 7:\n        Console.WriteLine(\"Выходной\");\n        break;\n    default:\n        Console.WriteLine(\"Будний день\");\n        break;\n}\n\n// Современная форма: switch-выражение с шаблонами\nint score = 82;\nstring mark = score switch\n{\n    >= 90 => \"A\",\n    >= 75 => \"B\",\n    >= 60 => \"C\",\n    _ => \"F\"      // _ значит \"все остальное\"\n};\nConsole.WriteLine(mark);\n```\n\n[[video:Qu93CRt-FGc|C# switches|Bro Code (англ.)|]]\n\n> **Частая ошибка новичка.** `if (x = 5)` вместо `if (x == 5)`. Один знак `=` это присваивание,\n> C# такое не скомпилирует для `int`. Вторая ловушка: точка с запятой сразу после условия\n> `if (x > 0);` делает пустую ветку, и код в скобках ниже выполнится **всегда**.\n\n> **Ловушка с отрицательными числами.** В C# `-7 % 2` равно `-1`, а не `1`. Поэтому проверка\n> нечетности `n % 2 == 1` ошибается на отрицательных числах. Надежно: `n % 2 != 0`.\n\n## Проверь себя\n\nЧто выведет код?\n\n```csharp\nint x = 10;\nif (x > 5) Console.WriteLine(\"A\");\nelse if (x > 8) Console.WriteLine(\"B\");\nelse Console.WriteLine(\"C\");\n```\n\n<details><summary>Ответ</summary>\n\nТолько `A`. Первое же истинное условие срабатывает, до `x > 8` очередь не доходит.\n\n</details>\n",
    "links": [
     {
      "title": "Microsoft Learn: Операторы выбора (if, switch)",
@@ -25,7 +25,21 @@
      "url": "https://metanit.com/sharp/tutorial/3.45.php"
     }
    ],
-   "starter": null
+   "starter": null,
+   "leetcode": [
+    {
+     "num": 2413,
+     "title": "Smallest Even Multiple",
+     "slug": "smallest-even-multiple",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 1523,
+     "title": "Count Odd Numbers in an Interval Range",
+     "slug": "count-odd-numbers-in-an-interval-range",
+     "difficulty": "Easy"
+    }
+   ]
   }
  ],
  "problems": [

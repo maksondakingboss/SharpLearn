@@ -11,6 +11,11 @@
   <header id="topbar">
     <button id="btnSidebar" class="icon" title="Показать/скрыть курс">&#9776;</button>
     <a class="logo" href="#/"><span class="logo-mark">C#</span><span>SharpLearn</span></a>
+    <div id="modeSwitch" role="tablist">
+      <button data-mode="learn" class="active" title="Уроки и задачи курса">Обучение</button>
+      <button data-mode="tasks" title="Задачи в формате LeetCode">Задачи</button>
+      <button data-mode="exercism" title="Задачи Exercism с юнит-тестами">Exercism</button>
+    </div>
     <div id="crumb"></div>
     <div class="spacer"></div>
     <div id="progressBox" title="Решено задач">
@@ -45,7 +50,7 @@
         <div class="splitter h" id="split2"></div>
         <div id="panel">
           <div id="inputBox">
-            <div class="panel-title">Ввод <span class="muted">(stdin)</span></div>
+            <div class="panel-title" id="inputTitle">Ввод <span class="muted">(stdin)</span></div>
             <textarea id="stdin" spellcheck="false" placeholder="Входные данные для запуска (то, что прочитает Console.ReadLine)"></textarea>
           </div>
           <div class="splitter v small" id="split3"></div>

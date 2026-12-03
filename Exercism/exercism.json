@@ -1,0 +1,2041 @@
+{
+ "title": "Exercism",
+ "intro": "Задачи из открытого трека C# на [Exercism](https://exercism.org/tracks/csharp) (репозиторий\n[exercism/csharp](https://github.com/exercism/csharp), лицензия MIT). Условия переведены на русский,\nтесты оставлены оригинальными.\n\nКак это устроено: в редакторе заготовка класса с методами, которые бросают `NotImplementedException`.\nЗамени их своей реализацией и нажми **Проверить тестами**: запустятся все юнит-тесты xUnit\n(их код можно посмотреть под условием). Читать ввод и печатать ничего не нужно.\n\nЗадачи сгруппированы по модулям курса: после какого модуля их удобно решать.\n\nCopyright (c) Exercism. Распространяется по лицензии MIT: https://github.com/exercism/csharp/blob/main/LICENSE",
+ "topics": [],
+ "problems": [
+  {
+   "id": "ex-hello-world",
+   "title": "Hello World",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m01"
+   ],
+   "statement": "Классическая первая задача. Метод `HelloWorld.Hello()` должен вернуть строку:\n\n```text\nHello, World!\n```\n\nСейчас заготовка возвращает `\"Goodbye, Mars!\"`, поэтому тест падает. Исправь строку и проверь.",
+   "hints": [
+    "Достаточно поменять одну строку в `return`."
+   ],
+   "starter": "public static class HelloWorld\n{\n    public static string Hello() => \"Goodbye, Mars!\";\n}\n",
+   "testsSource": "public class HelloWorldTests\n{\n    [Fact]\n    public void Say_hi()\n    {\n        Assert.Equal(\"Hello, World!\", HelloWorld.Hello());\n    }\n}\n",
+   "solution": "public static class HelloWorld\n{\n    public static string Hello() => \"Hello, World!\";\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/hello-world",
+   "sourceName": "hello-world",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Say hi",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-two-fer",
+   "title": "Two Fer",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m02"
+   ],
+   "statement": "\"Two-fer\" - сокращение от \"two for one\", \"два по цене одного\". Представь, что у тебя два печенья,\nи одно ты отдаешь другу со словами:\n\n```text\nOne for <имя>, one for me.\n```\n\nЕсли имя неизвестно, вместо него говорится `you`.\n\n| Имя    | Результат                   |\n|--------|-----------------------------|\n| Alice  | One for Alice, one for me.  |\n| Bohdan | One for Bohdan, one for me. |\n| (нет)  | One for you, one for me.    |\n\nМетод `TwoFer.Speak` должен вызываться и с именем, и без него. В заготовке он пока без параметров,\nтак что тесты даже не скомпилируются, пока ты не добавишь параметр.",
+   "hints": [
+    "Необязательный параметр: `string name = \"you\"`.",
+    "Строку удобно собрать интерполяцией `$\"One for {name}, one for me.\"`."
+   ],
+   "starter": "public static class TwoFer\n{\n    // In order to get the tests running, first you need to make sure the Speak method \n    // can be called both without any arguments and also by passing one string argument.\n    public static string Speak()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}\n",
+   "testsSource": "public class TwoFerTests\n{\n    [Fact]\n    public void No_name_given()\n    {\n        Assert.Equal(\"One for you, one for me.\", TwoFer.Speak());\n    }\n\n    [Fact]\n    public void A_name_given()\n    {\n        Assert.Equal(\"One for Alice, one for me.\", TwoFer.Speak(\"Alice\"));\n    }\n\n    [Fact]\n    public void Another_name_given()\n    {\n        Assert.Equal(\"One for Bob, one for me.\", TwoFer.Speak(\"Bob\"));\n    }\n}\n",
+   "solution": "public static class TwoFer\n{\n    public static string Speak(string name = \"you\") =>\n        $\"One for {name}, one for me.\";\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/two-fer",
+   "sourceName": "two-fer",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "No name given",
+     "sample": false
+    },
+    {
+     "name": "A name given",
+     "sample": false
+    },
+    {
+     "name": "Another name given",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-gigasecond",
+   "title": "Гигасекунда",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m02"
+   ],
+   "statement": "Дан момент времени. Нужно вернуть момент, который наступит ровно через гигасекунду,\nто есть через 1 000 000 000 (10^9) секунд.\n\nРеализуй `Gigasecond.Add(DateTime moment)`.\n\nДля масштаба: гигасекунда - это примерно 31 год и 251 день.",
+   "hints": [
+    "У `DateTime` есть метод `AddSeconds`."
+   ],
+   "starter": "public static class Gigasecond\n{\n    public static DateTime Add(DateTime moment)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class GigasecondTests\n{\n    [Fact]\n    public void Date_only_specification_of_time()\n    {\n        Assert.Equal(new DateTime(2043, 1, 1, 1, 46, 40), Gigasecond.Add(new DateTime(2011, 4, 25)));\n    }\n\n    [Fact]\n    public void Second_test_for_date_only_specification_of_time()\n    {\n        Assert.Equal(new DateTime(2009, 2, 19, 1, 46, 40), Gigasecond.Add(new DateTime(1977, 6, 13)));\n    }\n\n    [Fact]\n    public void Third_test_for_date_only_specification_of_time()\n    {\n        Assert.Equal(new DateTime(1991, 3, 27, 1, 46, 40), Gigasecond.Add(new DateTime(1959, 7, 19)));\n    }\n\n    [Fact]\n    public void Full_time_specified()\n    {\n        Assert.Equal(new DateTime(2046, 10, 2, 23, 46, 40), Gigasecond.Add(new DateTime(2015, 1, 24, 22, 0, 0)));\n    }\n\n    [Fact]\n    public void Full_time_with_day_roll_over()\n    {\n        Assert.Equal(new DateTime(2046, 10, 3, 1, 46, 39), Gigasecond.Add(new DateTime(2015, 1, 24, 23, 59, 59)));\n    }\n}\n",
+   "solution": "public static class Gigasecond\n{\n    public static DateTime Add(DateTime moment)\n    {\n        return moment.AddSeconds(1000000000);\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/gigasecond",
+   "sourceName": "gigasecond",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Date only specification of time",
+     "sample": false
+    },
+    {
+     "name": "Second test for date only specification of time",
+     "sample": false
+    },
+    {
+     "name": "Third test for date only specification of time",
+     "sample": false
+    },
+    {
+     "name": "Full time specified",
+     "sample": false
+    },
+    {
+     "name": "Full time with day roll over",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-leap",
+   "title": "Високосный год",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m03"
+   ],
+   "statement": "Определи, является ли год високосным по григорианскому календарю.\n\nГод високосный, если он делится на 4, но годы, делящиеся на 100, не високосные,\nкроме тех, что делятся еще и на 400.\n\n- 1997 не високосный: не делится на 4.\n- 1900 не високосный: делится на 4 и на 100, но не на 400.\n- 2000 високосный: делится на 400.\n\nРеализуй `Leap.IsLeapYear(int year)`. Сделай вид, что готового `DateTime.IsLeapYear` не существует.",
+   "hints": [
+    "Делимость проверяется остатком: `year % 4 == 0`."
+   ],
+   "starter": "public static class Leap\n{\n    public static bool IsLeapYear(int year)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class LeapTests\n{\n    [Fact]\n    public void Year_not_divisible_by_4_in_common_year()\n    {\n        Assert.False(Leap.IsLeapYear(2015));\n    }\n\n    [Fact]\n    public void Year_divisible_by_2_not_divisible_by_4_in_common_year()\n    {\n        Assert.False(Leap.IsLeapYear(1970));\n    }\n\n    [Fact]\n    public void Year_divisible_by_4_not_divisible_by_100_in_leap_year()\n    {\n        Assert.True(Leap.IsLeapYear(1996));\n    }\n\n    [Fact]\n    public void Year_divisible_by_4_and_5_is_still_a_leap_year()\n    {\n        Assert.True(Leap.IsLeapYear(1960));\n    }\n\n    [Fact]\n    public void Year_divisible_by_100_not_divisible_by_400_in_common_year()\n    {\n        Assert.False(Leap.IsLeapYear(2100));\n    }\n\n    [Fact]\n    public void Year_divisible_by_100_but_not_by_3_is_still_not_a_leap_year()\n    {\n        Assert.False(Leap.IsLeapYear(1900));\n    }\n\n    [Fact]\n    public void Year_divisible_by_400_is_leap_year()\n    {\n        Assert.True(Leap.IsLeapYear(2000));\n    }\n\n    [Fact]\n    public void Year_divisible_by_400_but_not_by_125_is_still_a_leap_year()\n    {\n        Assert.True(Leap.IsLeapYear(2400));\n    }\n\n    [Fact]\n    public void Year_divisible_by_200_not_divisible_by_400_in_common_year()\n    {\n        Assert.False(Leap.IsLeapYear(1800));\n    }\n}\n",
+   "solution": "public static class Leap\n{\n    public static bool IsLeapYear(int year)\n    {\n        if (year % 100 == 0)\n            return year % 400 == 0;\n        return year % 4 == 0;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/leap",
+   "sourceName": "leap",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Year not divisible by 4 in common year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 2 not divisible by 4 in common year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 4 not divisible by 100 in leap year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 4 and 5 is still a leap year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 100 not divisible by 400 in common year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 100 but not by 3 is still not a leap year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 400 is leap year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 400 but not by 125 is still a leap year",
+     "sample": false
+    },
+    {
+     "name": "Year divisible by 200 not divisible by 400 in common year",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-darts",
+   "title": "Дартс",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m03"
+   ],
+   "statement": "Посчитай очки за один бросок дротика. Мишень состоит из трех концентрических кругов\nс центром в точке (0, 0):\n\n| Куда попал               | Очки |\n|--------------------------|------|\n| мимо мишени (радиус > 10)| 0    |\n| внешний круг (радиус 10) | 1    |\n| средний круг (радиус 5)  | 5    |\n| внутренний круг (радиус 1)| 10  |\n\nТочка на границе круга считается попаданием в этот круг.\nРеализуй `Darts.Score(double x, double y)`, координаты могут быть любыми вещественными числами.",
+   "hints": [
+    "Расстояние до центра: `Math.Sqrt(x * x + y * y)`.",
+    "Проверяй круги от маленького к большому."
+   ],
+   "starter": "public static class Darts\n{\n    public static int Score(double x, double y)\n    {\n       throw new NotImplementedException(\"You need to implement this function\");\n    }\n}\n",
+   "testsSource": "public class DartsTests\n{\n    [Fact]\n    public void Missed_target()\n    {\n        Assert.Equal(0, Darts.Score(-9, 9));\n    }\n\n    [Fact]\n    public void On_the_outer_circle()\n    {\n        Assert.Equal(1, Darts.Score(0, 10));\n    }\n\n    [Fact]\n    public void On_the_middle_circle()\n    {\n        Assert.Equal(5, Darts.Score(-5, 0));\n    }\n\n    [Fact]\n    public void On_the_inner_circle()\n    {\n        Assert.Equal(10, Darts.Score(0, -1));\n    }\n\n    [Fact]\n    public void Exactly_on_center()\n    {\n        Assert.Equal(10, Darts.Score(0, 0));\n    }\n\n    [Fact]\n    public void Near_the_center()\n    {\n        Assert.Equal(10, Darts.Score(-0.1, -0.1));\n    }\n\n    [Fact]\n    public void Just_within_the_inner_circle()\n    {\n        Assert.Equal(10, Darts.Score(0.7, 0.7));\n    }\n\n    [Fact]\n    public void Just_outside_the_inner_circle()\n    {\n        Assert.Equal(5, Darts.Score(0.8, -0.8));\n    }\n\n    [Fact]\n    public void Just_within_the_middle_circle()\n    {\n        Assert.Equal(5, Darts.Score(-3.5, 3.5));\n    }\n\n    [Fact]\n    public void Just_outside_the_middle_circle()\n    {\n        Assert.Equal(1, Darts.Score(-3.6, -3.6));\n    }\n\n    [Fact]\n    public void Just_within_the_outer_circle()\n    {\n        Assert.Equal(1, Darts.Score(-7.0, 7.0));\n    }\n\n    [Fact]\n    public void Just_outside_the_outer_circle()\n    {\n        Assert.Equal(0, Darts.Score(7.1, -7.1));\n    }\n\n    [Fact]\n    public void Asymmetric_position_between_the_inner_and_middle_circles()\n    {\n        Assert.Equal(5, Darts.Score(0.5, -4));\n    }\n}\n",
+   "solution": "public static class Darts\n{\n    public static int Score(double x, double y)\n    {\n        var diff = Math.Pow(x, 2) + Math.Pow(y, 2);\n        if (diff > 100) // outside the radius 10 squared\n            return 0;\n        if (diff <= 100 && diff > 25) // outer circle radius of 10 squared\n            return 1;\n        if (diff <= 25 && diff > 1) // middle circle radius of 5 squared\n            return 5;\n        if (diff <= 1) // in circle radius of 1 squared\n            return 10;\n\n        return 0;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/darts",
+   "sourceName": "darts",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Missed target",
+     "sample": false
+    },
+    {
+     "name": "On the outer circle",
+     "sample": false
+    },
+    {
+     "name": "On the middle circle",
+     "sample": false
+    },
+    {
+     "name": "On the inner circle",
+     "sample": false
+    },
+    {
+     "name": "Exactly on center",
+     "sample": false
+    },
+    {
+     "name": "Near the center",
+     "sample": false
+    },
+    {
+     "name": "Just within the inner circle",
+     "sample": false
+    },
+    {
+     "name": "Just outside the inner circle",
+     "sample": false
+    },
+    {
+     "name": "Just within the middle circle",
+     "sample": false
+    },
+    {
+     "name": "Just outside the middle circle",
+     "sample": false
+    },
+    {
+     "name": "Just within the outer circle",
+     "sample": false
+    },
+    {
+     "name": "Just outside the outer circle",
+     "sample": false
+    },
+    {
+     "name": "Asymmetric position between the inner and middle circles",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-triangle",
+   "title": "Треугольник",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m03"
+   ],
+   "statement": "Определи, какой это треугольник: равносторонний, равнобедренный или разносторонний.\n\n- Равносторонний (equilateral): все три стороны равны.\n- Равнобедренный (isosceles): хотя бы две стороны равны. Поэтому равносторонний треугольник тоже считается равнобедренным.\n- Разносторонний (scalene): все стороны разные.\n\nЧтобы фигура вообще была треугольником, все стороны должны быть больше 0 и сумма любых двух\nсторон должна быть не меньше третьей: `a + b ≥ c`, `b + c ≥ a`, `a + c ≥ b`.\nДля \"не треугольника\" все три метода возвращают `false`.\n\nРеализуй `Triangle.IsEquilateral`, `Triangle.IsIsosceles` и `Triangle.IsScalene`, каждый принимает три `double`.",
+   "hints": [
+    "Вынеси проверку \"это вообще треугольник\" в отдельный приватный метод."
+   ],
+   "starter": "public static class Triangle\n{\n    public static bool IsScalene(double side1, double side2, double side3)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static bool IsIsosceles(double side1, double side2, double side3) \n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static bool IsEquilateral(double side1, double side2, double side3) \n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class TriangleTests\n{\n    [Fact]\n    public void Equilateral_triangle_all_sides_are_equal()\n    {\n        Assert.True(Triangle.IsEquilateral(2, 2, 2));\n    }\n\n    [Fact]\n    public void Equilateral_triangle_any_side_is_unequal()\n    {\n        Assert.False(Triangle.IsEquilateral(2, 3, 2));\n    }\n\n    [Fact]\n    public void Equilateral_triangle_no_sides_are_equal()\n    {\n        Assert.False(Triangle.IsEquilateral(5, 4, 6));\n    }\n\n    [Fact]\n    public void Equilateral_triangle_all_zero_sides_is_not_a_triangle()\n    {\n        Assert.False(Triangle.IsEquilateral(0, 0, 0));\n    }\n\n    [Fact]\n    public void Equilateral_triangle_sides_may_be_floats()\n    {\n        Assert.True(Triangle.IsEquilateral(0.5, 0.5, 0.5));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_last_two_sides_are_equal()\n    {\n        Assert.True(Triangle.IsIsosceles(3, 4, 4));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_first_two_sides_are_equal()\n    {\n        Assert.True(Triangle.IsIsosceles(4, 4, 3));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_first_and_last_sides_are_equal()\n    {\n        Assert.True(Triangle.IsIsosceles(4, 3, 4));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_equilateral_triangles_are_also_isosceles()\n    {\n        Assert.True(Triangle.IsIsosceles(4, 4, 4));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_no_sides_are_equal()\n    {\n        Assert.False(Triangle.IsIsosceles(2, 3, 4));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_first_triangle_inequality_violation()\n    {\n        Assert.False(Triangle.IsIsosceles(1, 1, 3));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_second_triangle_inequality_violation()\n    {\n        Assert.False(Triangle.IsIsosceles(1, 3, 1));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_third_triangle_inequality_violation()\n    {\n        Assert.False(Triangle.IsIsosceles(3, 1, 1));\n    }\n\n    [Fact]\n    public void Isosceles_triangle_sides_may_be_floats()\n    {\n        Assert.True(Triangle.IsIsosceles(0.5, 0.4, 0.5));\n    }\n\n    [Fact]\n    public void Scalene_triangle_no_sides_are_equal()\n    {\n        Assert.True(Triangle.IsScalene(5, 4, 6));\n    }\n\n    [Fact]\n    public void Scalene_triangle_all_sides_are_equal()\n    {\n        Assert.False(Triangle.IsScalene(4, 4, 4));\n    }\n\n    [Fact]\n    public void Scalene_triangle_first_and_second_sides_are_equal()\n    {\n        Assert.False(Triangle.IsScalene(4, 4, 3));\n    }\n\n    [Fact]\n    public void Scalene_triangle_first_and_third_sides_are_equal()\n    {\n        Assert.False(Triangle.IsScalene(3, 4, 3));\n    }\n\n    [Fact]\n    public void Scalene_triangle_second_and_third_sides_are_equal()\n    {\n        Assert.False(Triangle.IsScalene(4, 3, 3));\n    }\n\n    [Fact]\n    public void Scalene_triangle_may_not_violate_triangle_inequality()\n    {\n        Assert.False(Triangle.IsScalene(7, 3, 2));\n    }\n\n    [Fact]\n    public void Scalene_triangle_sides_may_be_floats()\n    {\n        Assert.True(Triangle.IsScalene(0.5, 0.4, 0.6));\n    }\n}\n",
+   "solution": "public enum TriangleKind\n{\n    Equilateral,\n    Isosceles,\n    Scalene,\n    Invalid\n}\n\npublic static class Triangle\n{\n    public static bool IsScalene(double side1, double side2, double side3)\n    {\n        return Kind(side1, side2, side3) == TriangleKind.Scalene;\n    }\n\n    public static bool IsIsosceles(double side1, double side2, double side3) \n    {\n        var triangle = Kind(side1, side2, side3);\n        return triangle == TriangleKind.Isosceles || triangle == TriangleKind.Equilateral;\n    }\n\n    public static bool IsEquilateral(double side1, double side2, double side3) \n    {\n        return Kind(side1, side2, side3) == TriangleKind.Equilateral;\n    }\n\n    private static TriangleKind Kind(double side1, double side2, double side3)\n    {\n        if (AllSidesAreZero(side1, side2, side3) ||\n            HasImpossibleSides(side1, side2, side3) ||\n            ViolatesTriangleInequality(side1, side2, side3))\n        {\n            return TriangleKind.Invalid;\n        }\n\n        int uniqueSides = UniqueSides(side1, side2, side3);\n        if (uniqueSides == 1)\n            return TriangleKind.Equilateral;\n        if (uniqueSides == 2)\n            return TriangleKind.Isosceles;\n        return TriangleKind.Scalene;\n    }\n\n    private static bool AllSidesAreZero(double side1, double side2, double side3)\n    {\n        return side1 == 0 && side2 == 0 && side3 == 0;\n    }\n\n    private static bool HasImpossibleSides(double side1, double side2, double side3)\n    {\n        return side1 < 0 || side2 < 0 || side3 < 0;\n    }\n\n    private static bool ViolatesTriangleInequality(double side1, double side2, double side3)\n    {\n        return side1 + side2 <= side3 || side1 + side3 <= side2 || side2 + side3 <= side1;\n    }\n\n    private static int UniqueSides(double side1, double side2, double side3)\n    {\n        double[] sides = { side1, side2, side3 };\n        return sides.Distinct().Count();\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/triangle",
+   "sourceName": "triangle",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Equilateral triangle all sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Equilateral triangle any side is unequal",
+     "sample": false
+    },
+    {
+     "name": "Equilateral triangle no sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Equilateral triangle all zero sides is not a triangle",
+     "sample": false
+    },
+    {
+     "name": "Equilateral triangle sides may be floats",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle last two sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle first two sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle first and last sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle equilateral triangles are also isosceles",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle no sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle first triangle inequality violation",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle second triangle inequality violation",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle third triangle inequality violation",
+     "sample": false
+    },
+    {
+     "name": "Isosceles triangle sides may be floats",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle no sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle all sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle first and second sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle first and third sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle second and third sides are equal",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle may not violate triangle inequality",
+     "sample": false
+    },
+    {
+     "name": "Scalene triangle sides may be floats",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-difference-of-squares",
+   "title": "Разность квадратов",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m04"
+   ],
+   "statement": "Найди разность между квадратом суммы и суммой квадратов первых N натуральных чисел.\n\nДля N = 10:\n\n- квадрат суммы: (1 + 2 + ... + 10)² = 55² = 3025;\n- сумма квадратов: 1² + 2² + ... + 10² = 385;\n- разность: 3025 - 385 = 2640.\n\nРеализуй три метода класса `DifferenceOfSquares`: `CalculateSquareOfSum(int max)`,\n`CalculateSumOfSquares(int max)` и `CalculateDifferenceOfSquares(int max)`.",
+   "hints": [],
+   "starter": "public static class DifferenceOfSquares\n{\n    public static int CalculateSquareOfSum(int max)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static int CalculateSumOfSquares(int max)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static int CalculateDifferenceOfSquares(int max)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class DifferenceOfSquaresTests\n{\n    [Fact]\n    public void Square_of_sum_1()\n    {\n        Assert.Equal(1, DifferenceOfSquares.CalculateSquareOfSum(1));\n    }\n\n    [Fact]\n    public void Square_of_sum_5()\n    {\n        Assert.Equal(225, DifferenceOfSquares.CalculateSquareOfSum(5));\n    }\n\n    [Fact]\n    public void Square_of_sum_100()\n    {\n        Assert.Equal(25502500, DifferenceOfSquares.CalculateSquareOfSum(100));\n    }\n\n    [Fact]\n    public void Sum_of_squares_1()\n    {\n        Assert.Equal(1, DifferenceOfSquares.CalculateSumOfSquares(1));\n    }\n\n    [Fact]\n    public void Sum_of_squares_5()\n    {\n        Assert.Equal(55, DifferenceOfSquares.CalculateSumOfSquares(5));\n    }\n\n    [Fact]\n    public void Sum_of_squares_100()\n    {\n        Assert.Equal(338350, DifferenceOfSquares.CalculateSumOfSquares(100));\n    }\n\n    [Fact]\n    public void Difference_of_squares_1()\n    {\n        Assert.Equal(0, DifferenceOfSquares.CalculateDifferenceOfSquares(1));\n    }\n\n    [Fact]\n    public void Difference_of_squares_5()\n    {\n        Assert.Equal(170, DifferenceOfSquares.CalculateDifferenceOfSquares(5));\n    }\n\n    [Fact]\n    public void Difference_of_squares_100()\n    {\n        Assert.Equal(25164150, DifferenceOfSquares.CalculateDifferenceOfSquares(100));\n    }\n}\n",
+   "solution": "public static class DifferenceOfSquares\n{\n    public static int CalculateSquareOfSum(int max)\n    {\n        var numbers = Enumerable.Range(1, max);\n        int sum = numbers.Sum();\n        return sum * sum;\n    }\n\n    public static int CalculateSumOfSquares(int max)\n    {\n        var numbers = Enumerable.Range(1, max);\n        return numbers.Select(x => x * x).Sum();\n    }\n\n    public static int CalculateDifferenceOfSquares(int max)\n    {\n        return CalculateSquareOfSum(max) - CalculateSumOfSquares(max);\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/difference-of-squares",
+   "sourceName": "difference-of-squares",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Square of sum 1",
+     "sample": false
+    },
+    {
+     "name": "Square of sum 5",
+     "sample": false
+    },
+    {
+     "name": "Square of sum 100",
+     "sample": false
+    },
+    {
+     "name": "Sum of squares 1",
+     "sample": false
+    },
+    {
+     "name": "Sum of squares 5",
+     "sample": false
+    },
+    {
+     "name": "Sum of squares 100",
+     "sample": false
+    },
+    {
+     "name": "Difference of squares 1",
+     "sample": false
+    },
+    {
+     "name": "Difference of squares 5",
+     "sample": false
+    },
+    {
+     "name": "Difference of squares 100",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-collatz-conjecture",
+   "title": "Гипотеза Коллатца",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m04"
+   ],
+   "statement": "Возьми любое положительное целое число n и повторяй:\n\n- если n четное, раздели его на 2;\n- если нечетное, умножь на 3 и прибавь 1.\n\nГипотеза Коллатца утверждает, что так всегда можно дойти до 1. Нужно посчитать, за сколько шагов.\n\nНапример, для 12: 12 → 6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1, это 9 шагов.\n\nРеализуй `CollatzConjecture.Steps(int number)`. Для числа меньше 1 метод должен бросить\n`ArgumentOutOfRangeException`.",
+   "hints": [],
+   "starter": "public static class CollatzConjecture\n{\n    public static int Steps(int number)\n    {\n        throw new NotImplementedException(\"You need to implement this function\");\n    }\n}",
+   "testsSource": "public class CollatzConjectureTests\n{\n    [Fact]\n    public void Zero_steps_for_one()\n    {\n        Assert.Equal(0, CollatzConjecture.Steps(1));\n    }\n\n    [Fact]\n    public void Divide_if_even()\n    {\n        Assert.Equal(4, CollatzConjecture.Steps(16));\n    }\n\n    [Fact]\n    public void Even_and_odd_steps()\n    {\n        Assert.Equal(9, CollatzConjecture.Steps(12));\n    }\n\n    [Fact]\n    public void Large_number_of_even_and_odd_steps()\n    {\n        Assert.Equal(152, CollatzConjecture.Steps(1000000));\n    }\n\n    [Fact]\n    public void Zero_is_an_error()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => CollatzConjecture.Steps(0));\n    }\n\n    [Fact]\n    public void Negative_value_is_an_error()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => CollatzConjecture.Steps(-15));\n    }\n}\n",
+   "solution": "public static class CollatzConjecture\n{\n    public static int Steps(int number)\n    {\n        if(number <= 0)\n        {\n            throw new ArgumentOutOfRangeException(\"Only positive numbers are allowed\");\n        }\n\n        int stepCount = 0;\n\n        while(number != 1)\n        {\n            if(number % 2 == 0)\n            {\n                number /= 2;\n            }\n            else\n            {\n                number = (number * 3) + 1;\n            }\n\n            stepCount++;\n        }\n\n        return stepCount;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/collatz-conjecture",
+   "sourceName": "collatz-conjecture",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Zero steps for one",
+     "sample": false
+    },
+    {
+     "name": "Divide if even",
+     "sample": false
+    },
+    {
+     "name": "Even and odd steps",
+     "sample": false
+    },
+    {
+     "name": "Large number of even and odd steps",
+     "sample": false
+    },
+    {
+     "name": "Zero is an error",
+     "sample": false
+    },
+    {
+     "name": "Negative value is an error",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-armstrong-numbers",
+   "title": "Числа Армстронга",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m04"
+   ],
+   "statement": "Число Армстронга - это число, равное сумме своих цифр, каждая из которых возведена в степень,\nравную количеству цифр.\n\n- 9 - число Армстронга: 9 = 9¹.\n- 10 - нет: 10 ≠ 1² + 0² = 1.\n- 153 - да: 153 = 1³ + 5³ + 3³ = 1 + 125 + 27.\n- 154 - нет: 154 ≠ 1³ + 5³ + 4³ = 190.\n\nРеализуй `ArmstrongNumbers.IsArmstrongNumber(int number)`.",
+   "hints": [
+    "Цифры можно достать через `% 10` и `/ 10` или через строку `number.ToString()`."
+   ],
+   "starter": "public static class ArmstrongNumbers\n{\n    public static bool IsArmstrongNumber(int number)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class ArmstrongNumbersTests\n{\n    [Fact]\n    public void Zero_is_an_armstrong_number()\n    {\n        Assert.True(ArmstrongNumbers.IsArmstrongNumber(0));\n    }\n\n    [Fact]\n    public void Single_digit_numbers_are_armstrong_numbers()\n    {\n        Assert.True(ArmstrongNumbers.IsArmstrongNumber(5));\n    }\n\n    [Fact]\n    public void There_are_no_two_digit_armstrong_numbers()\n    {\n        Assert.False(ArmstrongNumbers.IsArmstrongNumber(10));\n    }\n\n    [Fact]\n    public void Three_digit_number_that_is_an_armstrong_number()\n    {\n        Assert.True(ArmstrongNumbers.IsArmstrongNumber(153));\n    }\n\n    [Fact]\n    public void Three_digit_number_that_is_not_an_armstrong_number()\n    {\n        Assert.False(ArmstrongNumbers.IsArmstrongNumber(100));\n    }\n\n    [Fact]\n    public void Four_digit_number_that_is_an_armstrong_number()\n    {\n        Assert.True(ArmstrongNumbers.IsArmstrongNumber(9474));\n    }\n\n    [Fact]\n    public void Four_digit_number_that_is_not_an_armstrong_number()\n    {\n        Assert.False(ArmstrongNumbers.IsArmstrongNumber(9475));\n    }\n\n    [Fact]\n    public void Seven_digit_number_that_is_an_armstrong_number()\n    {\n        Assert.True(ArmstrongNumbers.IsArmstrongNumber(9926315));\n    }\n\n    [Fact]\n    public void Seven_digit_number_that_is_not_an_armstrong_number()\n    {\n        Assert.False(ArmstrongNumbers.IsArmstrongNumber(9926314));\n    }\n}\n",
+   "solution": "public static class ArmstrongNumbers\n{\n    public static bool IsArmstrongNumber(int number)\n    {\n        var numString = number.ToString();\n        var length = numString.Length;\n\n        double total = 0;\n        for (int i = 0; i < length; i++)\n        {\n            total += Math.Pow(int.Parse(numString[i].ToString()), length);\n        }\n\n        return number == (int)total;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/armstrong-numbers",
+   "sourceName": "armstrong-numbers",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Zero is an armstrong number",
+     "sample": false
+    },
+    {
+     "name": "Single digit numbers are armstrong numbers",
+     "sample": false
+    },
+    {
+     "name": "There are no two digit armstrong numbers",
+     "sample": false
+    },
+    {
+     "name": "Three digit number that is an armstrong number",
+     "sample": false
+    },
+    {
+     "name": "Three digit number that is not an armstrong number",
+     "sample": false
+    },
+    {
+     "name": "Four digit number that is an armstrong number",
+     "sample": false
+    },
+    {
+     "name": "Four digit number that is not an armstrong number",
+     "sample": false
+    },
+    {
+     "name": "Seven digit number that is an armstrong number",
+     "sample": false
+    },
+    {
+     "name": "Seven digit number that is not an armstrong number",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-grains",
+   "title": "Зерна на шахматной доске",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m04"
+   ],
+   "statement": "На первую клетку шахматной доски кладут 1 зерно, а на каждую следующую вдвое больше, чем на предыдущую.\nНа доске 64 клетки.\n\n- `Grains.Square(int n)` возвращает число зерен на клетке n (от 1 до 64). Для n вне этого диапазона\n  метод бросает `ArgumentOutOfRangeException`.\n- `Grains.Total()` возвращает общее число зерен на доске.\n\nОба метода возвращают `ulong`: на 64-й клетке 2⁶³ зерен, это не помещается ни в `int`, ни в `long`.",
+   "hints": [
+    "Степень двойки удобно получить сдвигом: `1UL << (n - 1)`.",
+    "Подумай, чему равна сумма 1 + 2 + 4 + ... + 2⁶³ без цикла."
+   ],
+   "starter": "public static class Grains\n{\n    public static ulong Square(int n)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static ulong Total()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class GrainsTests\n{\n    [Fact]\n    public void Grains_on_square_1()\n    {\n        Assert.Equal(1UL, Grains.Square(1));\n    }\n\n    [Fact]\n    public void Grains_on_square_2()\n    {\n        Assert.Equal(2UL, Grains.Square(2));\n    }\n\n    [Fact]\n    public void Grains_on_square_3()\n    {\n        Assert.Equal(4UL, Grains.Square(3));\n    }\n\n    [Fact]\n    public void Grains_on_square_4()\n    {\n        Assert.Equal(8UL, Grains.Square(4));\n    }\n\n    [Fact]\n    public void Grains_on_square_16()\n    {\n        Assert.Equal(32768UL, Grains.Square(16));\n    }\n\n    [Fact]\n    public void Grains_on_square_32()\n    {\n        Assert.Equal(2147483648UL, Grains.Square(32));\n    }\n\n    [Fact]\n    public void Grains_on_square_64()\n    {\n        Assert.Equal(9223372036854775808UL, Grains.Square(64));\n    }\n\n    [Fact]\n    public void Square_0_is_invalid()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => Grains.Square(0));\n    }\n\n    [Fact]\n    public void Negative_square_is_invalid()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => Grains.Square(-1));\n    }\n\n    [Fact]\n    public void Square_greater_than_64_is_invalid()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => Grains.Square(65));\n    }\n\n    [Fact]\n    public void Returns_the_total_number_of_grains_on_the_board()\n    {\n        Assert.Equal(18446744073709551615UL, Grains.Total());\n    }\n}\n",
+   "solution": "public static class Grains\n{\n    public static ulong Square(int n)\n    {\n        if (n <= 0 || n > 64)\n        {\n            throw new ArgumentOutOfRangeException(nameof(n));\n        }\n\n        return n == 1\n            ? 1\n            : 2 * Square(n - 1);\n    }\n\n    public static ulong Total()\n    {\n        ulong total = 0;\n\n        for (int i = 1; i <= 64; i++)\n        {\n            total += Square(i);\n        }\n\n        return total;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/grains",
+   "sourceName": "grains",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Grains on square 1",
+     "sample": false
+    },
+    {
+     "name": "Grains on square 2",
+     "sample": false
+    },
+    {
+     "name": "Grains on square 3",
+     "sample": false
+    },
+    {
+     "name": "Grains on square 4",
+     "sample": false
+    },
+    {
+     "name": "Grains on square 16",
+     "sample": false
+    },
+    {
+     "name": "Grains on square 32",
+     "sample": false
+    },
+    {
+     "name": "Grains on square 64",
+     "sample": false
+    },
+    {
+     "name": "Square 0 is invalid",
+     "sample": false
+    },
+    {
+     "name": "Negative square is invalid",
+     "sample": false
+    },
+    {
+     "name": "Square greater than 64 is invalid",
+     "sample": false
+    },
+    {
+     "name": "Returns the total number of grains on the board",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-sieve",
+   "title": "Решето Эратосфена",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m05"
+   ],
+   "statement": "Найди все простые числа, не превышающие заданное число, с помощью решета Эратосфена.\n\nПростое число больше 1 и делится только на 1 и на себя: 2, 3, 5, 7, 11, 13...\n\nАлгоритм: выпиши все числа от 2 до заданного, ни одно пока не вычеркнуто. Затем повторяй:\n\n1. Найди следующее невычеркнутое число. Оно простое.\n2. Вычеркни все его кратные.\n\nКогда числа закончатся, все невычеркнутые числа и есть простые.\n\nПример для 10: 2 простое, вычеркиваем 4, 6, 8, 10; 3 простое, вычеркиваем 6, 9;\n4 уже вычеркнуто; 5 простое; 7 простое. Ответ: 2, 3, 5, 7.\n\nРешето отмечает кратные сложением или умножением, а не проверяет каждое число на делимость.\nТесты проверяют только сам ответ, но попробуй реализовать именно решето.\n\nРеализуй `Sieve.Primes(int limit)`, ответ - массив по возрастанию.",
+   "hints": [
+    "Заведи `bool[] composite = new bool[limit + 1]`."
+   ],
+   "starter": "public static class Sieve\n{\n    public static int[] Primes(int limit)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class SieveTests\n{\n    [Fact]\n    public void No_primes_under_two()\n    {\n        int[] expected = [];\n        Assert.Equal(expected, Sieve.Primes(1));\n    }\n\n    [Fact]\n    public void Find_first_prime()\n    {\n        int[] expected = [2];\n        Assert.Equal(expected, Sieve.Primes(2));\n    }\n\n    [Fact]\n    public void Find_primes_up_to_10()\n    {\n        int[] expected = [2, 3, 5, 7];\n        Assert.Equal(expected, Sieve.Primes(10));\n    }\n\n    [Fact]\n    public void Limit_is_prime()\n    {\n        int[] expected = [2, 3, 5, 7, 11, 13];\n        Assert.Equal(expected, Sieve.Primes(13));\n    }\n\n    [Fact]\n    public void Find_primes_up_to_1000()\n    {\n        int[] expected = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509, 521, 523, 541, 547, 557, 563, 569, 571, 577, 587, 593, 599, 601, 607, 613, 617, 619, 631, 641, 643, 647, 653, 659, 661, 673, 677, 683, 691, 701, 709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797, 809, 811, 821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911, 919, 929, 937, 941, 947, 953, 967, 971, 977, 983, 991, 997];\n        Assert.Equal(expected, Sieve.Primes(1000));\n    }\n}\n",
+   "solution": "public class Sieve\n{\n    public static int[] Primes(int limit)\n    {\n        return InitializePrimes(limit);\n    }\n\n    private static int[] InitializePrimes(int limit)\n    {\n        if (limit < 0)\n        {\n            throw new ArgumentOutOfRangeException(nameof(limit));\n        }\n\n        if (limit == 0 || limit == 1) return Array.Empty<int>();\n        var primes = new List<int>();\n\n        var candidates = new Queue<int>(Enumerable.Range(2, limit - 1));\n        do\n        {\n            var prime = candidates.Dequeue();\n            primes.Add(prime);\n            candidates = new Queue<int>(candidates.Where(x => x % prime != 0));\n        } while (candidates.Any());\n        return primes.ToArray();\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/sieve",
+   "sourceName": "sieve",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "No primes under two",
+     "sample": false
+    },
+    {
+     "name": "Find first prime",
+     "sample": false
+    },
+    {
+     "name": "Find primes up to 10",
+     "sample": false
+    },
+    {
+     "name": "Limit is prime",
+     "sample": false
+    },
+    {
+     "name": "Find primes up to 1000",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-binary-search",
+   "title": "Бинарный поиск",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m05"
+   ],
+   "statement": "Реализуй бинарный поиск. Он находит элемент в отсортированном массиве, каждый раз деля\nобласть поиска пополам и оставляя ту половину, где элемент может быть.\n\nАлгоритм:\n\n- Возьми средний элемент и сравни с искомым.\n- Если равен, готово.\n- Если средний больше искомого, отбрось его и все элементы после него.\n- Если меньше, отбрось его и все элементы до него.\n- Если отбросили все, элемента в массиве нет.\n\nПример: ищем 23 в `[4, 8, 12, 16, 23, 28, 32]`. Середина 16 < 23, остается `[23, 28, 32]`.\nСередина 28 > 23, остается `[23]`. Нашли.\n\nРеализуй `BinarySearch.Find(int[] input, int value)`: вернуть индекс найденного элемента или `-1`,\nесли его нет. Бинарный поиск работает только на отсортированных данных, тесты дают именно такие.",
+   "hints": [],
+   "starter": "public static class BinarySearch\n{\n    public static int Find(int[] input, int value)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class BinarySearchTests\n{\n    [Fact]\n    public void Finds_a_value_in_an_array_with_one_element()\n    {\n        Assert.Equal(0, BinarySearch.Find([6], 6));\n    }\n\n    [Fact]\n    public void Finds_a_value_in_the_middle_of_an_array()\n    {\n        Assert.Equal(3, BinarySearch.Find([1, 3, 4, 6, 8, 9, 11], 6));\n    }\n\n    [Fact]\n    public void Finds_a_value_at_the_beginning_of_an_array()\n    {\n        Assert.Equal(0, BinarySearch.Find([1, 3, 4, 6, 8, 9, 11], 1));\n    }\n\n    [Fact]\n    public void Finds_a_value_at_the_end_of_an_array()\n    {\n        Assert.Equal(6, BinarySearch.Find([1, 3, 4, 6, 8, 9, 11], 11));\n    }\n\n    [Fact]\n    public void Finds_a_value_in_an_array_of_odd_length()\n    {\n        Assert.Equal(9, BinarySearch.Find([1, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 634], 144));\n    }\n\n    [Fact]\n    public void Finds_a_value_in_an_array_of_even_length()\n    {\n        Assert.Equal(5, BinarySearch.Find([1, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377], 21));\n    }\n\n    [Fact]\n    public void Identifies_that_a_value_is_not_included_in_the_array()\n    {\n        Assert.Equal(-1, BinarySearch.Find([1, 3, 4, 6, 8, 9, 11], 7));\n    }\n\n    [Fact]\n    public void A_value_smaller_than_the_array_s_smallest_value_is_not_found()\n    {\n        Assert.Equal(-1, BinarySearch.Find([1, 3, 4, 6, 8, 9, 11], 0));\n    }\n\n    [Fact]\n    public void A_value_larger_than_the_array_s_largest_value_is_not_found()\n    {\n        Assert.Equal(-1, BinarySearch.Find([1, 3, 4, 6, 8, 9, 11], 13));\n    }\n\n    [Fact]\n    public void Nothing_is_found_in_an_empty_array()\n    {\n        Assert.Equal(-1, BinarySearch.Find([], 1));\n    }\n\n    [Fact]\n    public void Nothing_is_found_when_the_left_and_right_bounds_cross()\n    {\n        Assert.Equal(-1, BinarySearch.Find([1, 2], 0));\n    }\n}\n",
+   "solution": "public static class BinarySearch\n{\n    public static int Find(int[] input, int target)\n    {\n        if (input.Length == 0)\n            return -1;\n        \n        return FindHelper(input, target, 0, input.Length - 1);\n    }\n\n    private static int FindHelper(int[] input, int target, int minIndex, int maxIndex)\n    {\n        var middleIndex = (minIndex + maxIndex) / 2;\n\n        if (input[middleIndex] == target)\n            return middleIndex;\n\n        if (middleIndex <= 0 || middleIndex >= input.Length - 1 || minIndex == maxIndex)\n            return -1;\n\n        if (input[middleIndex] > target)\n            return FindHelper(input, target, minIndex, middleIndex - 1);\n\n        return FindHelper(input, target, middleIndex + 1, maxIndex);\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/binary-search",
+   "sourceName": "binary-search",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Finds a value in an array with one element",
+     "sample": false
+    },
+    {
+     "name": "Finds a value in the middle of an array",
+     "sample": false
+    },
+    {
+     "name": "Finds a value at the beginning of an array",
+     "sample": false
+    },
+    {
+     "name": "Finds a value at the end of an array",
+     "sample": false
+    },
+    {
+     "name": "Finds a value in an array of odd length",
+     "sample": false
+    },
+    {
+     "name": "Finds a value in an array of even length",
+     "sample": false
+    },
+    {
+     "name": "Identifies that a value is not included in the array",
+     "sample": false
+    },
+    {
+     "name": "A value smaller than the array s smallest value is not found",
+     "sample": false
+    },
+    {
+     "name": "A value larger than the array s largest value is not found",
+     "sample": false
+    },
+    {
+     "name": "Nothing is found in an empty array",
+     "sample": false
+    },
+    {
+     "name": "Nothing is found when the left and right bounds cross",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-pascals-triangle",
+   "title": "Треугольник Паскаля",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m05"
+   ],
+   "statement": "Построй первые N строк треугольника Паскаля.\n\nВ строке с номером k (с единицы) ровно k чисел. Первая строка - это `1`. Каждое следующее число равно\nсумме двух чисел над ним слева и справа; если с какой-то стороны числа нет, считай его нулем.\nПоэтому крайние числа всегда 1.\n\n```text\n    1\n   1 1\n  1 2 1\n 1 3 3 1\n1 4 6 4 1\n```\n\nНапример, 6 в пятой строке - это 3 + 3 из четвертой.\n\nРеализуй `PascalsTriangle.Calculate(int rows)`, который возвращает строки как `IEnumerable<IEnumerable<int>>`\n(подойдет, например, `int[][]` или `List<int[]>`). Для 0 строк результат пустой.",
+   "hints": [],
+   "starter": "public static class PascalsTriangle\n{\n    public static IEnumerable<IEnumerable<int>> Calculate(int rows)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n}",
+   "testsSource": "public class PascalsTriangleTests\n{\n    [Fact]\n    public void Zero_rows()\n    {\n        Assert.Empty(PascalsTriangle.Calculate(0));\n    }\n\n    [Fact]\n    public void Single_row()\n    {\n        int[][] expected = [\n            [1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(1));\n    }\n\n    [Fact]\n    public void Two_rows()\n    {\n        int[][] expected = [\n            [1],\n            [1, 1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(2));\n    }\n\n    [Fact]\n    public void Three_rows()\n    {\n        int[][] expected = [\n            [1],\n            [1, 1],\n            [1, 2, 1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(3));\n    }\n\n    [Fact]\n    public void Four_rows()\n    {\n        int[][] expected = [\n            [1],\n            [1, 1],\n            [1, 2, 1],\n            [1, 3, 3, 1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(4));\n    }\n\n    [Fact]\n    public void Five_rows()\n    {\n        int[][] expected = [\n            [1],\n            [1, 1],\n            [1, 2, 1],\n            [1, 3, 3, 1],\n            [1, 4, 6, 4, 1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(5));\n    }\n\n    [Fact]\n    public void Six_rows()\n    {\n        int[][] expected = [\n            [1],\n            [1, 1],\n            [1, 2, 1],\n            [1, 3, 3, 1],\n            [1, 4, 6, 4, 1],\n            [1, 5, 10, 10, 5, 1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(6));\n    }\n\n    [Fact]\n    public void Ten_rows()\n    {\n        int[][] expected = [\n            [1],\n            [1, 1],\n            [1, 2, 1],\n            [1, 3, 3, 1],\n            [1, 4, 6, 4, 1],\n            [1, 5, 10, 10, 5, 1],\n            [1, 6, 15, 20, 15, 6, 1],\n            [1, 7, 21, 35, 35, 21, 7, 1],\n            [1, 8, 28, 56, 70, 56, 28, 8, 1],\n            [1, 9, 36, 84, 126, 126, 84, 36, 9, 1]\n        ];\n        Assert.Equal(expected, PascalsTriangle.Calculate(10));\n    }\n}\n",
+   "solution": "public static class PascalsTriangle\n{\n    public static IEnumerable<IEnumerable<int>> Calculate(int rows)\n    {\n        if (rows < 0)\n            throw new ArgumentOutOfRangeException();\n\n        return IterateRows(rows);\n    }\n    \n    private static IEnumerable<IEnumerable<int>> IterateRows(int rows)\n    {\n        for (var i = 1; i <= rows; i++)\n        {\n            yield return Row(i);\n        }\n    }\n\n    private static IEnumerable<int> Row(int row)\n    {\n        yield return 1;\n        var column = 1;\n\n        for (var j = 1; j < row; j++)\n        {\n            column = column * (row - j) / j;\n            yield return column;\n        }\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/pascals-triangle",
+   "sourceName": "pascals-triangle",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Zero rows",
+     "sample": false
+    },
+    {
+     "name": "Single row",
+     "sample": false
+    },
+    {
+     "name": "Two rows",
+     "sample": false
+    },
+    {
+     "name": "Three rows",
+     "sample": false
+    },
+    {
+     "name": "Four rows",
+     "sample": false
+    },
+    {
+     "name": "Five rows",
+     "sample": false
+    },
+    {
+     "name": "Six rows",
+     "sample": false
+    },
+    {
+     "name": "Ten rows",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-reverse-string",
+   "title": "Перевернуть строку",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m06"
+   ],
+   "statement": "Переверни строку задом наперед.\n\n- `\"stressed\"` → `\"desserts\"`\n- `\"strops\"` → `\"sports\"`\n- `\"racecar\"` → `\"racecar\"`\n\nРеализуй `ReverseString.Reverse(string input)`.",
+   "hints": [
+    "`ToCharArray()`, `Array.Reverse` и `new string(chars)`."
+   ],
+   "starter": "public static class ReverseString\n{\n    public static string Reverse(string input)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class ReverseStringTests\n{\n    [Fact]\n    public void An_empty_string()\n    {\n        Assert.Equal(\"\", ReverseString.Reverse(\"\"));\n    }\n\n    [Fact]\n    public void A_word()\n    {\n        Assert.Equal(\"tobor\", ReverseString.Reverse(\"robot\"));\n    }\n\n    [Fact]\n    public void A_capitalized_word()\n    {\n        Assert.Equal(\"nemaR\", ReverseString.Reverse(\"Ramen\"));\n    }\n\n    [Fact]\n    public void A_sentence_with_punctuation()\n    {\n        Assert.Equal(\"!yrgnuh m'I\", ReverseString.Reverse(\"I'm hungry!\"));\n    }\n\n    [Fact]\n    public void A_palindrome()\n    {\n        Assert.Equal(\"racecar\", ReverseString.Reverse(\"racecar\"));\n    }\n\n    [Fact]\n    public void An_even_sized_word()\n    {\n        Assert.Equal(\"reward\", ReverseString.Reverse(\"drawer\"));\n    }\n}\n",
+   "solution": "public static class ReverseString\n{\n    public static string Reverse(string input)\n    {\n        return new string(input.ToCharArray().Reverse().ToArray());\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/reverse-string",
+   "sourceName": "reverse-string",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "An empty string",
+     "sample": false
+    },
+    {
+     "name": "A word",
+     "sample": false
+    },
+    {
+     "name": "A capitalized word",
+     "sample": false
+    },
+    {
+     "name": "A sentence with punctuation",
+     "sample": false
+    },
+    {
+     "name": "A palindrome",
+     "sample": false
+    },
+    {
+     "name": "An even sized word",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-isogram",
+   "title": "Изограмма",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m06"
+   ],
+   "statement": "Определи, является ли слово или фраза изограммой.\n\nИзограмма - это слово или фраза без повторяющихся букв. Пробелы и дефисы могут повторяться сколько угодно.\nРегистр не важен: `A` и `a` - одна и та же буква.\n\nИзограммы: `lumberjacks`, `background`, `downstream`, `six-year-old`.\nА `isograms` - нет, буква s встречается дважды.\n\nРеализуй `Isogram.IsIsogram(string word)`.",
+   "hints": [
+    "`char.IsLetter` и `char.ToLower` пригодятся, а повторы удобно ловить через `HashSet<char>`."
+   ],
+   "starter": "public static class Isogram\n{\n    public static bool IsIsogram(string word)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}\n",
+   "testsSource": "public class IsogramTests\n{\n    [Fact]\n    public void Empty_string()\n    {\n        Assert.True(Isogram.IsIsogram(\"\"));\n    }\n\n    [Fact]\n    public void Isogram_with_only_lower_case_characters()\n    {\n        Assert.True(Isogram.IsIsogram(\"isogram\"));\n    }\n\n    [Fact]\n    public void Word_with_one_duplicated_character()\n    {\n        Assert.False(Isogram.IsIsogram(\"eleven\"));\n    }\n\n    [Fact]\n    public void Word_with_one_duplicated_character_from_the_end_of_the_alphabet()\n    {\n        Assert.False(Isogram.IsIsogram(\"zzyzx\"));\n    }\n\n    [Fact]\n    public void Longest_reported_english_isogram()\n    {\n        Assert.True(Isogram.IsIsogram(\"subdermatoglyphic\"));\n    }\n\n    [Fact]\n    public void Word_with_duplicated_character_in_mixed_case()\n    {\n        Assert.False(Isogram.IsIsogram(\"Alphabet\"));\n    }\n\n    [Fact]\n    public void Word_with_duplicated_character_in_mixed_case_lowercase_first()\n    {\n        Assert.False(Isogram.IsIsogram(\"alphAbet\"));\n    }\n\n    [Fact]\n    public void Hypothetical_isogrammic_word_with_hyphen()\n    {\n        Assert.True(Isogram.IsIsogram(\"thumbscrew-japingly\"));\n    }\n\n    [Fact]\n    public void Hypothetical_word_with_duplicated_character_following_hyphen()\n    {\n        Assert.False(Isogram.IsIsogram(\"thumbscrew-jappingly\"));\n    }\n\n    [Fact]\n    public void Isogram_with_duplicated_hyphen()\n    {\n        Assert.True(Isogram.IsIsogram(\"six-year-old\"));\n    }\n\n    [Fact]\n    public void Made_up_name_that_is_an_isogram()\n    {\n        Assert.True(Isogram.IsIsogram(\"Emily Jung Schwartzkopf\"));\n    }\n\n    [Fact]\n    public void Duplicated_character_in_the_middle()\n    {\n        Assert.False(Isogram.IsIsogram(\"accentor\"));\n    }\n\n    [Fact]\n    public void Same_first_and_last_characters()\n    {\n        Assert.False(Isogram.IsIsogram(\"angola\"));\n    }\n\n    [Fact]\n    public void Word_with_duplicated_character_and_with_two_hyphens()\n    {\n        Assert.False(Isogram.IsIsogram(\"up-to-date\"));\n    }\n}\n",
+   "solution": "public static class Isogram\n{\n    public static bool IsIsogram(string word)\n    {\n        var letters = new HashSet<char>();\n\n        foreach (var c in word.ToLowerInvariant())\n        {\n            if (Char.IsLetter(c) && !letters.Add(c))\n            {\n                return false;\n            }\n        }\n\n        return true;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/isogram",
+   "sourceName": "isogram",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Empty string",
+     "sample": false
+    },
+    {
+     "name": "Isogram with only lower case characters",
+     "sample": false
+    },
+    {
+     "name": "Word with one duplicated character",
+     "sample": false
+    },
+    {
+     "name": "Word with one duplicated character from the end of the alphabet",
+     "sample": false
+    },
+    {
+     "name": "Longest reported english isogram",
+     "sample": false
+    },
+    {
+     "name": "Word with duplicated character in mixed case",
+     "sample": false
+    },
+    {
+     "name": "Word with duplicated character in mixed case lowercase first",
+     "sample": false
+    },
+    {
+     "name": "Hypothetical isogrammic word with hyphen",
+     "sample": false
+    },
+    {
+     "name": "Hypothetical word with duplicated character following hyphen",
+     "sample": false
+    },
+    {
+     "name": "Isogram with duplicated hyphen",
+     "sample": false
+    },
+    {
+     "name": "Made up name that is an isogram",
+     "sample": false
+    },
+    {
+     "name": "Duplicated character in the middle",
+     "sample": false
+    },
+    {
+     "name": "Same first and last characters",
+     "sample": false
+    },
+    {
+     "name": "Word with duplicated character and with two hyphens",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-hamming",
+   "title": "Расстояние Хэмминга",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m06"
+   ],
+   "statement": "Посчитай расстояние Хэмминга между двумя цепочками ДНК, то есть количество позиций,\nв которых символы различаются. ДНК записывается буквами C, A, G и T.\n\n```text\nGAGCCTACTAACGGGAT\nCATCGTAATGACGGCCT\n^ ^ ^  ^ ^    ^^\n```\n\nЗдесь 7 различий, значит расстояние 7.\n\nРасстояние определено только для строк одинаковой длины. Если длины разные,\n`Hamming.Distance(string firstStrand, string secondStrand)` должен бросить `ArgumentException`.",
+   "hints": [],
+   "starter": "public static class Hamming\n{\n    public static int Distance(string firstStrand, string secondStrand)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class HammingTests\n{\n    [Fact]\n    public void Empty_strands()\n    {\n        Assert.Equal(0, Hamming.Distance(\"\", \"\"));\n    }\n\n    [Fact]\n    public void Single_letter_identical_strands()\n    {\n        Assert.Equal(0, Hamming.Distance(\"A\", \"A\"));\n    }\n\n    [Fact]\n    public void Single_letter_different_strands()\n    {\n        Assert.Equal(1, Hamming.Distance(\"G\", \"T\"));\n    }\n\n    [Fact]\n    public void Long_identical_strands()\n    {\n        Assert.Equal(0, Hamming.Distance(\"GGACTGAAATCTG\", \"GGACTGAAATCTG\"));\n    }\n\n    [Fact]\n    public void Long_different_strands()\n    {\n        Assert.Equal(9, Hamming.Distance(\"GGACGGATTCTG\", \"AGGACGGATTCT\"));\n    }\n\n    [Fact]\n    public void Disallow_first_strand_longer()\n    {\n        Assert.Throws<ArgumentException>(() => Hamming.Distance(\"AATG\", \"AAA\"));\n    }\n\n    [Fact]\n    public void Disallow_second_strand_longer()\n    {\n        Assert.Throws<ArgumentException>(() => Hamming.Distance(\"ATA\", \"AGTG\"));\n    }\n\n    [Fact]\n    public void Disallow_empty_first_strand()\n    {\n        Assert.Throws<ArgumentException>(() => Hamming.Distance(\"\", \"G\"));\n    }\n\n    [Fact]\n    public void Disallow_empty_second_strand()\n    {\n        Assert.Throws<ArgumentException>(() => Hamming.Distance(\"G\", \"\"));\n    }\n}\n",
+   "solution": "public static class Hamming\n{\n    public static int Distance(string firstStrand, string secondStrand)\n    {\n        if (firstStrand.Length != secondStrand.Length)\n        {\n            throw new ArgumentException(\"strand lengths must be equal\");\n        }\n\n        return firstStrand.Where((x, i) => x != secondStrand[i]).Count();\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/hamming",
+   "sourceName": "hamming",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Empty strands",
+     "sample": false
+    },
+    {
+     "name": "Single letter identical strands",
+     "sample": false
+    },
+    {
+     "name": "Single letter different strands",
+     "sample": false
+    },
+    {
+     "name": "Long identical strands",
+     "sample": false
+    },
+    {
+     "name": "Long different strands",
+     "sample": false
+    },
+    {
+     "name": "Disallow first strand longer",
+     "sample": false
+    },
+    {
+     "name": "Disallow second strand longer",
+     "sample": false
+    },
+    {
+     "name": "Disallow empty first strand",
+     "sample": false
+    },
+    {
+     "name": "Disallow empty second strand",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-rotational-cipher",
+   "title": "Шифр Цезаря",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m06"
+   ],
+   "statement": "Реализуй шифр сдвига (шифр Цезаря, ROT-N). Каждая латинская буква сдвигается по алфавиту на `key`\nпозиций (ключ от 0 до 26), после `z` снова идет `a`. Ключи 0 и 26 ничего не меняют.\n\nROT13:\n\n```text\nОбычный: abcdefghijklmnopqrstuvwxyz\nШифр:    nopqrstuvwxyzabcdefghijklm\n```\n\nРегистр букв сохраняется, а пробелы, цифры и знаки препинания остаются как есть.\n\n- ROT5 `omg` → `trl`\n- ROT0 `c` → `c`\n- ROT26 `Cool` → `Cool`\n- ROT13 `The quick brown fox jumps over the lazy dog.` → `Gur dhvpx oebja sbk whzcf bire gur ynml qbt.`\n\nРеализуй `RotationalCipher.Rotate(string text, int shiftKey)`.",
+   "hints": [
+    "Для строчной буквы: `(char)('a' + (c - 'a' + key) % 26)`."
+   ],
+   "starter": "public static class RotationalCipher\n{\n    public static string Rotate(string text, int shiftKey)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class RotationalCipherTests\n{\n    [Fact]\n    public void Rotate_a_by_0_same_output_as_input()\n    {\n        Assert.Equal(\"a\", RotationalCipher.Rotate(\"a\", 0));\n    }\n\n    [Fact]\n    public void Rotate_a_by_1()\n    {\n        Assert.Equal(\"b\", RotationalCipher.Rotate(\"a\", 1));\n    }\n\n    [Fact]\n    public void Rotate_a_by_26_same_output_as_input()\n    {\n        Assert.Equal(\"a\", RotationalCipher.Rotate(\"a\", 26));\n    }\n\n    [Fact]\n    public void Rotate_m_by_13()\n    {\n        Assert.Equal(\"z\", RotationalCipher.Rotate(\"m\", 13));\n    }\n\n    [Fact]\n    public void Rotate_n_by_13_with_wrap_around_alphabet()\n    {\n        Assert.Equal(\"a\", RotationalCipher.Rotate(\"n\", 13));\n    }\n\n    [Fact]\n    public void Rotate_capital_letters()\n    {\n        Assert.Equal(\"TRL\", RotationalCipher.Rotate(\"OMG\", 5));\n    }\n\n    [Fact]\n    public void Rotate_spaces()\n    {\n        Assert.Equal(\"T R L\", RotationalCipher.Rotate(\"O M G\", 5));\n    }\n\n    [Fact]\n    public void Rotate_numbers()\n    {\n        Assert.Equal(\"Xiwxmrk 1 2 3 xiwxmrk\", RotationalCipher.Rotate(\"Testing 1 2 3 testing\", 4));\n    }\n\n    [Fact]\n    public void Rotate_punctuation()\n    {\n        Assert.Equal(\"Gzo'n zvo, Bmviyhv!\", RotationalCipher.Rotate(\"Let's eat, Grandma!\", 21));\n    }\n\n    [Fact]\n    public void Rotate_all_letters()\n    {\n        Assert.Equal(\"Gur dhvpx oebja sbk whzcf bire gur ynml qbt.\", RotationalCipher.Rotate(\"The quick brown fox jumps over the lazy dog.\", 13));\n    }\n}\n",
+   "solution": "public static class RotationalCipher\n{\n    private const string LowerCaseLetters = \"abcdefghijklmnopqrstuvwxyz\";\n    private const string UpperCaseLetters = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\";\n\n    public static string Rotate(string text, int shiftKey) \n        => new string(text.Select(letter => Rotate(letter, shiftKey)).ToArray());\n\n    private static char Rotate(char letter, int shiftKey) \n    {\n        if (!char.IsLetter(letter))\n            return letter;\n        \n        return Rotate(letter, shiftKey, char.IsLower(letter) ? LowerCaseLetters : UpperCaseLetters);\n    }\n\n    private static char Rotate(char letter, int shiftKey, string key)\n        => key[(key.IndexOf(letter) + shiftKey) % key.Length];\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/rotational-cipher",
+   "sourceName": "rotational-cipher",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Rotate a by 0 same output as input",
+     "sample": false
+    },
+    {
+     "name": "Rotate a by 1",
+     "sample": false
+    },
+    {
+     "name": "Rotate a by 26 same output as input",
+     "sample": false
+    },
+    {
+     "name": "Rotate m by 13",
+     "sample": false
+    },
+    {
+     "name": "Rotate n by 13 with wrap around alphabet",
+     "sample": false
+    },
+    {
+     "name": "Rotate capital letters",
+     "sample": false
+    },
+    {
+     "name": "Rotate spaces",
+     "sample": false
+    },
+    {
+     "name": "Rotate numbers",
+     "sample": false
+    },
+    {
+     "name": "Rotate punctuation",
+     "sample": false
+    },
+    {
+     "name": "Rotate all letters",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-nth-prime",
+   "title": "N-е простое число",
+   "difficulty": 3,
+   "kind": "xunit",
+   "lessons": [
+    "m07"
+   ],
+   "statement": "По числу n найди n-е простое число.\n\nПервые шесть простых: 2, 3, 5, 7, 11, 13, значит 6-е простое - 13.\n\nРеализуй `NthPrime.Prime(int nth)`. Для `nth` меньше 1 метод должен бросить `ArgumentOutOfRangeException`.\nГотовыми библиотечными функциями для простых чисел (если найдешь) не пользуйся.\n\nПодсказка из оригинала: проверяй делимость только до квадратного корня и не проверяй числа,\nкоторые заведомо не простые (например, четные больше 2). Есть тест на 10001-е простое, поэтому\nмедленное решение может не уложиться во время.",
+   "hints": [],
+   "starter": "public static class NthPrime\n{\n    public static int Prime(int nth)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class NthPrimeTests\n{\n    [Fact]\n    public void First_prime()\n    {\n        Assert.Equal(2, NthPrime.Prime(1));\n    }\n\n    [Fact]\n    public void Second_prime()\n    {\n        Assert.Equal(3, NthPrime.Prime(2));\n    }\n\n    [Fact]\n    public void Sixth_prime()\n    {\n        Assert.Equal(13, NthPrime.Prime(6));\n    }\n\n    [Fact]\n    public void Big_prime()\n    {\n        Assert.Equal(104743, NthPrime.Prime(10001));\n    }\n\n    [Fact]\n    public void There_is_no_zeroth_prime()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => NthPrime.Prime(0));\n    }\n}\n",
+   "solution": "public static class NthPrime\n{\n    public static int Prime(int nth)\n    {\n        if (nth < 1)\n            throw new ArgumentOutOfRangeException();\n\n        return Primes().Skip(nth - 1).First();\n    }\n\n    private static IEnumerable<int> Primes()\n    {\n        yield return 2;\n        yield return 3;\n\n        foreach (var prime in PossiblePrimes().Where(IsPrime))\n        {\n            yield return prime;\n        }\n    }\n\n    private static IEnumerable<int> PossiblePrimes()\n    {\n        var n = 6;\n\n        while (true)\n        {\n            yield return n - 1;\n            yield return n + 1;\n\n            n += 6;\n        }\n    }\n\n    private static bool IsPrime(int n)\n    {\n        var r = (int)Math.Floor(Math.Sqrt(n));\n\n        return r < 5 || Enumerable.Range(5, r - 4).All(x => n % x != 0);\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/nth-prime",
+   "sourceName": "nth-prime",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "First prime",
+     "sample": false
+    },
+    {
+     "name": "Second prime",
+     "sample": false
+    },
+    {
+     "name": "Sixth prime",
+     "sample": false
+    },
+    {
+     "name": "Big prime",
+     "sample": false
+    },
+    {
+     "name": "There is no zeroth prime",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-raindrops",
+   "title": "Капли дождя",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m07"
+   ],
+   "statement": "Преврати число в \"звуки дождя\".\n\n- Если число делится на 3, добавь к результату `Pling`.\n- Если делится на 5, добавь `Plang`.\n- Если делится на 7, добавь `Plong`.\n- Если не делится ни на 3, ни на 5, ни на 7, результат - само число строкой.\n\nПримеры:\n\n- 28 делится на 7 → `\"Plong\"`.\n- 30 делится на 3 и 5 → `\"PlingPlang\"`.\n- 34 ни на что не делится → `\"34\"`.\n\nРеализуй `Raindrops.Convert(int number)`.",
+   "hints": [],
+   "starter": "public static class Raindrops\n{\n    public static string Convert(int number)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class RaindropsTests\n{\n    [Fact]\n    public void The_sound_for_1_is_1()\n    {\n        Assert.Equal(\"1\", Raindrops.Convert(1));\n    }\n\n    [Fact]\n    public void The_sound_for_3_is_pling()\n    {\n        Assert.Equal(\"Pling\", Raindrops.Convert(3));\n    }\n\n    [Fact]\n    public void The_sound_for_5_is_plang()\n    {\n        Assert.Equal(\"Plang\", Raindrops.Convert(5));\n    }\n\n    [Fact]\n    public void The_sound_for_7_is_plong()\n    {\n        Assert.Equal(\"Plong\", Raindrops.Convert(7));\n    }\n\n    [Fact]\n    public void The_sound_for_6_is_pling_as_it_has_a_factor_3()\n    {\n        Assert.Equal(\"Pling\", Raindrops.Convert(6));\n    }\n\n    [Fact]\n    public void Two_to_the_power_3_does_not_make_a_raindrop_sound_as_3_is_the_exponent_not_the_base()\n    {\n        Assert.Equal(\"8\", Raindrops.Convert(8));\n    }\n\n    [Fact]\n    public void The_sound_for_9_is_pling_as_it_has_a_factor_3()\n    {\n        Assert.Equal(\"Pling\", Raindrops.Convert(9));\n    }\n\n    [Fact]\n    public void The_sound_for_10_is_plang_as_it_has_a_factor_5()\n    {\n        Assert.Equal(\"Plang\", Raindrops.Convert(10));\n    }\n\n    [Fact]\n    public void The_sound_for_14_is_plong_as_it_has_a_factor_of_7()\n    {\n        Assert.Equal(\"Plong\", Raindrops.Convert(14));\n    }\n\n    [Fact]\n    public void The_sound_for_15_is_pling_plang_as_it_has_factors_3_and_5()\n    {\n        Assert.Equal(\"PlingPlang\", Raindrops.Convert(15));\n    }\n\n    [Fact]\n    public void The_sound_for_21_is_pling_plong_as_it_has_factors_3_and_7()\n    {\n        Assert.Equal(\"PlingPlong\", Raindrops.Convert(21));\n    }\n\n    [Fact]\n    public void The_sound_for_25_is_plang_as_it_has_a_factor_5()\n    {\n        Assert.Equal(\"Plang\", Raindrops.Convert(25));\n    }\n\n    [Fact]\n    public void The_sound_for_27_is_pling_as_it_has_a_factor_3()\n    {\n        Assert.Equal(\"Pling\", Raindrops.Convert(27));\n    }\n\n    [Fact]\n    public void The_sound_for_35_is_plang_plong_as_it_has_factors_5_and_7()\n    {\n        Assert.Equal(\"PlangPlong\", Raindrops.Convert(35));\n    }\n\n    [Fact]\n    public void The_sound_for_49_is_plong_as_it_has_a_factor_7()\n    {\n        Assert.Equal(\"Plong\", Raindrops.Convert(49));\n    }\n\n    [Fact]\n    public void The_sound_for_52_is_52()\n    {\n        Assert.Equal(\"52\", Raindrops.Convert(52));\n    }\n\n    [Fact]\n    public void The_sound_for_105_is_pling_plang_plong_as_it_has_factors_3_5_and_7()\n    {\n        Assert.Equal(\"PlingPlangPlong\", Raindrops.Convert(105));\n    }\n\n    [Fact]\n    public void The_sound_for_3125_is_plang_as_it_has_a_factor_5()\n    {\n        Assert.Equal(\"Plang\", Raindrops.Convert(3125));\n    }\n}\n",
+   "solution": "public static class Raindrops\n{\n    public static string Convert(int number)\n    {\n        string result = \"\";\n        if (number % 3 == 0)\n            result += \"Pling\";\n        if (number % 5 == 0)\n            result += \"Plang\";\n        if (number % 7 == 0)\n            result += \"Plong\";\n        if (string.IsNullOrEmpty(result))\n            result = number.ToString();\n        return result;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/raindrops",
+   "sourceName": "raindrops",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "The sound for 1 is 1",
+     "sample": false
+    },
+    {
+     "name": "The sound for 3 is pling",
+     "sample": false
+    },
+    {
+     "name": "The sound for 5 is plang",
+     "sample": false
+    },
+    {
+     "name": "The sound for 7 is plong",
+     "sample": false
+    },
+    {
+     "name": "The sound for 6 is pling as it has a factor 3",
+     "sample": false
+    },
+    {
+     "name": "Two to the power 3 does not make a raindrop sound as 3 is the exponent not the base",
+     "sample": false
+    },
+    {
+     "name": "The sound for 9 is pling as it has a factor 3",
+     "sample": false
+    },
+    {
+     "name": "The sound for 10 is plang as it has a factor 5",
+     "sample": false
+    },
+    {
+     "name": "The sound for 14 is plong as it has a factor of 7",
+     "sample": false
+    },
+    {
+     "name": "The sound for 15 is pling plang as it has factors 3 and 5",
+     "sample": false
+    },
+    {
+     "name": "The sound for 21 is pling plong as it has factors 3 and 7",
+     "sample": false
+    },
+    {
+     "name": "The sound for 25 is plang as it has a factor 5",
+     "sample": false
+    },
+    {
+     "name": "The sound for 27 is pling as it has a factor 3",
+     "sample": false
+    },
+    {
+     "name": "The sound for 35 is plang plong as it has factors 5 and 7",
+     "sample": false
+    },
+    {
+     "name": "The sound for 49 is plong as it has a factor 7",
+     "sample": false
+    },
+    {
+     "name": "The sound for 52 is 52",
+     "sample": false
+    },
+    {
+     "name": "The sound for 105 is pling plang plong as it has factors 3 5 and 7",
+     "sample": false
+    },
+    {
+     "name": "The sound for 3125 is plang as it has a factor 5",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-word-count",
+   "title": "Подсчет слов",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m08"
+   ],
+   "statement": "Посчитай, сколько раз каждое слово встречается в субтитрах сериала. В тексте только ASCII-символы.\n\nПравила:\n\n- Сокращения вроде `they're` или `it's` считаются одним словом.\n- Слова разделяются любой пунктуацией (`:`, `!`, `?` и т. д.) или пробельными символами (`\\t`, `\\n`, пробел).\n  Не разделяет слова только апостроф внутри сокращения. Апострофы вокруг слова (кавычки) к слову не относятся.\n- Числа тоже слова: в `It costs 100 dollars.` слово `100` считается.\n- Регистр не важен, ключи в ответе - в нижнем регистре.\n- Порядок слов в ответе не важен.\n\nПример: `\"That's the password: 'PASSWORD 123'!\", cried the Special Agent.\\nSo I fled.`\n\n```text\n123: 1\nagent: 1\ncried: 1\nfled: 1\ni: 1\npassword: 2\nso: 1\nspecial: 1\nthat's: 1\nthe: 2\n```\n\nРеализуй `WordCount.CountWords(string phrase)`, он возвращает `IDictionary<string, int>`.",
+   "hints": [
+    "Удобно найти слова регулярным выражением (`System.Text.RegularExpressions.Regex`), например `\\w+('\\w+)?`."
+   ],
+   "starter": "public static class WordCount\n{\n    public static IDictionary<string, int> CountWords(string phrase)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class WordCountTests\n{\n    [Fact]\n    public void Count_one_word()\n    {\n        var actual = WordCount.CountWords(\"word\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"word\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Count_one_of_each_word()\n    {\n        var actual = WordCount.CountWords(\"one of each\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"one\"] = 1,\n            [\"of\"] = 1,\n            [\"each\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Multiple_occurrences_of_a_word()\n    {\n        var actual = WordCount.CountWords(\"one fish two fish red fish blue fish\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"one\"] = 1,\n            [\"fish\"] = 4,\n            [\"two\"] = 1,\n            [\"red\"] = 1,\n            [\"blue\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Handles_cramped_lists()\n    {\n        var actual = WordCount.CountWords(\"one,two,three\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"one\"] = 1,\n            [\"two\"] = 1,\n            [\"three\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Handles_expanded_lists()\n    {\n        var actual = WordCount.CountWords(\"one,\\ntwo,\\nthree\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"one\"] = 1,\n            [\"two\"] = 1,\n            [\"three\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Ignore_punctuation()\n    {\n        var actual = WordCount.CountWords(\"car: carpet as java: javascript!!&@$%^&\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"car\"] = 1,\n            [\"carpet\"] = 1,\n            [\"as\"] = 1,\n            [\"java\"] = 1,\n            [\"javascript\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Include_numbers()\n    {\n        var actual = WordCount.CountWords(\"testing, 1, 2 testing\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"testing\"] = 2,\n            [\"1\"] = 1,\n            [\"2\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Normalize_case()\n    {\n        var actual = WordCount.CountWords(\"go Go GO Stop stop\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"go\"] = 3,\n            [\"stop\"] = 2\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void With_apostrophes()\n    {\n        var actual = WordCount.CountWords(\"'First: don't laugh. Then: don't cry. You're getting it.'\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"first\"] = 1,\n            [\"don't\"] = 2,\n            [\"laugh\"] = 1,\n            [\"then\"] = 1,\n            [\"cry\"] = 1,\n            [\"you're\"] = 1,\n            [\"getting\"] = 1,\n            [\"it\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void With_quotations()\n    {\n        var actual = WordCount.CountWords(\"Joe can't tell between 'large' and large.\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"joe\"] = 1,\n            [\"can't\"] = 1,\n            [\"tell\"] = 1,\n            [\"between\"] = 1,\n            [\"large\"] = 2,\n            [\"and\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Substrings_from_the_beginning()\n    {\n        var actual = WordCount.CountWords(\"Joe can't tell between app, apple and a.\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"joe\"] = 1,\n            [\"can't\"] = 1,\n            [\"tell\"] = 1,\n            [\"between\"] = 1,\n            [\"app\"] = 1,\n            [\"apple\"] = 1,\n            [\"and\"] = 1,\n            [\"a\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Multiple_spaces_not_detected_as_a_word()\n    {\n        var actual = WordCount.CountWords(\" multiple   whitespaces\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"multiple\"] = 1,\n            [\"whitespaces\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Alternating_word_separators_not_detected_as_a_word()\n    {\n        var actual = WordCount.CountWords(\",\\n,one,\\n ,two \\n 'three'\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"one\"] = 1,\n            [\"two\"] = 1,\n            [\"three\"] = 1\n        };\n        Assert.Equal(expected, actual);\n    }\n\n    [Fact]\n    public void Quotation_for_word_with_apostrophe()\n    {\n        var actual = WordCount.CountWords(\"can, can't, 'can't'\");\n        var expected = new Dictionary<string, int>\n        {\n            [\"can\"] = 1,\n            [\"can't\"] = 2\n        };\n        Assert.Equal(expected, actual);\n    }\n}\n",
+   "solution": "using System.Text.RegularExpressions;\n\npublic static class WordCount\n{\n    public static IDictionary<string, int> CountWords(string phrase)\n    {\n        if (phrase == null) throw new ArgumentNullException(\"phrase\");\n\n        var counts = new Dictionary<string, int>();\n        Match match = Regex.Match(phrase.ToLower(), @\"\\w+'\\w+|\\w+\");\n        while(match.Success)\n        {\n            string word = match.Value;\n            if(!counts.ContainsKey(word))\n            {\n                counts[word] = 0;\n            }\n            counts[word]++;\n            match = match.NextMatch();\n        }\n        return counts;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/word-count",
+   "sourceName": "word-count",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Count one word",
+     "sample": false
+    },
+    {
+     "name": "Count one of each word",
+     "sample": false
+    },
+    {
+     "name": "Multiple occurrences of a word",
+     "sample": false
+    },
+    {
+     "name": "Handles cramped lists",
+     "sample": false
+    },
+    {
+     "name": "Handles expanded lists",
+     "sample": false
+    },
+    {
+     "name": "Ignore punctuation",
+     "sample": false
+    },
+    {
+     "name": "Include numbers",
+     "sample": false
+    },
+    {
+     "name": "Normalize case",
+     "sample": false
+    },
+    {
+     "name": "With apostrophes",
+     "sample": false
+    },
+    {
+     "name": "With quotations",
+     "sample": false
+    },
+    {
+     "name": "Substrings from the beginning",
+     "sample": false
+    },
+    {
+     "name": "Multiple spaces not detected as a word",
+     "sample": false
+    },
+    {
+     "name": "Alternating word separators not detected as a word",
+     "sample": false
+    },
+    {
+     "name": "Quotation for word with apostrophe",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-nucleotide-count",
+   "title": "Подсчет нуклеотидов",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m08"
+   ],
+   "statement": "ДНК записывается строкой из четырех букв: `A`, `C`, `G` и `T` (разбираться в биологии не нужно).\n\nПосчитай, сколько раз встречается каждая буква. В ответе должны быть все четыре буквы, даже если\nкакая-то не встретилась ни разу.\n\n```text\n\"GATTACA\" -> 'A': 3, 'C': 1, 'G': 1, 'T': 2\n\"INVALID\" -> ошибка\n```\n\nЕсли в строке есть другие символы, `NucleotideCount.Count(string sequence)` должен бросить `ArgumentException`.\nРезультат - `IDictionary<char, int>`.",
+   "hints": [
+    "Начни со словаря, где у всех четырех букв значение 0."
+   ],
+   "starter": "public static class NucleotideCount\n{\n    public static IDictionary<char, int> Count(string sequence)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class NucleotideCountTests\n{\n    [Fact]\n    public void Empty_strand()\n    {\n        var expected = new Dictionary<char, int>\n        {\n            ['A'] = 0,\n            ['C'] = 0,\n            ['G'] = 0,\n            ['T'] = 0\n        };\n        Assert.Equal(expected, NucleotideCount.Count(\"\"));\n    }\n\n    [Fact]\n    public void Can_count_one_nucleotide_in_single_character_input()\n    {\n        var expected = new Dictionary<char, int>\n        {\n            ['A'] = 0,\n            ['C'] = 0,\n            ['G'] = 1,\n            ['T'] = 0\n        };\n        Assert.Equal(expected, NucleotideCount.Count(\"G\"));\n    }\n\n    [Fact]\n    public void Strand_with_repeated_nucleotide()\n    {\n        var expected = new Dictionary<char, int>\n        {\n            ['A'] = 0,\n            ['C'] = 0,\n            ['G'] = 7,\n            ['T'] = 0\n        };\n        Assert.Equal(expected, NucleotideCount.Count(\"GGGGGGG\"));\n    }\n\n    [Fact]\n    public void Strand_with_multiple_nucleotides()\n    {\n        var expected = new Dictionary<char, int>\n        {\n            ['A'] = 20,\n            ['C'] = 12,\n            ['G'] = 17,\n            ['T'] = 21\n        };\n        Assert.Equal(expected, NucleotideCount.Count(\"AGCTTTTCATTCTGACTGCAACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGTCTGATAGCAGC\"));\n    }\n\n    [Fact]\n    public void Strand_with_invalid_nucleotides()\n    {\n        Assert.Throws<ArgumentException>(() => NucleotideCount.Count(\"AGXXACT\"));\n    }\n}\n",
+   "solution": "public static class NucleotideCount\n{\n    public static IDictionary<char, int> Count(string sequence)\n    {\n        var nucleotideCounts = new Dictionary<char, int> { { 'A', 0 }, { 'T', 0 }, { 'C', 0 }, { 'G', 0 } };\n      \n        foreach (var s in sequence)\n        {\n            if (nucleotideCounts.TryGetValue(s, out var count))\n            {\n                nucleotideCounts[s] = count + 1;\n            }\n            else\n            {\n                throw new ArgumentException();\n            }\n        }\n\n        return nucleotideCounts;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/nucleotide-count",
+   "sourceName": "nucleotide-count",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Empty strand",
+     "sample": false
+    },
+    {
+     "name": "Can count one nucleotide in single character input",
+     "sample": false
+    },
+    {
+     "name": "Strand with repeated nucleotide",
+     "sample": false
+    },
+    {
+     "name": "Strand with multiple nucleotides",
+     "sample": false
+    },
+    {
+     "name": "Strand with invalid nucleotides",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-matching-brackets",
+   "title": "Парные скобки",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m08"
+   ],
+   "statement": "Дана строка, в которой могут быть квадратные `[]`, фигурные `{}` и круглые `()` скобки.\nПроверь, что все скобки парные и правильно вложены. Остальные символы игнорируются.\n\nНапример, `\"{what is (42)}?\"` - правильно, а `\"[text}\"` - нет.\n\nРеализуй `MatchingBrackets.IsPaired(string input)`.",
+   "hints": [
+    "Классическое решение - стек `Stack<char>` открывающих скобок."
+   ],
+   "starter": "public static class MatchingBrackets\n{\n    public static bool IsPaired(string input)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}\n",
+   "testsSource": "public class MatchingBracketsTests\n{\n    [Fact]\n    public void Paired_square_brackets()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"[]\"));\n    }\n\n    [Fact]\n    public void Empty_string()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"\"));\n    }\n\n    [Fact]\n    public void Unpaired_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"[[\"));\n    }\n\n    [Fact]\n    public void Wrong_ordered_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"}{\"));\n    }\n\n    [Fact]\n    public void Wrong_closing_bracket()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"{]\"));\n    }\n\n    [Fact]\n    public void Paired_with_whitespace()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"{ }\"));\n    }\n\n    [Fact]\n    public void Partially_paired_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"{[])\"));\n    }\n\n    [Fact]\n    public void Simple_nested_brackets()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"{[]}\"));\n    }\n\n    [Fact]\n    public void Several_paired_brackets()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"{}[]\"));\n    }\n\n    [Fact]\n    public void Paired_and_nested_brackets()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"([{}({}[])])\"));\n    }\n\n    [Fact]\n    public void Unopened_closing_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"{[)][]}\"));\n    }\n\n    [Fact]\n    public void Unpaired_and_nested_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"([{])\"));\n    }\n\n    [Fact]\n    public void Paired_and_wrong_nested_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"[({]})\"));\n    }\n\n    [Fact]\n    public void Paired_and_wrong_nested_brackets_but_innermost_are_correct()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"[({}])\"));\n    }\n\n    [Fact]\n    public void Paired_and_incomplete_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"{}[\"));\n    }\n\n    [Fact]\n    public void Too_many_closing_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"[]]\"));\n    }\n\n    [Fact]\n    public void Early_unexpected_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\")()\"));\n    }\n\n    [Fact]\n    public void Early_mismatched_brackets()\n    {\n        Assert.False(MatchingBrackets.IsPaired(\"{)()\"));\n    }\n\n    [Fact]\n    public void Math_expression()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"(((185 + 223.85) * 15) - 543)/2\"));\n    }\n\n    [Fact]\n    public void Complex_latex_expression()\n    {\n        Assert.True(MatchingBrackets.IsPaired(\"\\\\left(\\\\begin{array}{cc} \\\\frac{1}{3} & x\\\\\\\\ \\\\mathrm{e}^{x} &... x^2 \\\\end{array}\\\\right)\"));\n    }\n}\n",
+   "solution": "public static class MatchingBrackets\n{\n    public static bool IsPaired(string input)\n    {\n        var brackets = new string(input.Where(c => \"[]{}()\".Contains(c)).ToArray());\n        var previousLength = brackets.Length;\n\n        while (brackets.Length > 0)\n        {\n            brackets = brackets.Replace(\"[]\", \"\").Replace(\"{}\", \"\").Replace(\"()\", \"\");\n\n            if (brackets.Length == previousLength)\n                return false;\n\n            previousLength = brackets.Length;\n        }\n\n        return true;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/matching-brackets",
+   "sourceName": "matching-brackets",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Paired square brackets",
+     "sample": false
+    },
+    {
+     "name": "Empty string",
+     "sample": false
+    },
+    {
+     "name": "Unpaired brackets",
+     "sample": false
+    },
+    {
+     "name": "Wrong ordered brackets",
+     "sample": false
+    },
+    {
+     "name": "Wrong closing bracket",
+     "sample": false
+    },
+    {
+     "name": "Paired with whitespace",
+     "sample": false
+    },
+    {
+     "name": "Partially paired brackets",
+     "sample": false
+    },
+    {
+     "name": "Simple nested brackets",
+     "sample": false
+    },
+    {
+     "name": "Several paired brackets",
+     "sample": false
+    },
+    {
+     "name": "Paired and nested brackets",
+     "sample": false
+    },
+    {
+     "name": "Unopened closing brackets",
+     "sample": false
+    },
+    {
+     "name": "Unpaired and nested brackets",
+     "sample": false
+    },
+    {
+     "name": "Paired and wrong nested brackets",
+     "sample": false
+    },
+    {
+     "name": "Paired and wrong nested brackets but innermost are correct",
+     "sample": false
+    },
+    {
+     "name": "Paired and incomplete brackets",
+     "sample": false
+    },
+    {
+     "name": "Too many closing brackets",
+     "sample": false
+    },
+    {
+     "name": "Early unexpected brackets",
+     "sample": false
+    },
+    {
+     "name": "Early mismatched brackets",
+     "sample": false
+    },
+    {
+     "name": "Math expression",
+     "sample": false
+    },
+    {
+     "name": "Complex latex expression",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-space-age",
+   "title": "Возраст на планетах",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m09"
+   ],
+   "statement": "Дан возраст в секундах. Посчитай, сколько лет было бы человеку на разных планетах Солнечной системы.\n\nЗемной год - это 365.25 земных суток, или 31 557 600 секунд. Если человеку 1 000 000 000 секунд,\nему 31.69 земных лет.\n\nДля остальных планет учитывай период обращения в земных годах:\n\n| Планета  | Период, земных лет |\n|----------|--------------------|\n| Меркурий | 0.2408467          |\n| Венера   | 0.61519726         |\n| Земля    | 1.0                |\n| Марс     | 1.8808158          |\n| Юпитер   | 11.862615          |\n| Сатурн   | 29.447498          |\n| Уран     | 84.016846          |\n| Нептун   | 164.79132          |\n\nКонструктор `SpaceAge(int seconds)` запоминает возраст, а методы `OnEarth()`, `OnMercury()` и т. д.\nвозвращают `double`. Тесты сравнивают с точностью до двух знаков после запятой.",
+   "hints": [
+    "Сохрани секунды в приватное поле, а общий расчет вынеси в один приватный метод."
+   ],
+   "starter": "public class SpaceAge\n{\n    public SpaceAge(int seconds)\n    {\n    }\n\n    public double OnEarth()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnMercury()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnVenus()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnMars()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnJupiter()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnSaturn()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnUranus()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public double OnNeptune()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class SpaceAgeTests\n{\n    [Fact]\n    public void Age_on_earth()\n    {\n        var sut = new SpaceAge(1000000000);\n        Assert.Equal(31.69, sut.OnEarth(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_mercury()\n    {\n        var sut = new SpaceAge(2134835688);\n        Assert.Equal(280.88, sut.OnMercury(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_venus()\n    {\n        var sut = new SpaceAge(189839836);\n        Assert.Equal(9.78, sut.OnVenus(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_mars()\n    {\n        var sut = new SpaceAge(2129871239);\n        Assert.Equal(35.88, sut.OnMars(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_jupiter()\n    {\n        var sut = new SpaceAge(901876382);\n        Assert.Equal(2.41, sut.OnJupiter(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_saturn()\n    {\n        var sut = new SpaceAge(2000000000);\n        Assert.Equal(2.15, sut.OnSaturn(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_uranus()\n    {\n        var sut = new SpaceAge(1210123456);\n        Assert.Equal(0.46, sut.OnUranus(), precision: 2);\n    }\n\n    [Fact]\n    public void Age_on_neptune()\n    {\n        var sut = new SpaceAge(1821023456);\n        Assert.Equal(0.35, sut.OnNeptune(), precision: 2);\n    }\n}\n",
+   "solution": "public class SpaceAge\n{\n    private enum Planet\n    {\n        Earth, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune\n    }\n\n    private readonly int seconds;\n\n    private readonly Dictionary<Planet, double> earthYearToPlanetPeriod = new Dictionary<Planet, double>\n        {\n            { Planet.Earth, 1 },\n            { Planet.Mercury, 0.2408467 },\n            { Planet.Venus, 0.61519726 },\n            { Planet.Mars, 1.8808158 },\n            { Planet.Jupiter, 11.862615 },\n            { Planet.Saturn, 29.447498 },\n            { Planet.Uranus, 84.016846 },\n            { Planet.Neptune, 164.79132 },\n        };\n\n    public SpaceAge(int seconds)\n    {\n        this.seconds = seconds;\n    }\n\n    private double CalculateAge(double periodInEarthYears)\n    {\n        const double EARTH_ORBIT_IN_SECONDS = 31557600;\n        return Math.Round(seconds / (EARTH_ORBIT_IN_SECONDS * periodInEarthYears), 2);\n    }\n\n    public double OnEarth()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Earth]);\n    }\n\n    public double OnMercury()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Mercury]);\n    }\n\n    public double OnVenus()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Venus]);\n    }\n\n    public double OnMars()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Mars]);\n    }\n\n    public double OnJupiter()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Jupiter]);\n    }\n\n    public double OnSaturn()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Saturn]);\n    }\n\n    public double OnUranus()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Uranus]);\n    }\n\n    public double OnNeptune()\n    {\n        return CalculateAge(earthYearToPlanetPeriod[Planet.Neptune]);\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/space-age",
+   "sourceName": "space-age",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Age on earth",
+     "sample": false
+    },
+    {
+     "name": "Age on mercury",
+     "sample": false
+    },
+    {
+     "name": "Age on venus",
+     "sample": false
+    },
+    {
+     "name": "Age on mars",
+     "sample": false
+    },
+    {
+     "name": "Age on jupiter",
+     "sample": false
+    },
+    {
+     "name": "Age on saturn",
+     "sample": false
+    },
+    {
+     "name": "Age on uranus",
+     "sample": false
+    },
+    {
+     "name": "Age on neptune",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-robot-simulator",
+   "title": "Симулятор робота",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m09"
+   ],
+   "statement": "Напиши симулятор робота. Робот стоит на бесконечной сетке в точке с координатами {x, y}\nи смотрит в одну из сторон: север, восток, юг или запад. Координаты растут на север (y) и на восток (x).\n\nРобот понимает три команды:\n\n- `R` - повернуть направо;\n- `L` - повернуть налево;\n- `A` - сделать шаг вперед.\n\nСтрока `\"RAALAL\"` означает: направо, два шага вперед, налево, шаг вперед, снова налево.\nЕсли робот начал в {7, 3} лицом на север, после этих команд он окажется в {9, 4} лицом на запад.\n\nНужно реализовать класс `RobotSimulator`: конструктор `(Direction direction, int x, int y)`,\nсвойства `Direction`, `X`, `Y` и метод `Move(string instructions)`. Перечисление `Direction` уже есть в заготовке.",
+   "hints": [
+    "Поворот направо: `(Direction)(((int)dir + 1) % 4)`, так как значения идут North, East, South, West."
+   ],
+   "starter": "public enum Direction\n{\n    North,\n    East,\n    South,\n    West\n}\n\npublic class RobotSimulator\n{\n    public RobotSimulator(Direction direction, int x, int y)\n    {\n    }\n\n    public Direction Direction\n    {\n        get\n        {\n            throw new NotImplementedException(\"You need to implement this method.\");\n        }\n    }\n\n    public int X\n    {\n        get\n        {\n            throw new NotImplementedException(\"You need to implement this method.\");\n        }\n    }\n\n    public int Y\n    {\n        get\n        {\n            throw new NotImplementedException(\"You need to implement this method.\");\n        }\n    }\n\n    public void Move(string instructions)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class RobotSimulatorTests\n{\n    [Fact]\n    public void Create_robot_at_origin_facing_north()\n    {\n        var sut = new RobotSimulator(Direction.North, 0, 0);\n        Assert.Equal(Direction.North, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Create_robot_at_negative_position_facing_south()\n    {\n        var sut = new RobotSimulator(Direction.South, -1, -1);\n        Assert.Equal(Direction.South, sut.Direction);\n        Assert.Equal(-1, sut.X);\n        Assert.Equal(-1, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_clockwise_changes_north_to_east()\n    {\n        var sut = new RobotSimulator(Direction.North, 0, 0);\n        sut.Move(\"R\");\n        Assert.Equal(Direction.East, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_clockwise_changes_east_to_south()\n    {\n        var sut = new RobotSimulator(Direction.East, 0, 0);\n        sut.Move(\"R\");\n        Assert.Equal(Direction.South, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_clockwise_changes_south_to_west()\n    {\n        var sut = new RobotSimulator(Direction.South, 0, 0);\n        sut.Move(\"R\");\n        Assert.Equal(Direction.West, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_clockwise_changes_west_to_north()\n    {\n        var sut = new RobotSimulator(Direction.West, 0, 0);\n        sut.Move(\"R\");\n        Assert.Equal(Direction.North, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_counter_clockwise_changes_north_to_west()\n    {\n        var sut = new RobotSimulator(Direction.North, 0, 0);\n        sut.Move(\"L\");\n        Assert.Equal(Direction.West, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_counter_clockwise_changes_west_to_south()\n    {\n        var sut = new RobotSimulator(Direction.West, 0, 0);\n        sut.Move(\"L\");\n        Assert.Equal(Direction.South, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_counter_clockwise_changes_south_to_east()\n    {\n        var sut = new RobotSimulator(Direction.South, 0, 0);\n        sut.Move(\"L\");\n        Assert.Equal(Direction.East, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Rotating_counter_clockwise_changes_east_to_north()\n    {\n        var sut = new RobotSimulator(Direction.East, 0, 0);\n        sut.Move(\"L\");\n        Assert.Equal(Direction.North, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Moving_forward_one_facing_north_increments_y()\n    {\n        var sut = new RobotSimulator(Direction.North, 0, 0);\n        sut.Move(\"A\");\n        Assert.Equal(Direction.North, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(1, sut.Y);\n    }\n\n    [Fact]\n    public void Moving_forward_one_facing_south_decrements_y()\n    {\n        var sut = new RobotSimulator(Direction.South, 0, 0);\n        sut.Move(\"A\");\n        Assert.Equal(Direction.South, sut.Direction);\n        Assert.Equal(0, sut.X);\n        Assert.Equal(-1, sut.Y);\n    }\n\n    [Fact]\n    public void Moving_forward_one_facing_east_increments_x()\n    {\n        var sut = new RobotSimulator(Direction.East, 0, 0);\n        sut.Move(\"A\");\n        Assert.Equal(Direction.East, sut.Direction);\n        Assert.Equal(1, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Moving_forward_one_facing_west_decrements_x()\n    {\n        var sut = new RobotSimulator(Direction.West, 0, 0);\n        sut.Move(\"A\");\n        Assert.Equal(Direction.West, sut.Direction);\n        Assert.Equal(-1, sut.X);\n        Assert.Equal(0, sut.Y);\n    }\n\n    [Fact]\n    public void Follow_series_of_instructions_moving_east_and_north_from_readme()\n    {\n        var sut = new RobotSimulator(Direction.North, 7, 3);\n        sut.Move(\"RAALAL\");\n        Assert.Equal(Direction.West, sut.Direction);\n        Assert.Equal(9, sut.X);\n        Assert.Equal(4, sut.Y);\n    }\n\n    [Fact]\n    public void Follow_series_of_instructions_moving_west_and_north()\n    {\n        var sut = new RobotSimulator(Direction.North, 0, 0);\n        sut.Move(\"LAAARALA\");\n        Assert.Equal(Direction.West, sut.Direction);\n        Assert.Equal(-4, sut.X);\n        Assert.Equal(1, sut.Y);\n    }\n\n    [Fact]\n    public void Follow_series_of_instructions_moving_west_and_south()\n    {\n        var sut = new RobotSimulator(Direction.East, 2, -7);\n        sut.Move(\"RRAAAAALA\");\n        Assert.Equal(Direction.South, sut.Direction);\n        Assert.Equal(-3, sut.X);\n        Assert.Equal(-8, sut.Y);\n    }\n\n    [Fact]\n    public void Follow_series_of_instructions_moving_east_and_north()\n    {\n        var sut = new RobotSimulator(Direction.South, 8, 4);\n        sut.Move(\"LAAARRRALLLL\");\n        Assert.Equal(Direction.North, sut.Direction);\n        Assert.Equal(11, sut.X);\n        Assert.Equal(5, sut.Y);\n    }\n}\n",
+   "solution": "public enum Direction\n{\n    North,\n    East,\n    South,\n    West\n}\n\npublic class RobotSimulator\n{\n    public RobotSimulator(Direction bearing, int x, int y)\n    {\n        Direction = bearing;\n        X = x;\n        Y = y;\n    }\n\n    public Direction Direction { get; private set; }\n    public int X { get; private set; }\n    public int Y { get; private set; }\n\n    public void Move(string instructions)\n    {\n        foreach (var instruction in instructions)\n        {\n            Move(instruction);\n        }\n    }\n\n    private void Move(char code)\n    {\n        switch (code)\n        {\n            case 'L':\n                TurnLeft();\n                break;\n            case 'R':\n                TurnRight();\n                break;\n            case 'A':\n                Advance();\n                break;\n            default:\n                throw new ArgumentOutOfRangeException(\"Invalid instruction\");\n        }\n    }\n\n    private void TurnLeft()\n    {\n        switch (Direction)\n        {\n            case Direction.North:\n                Direction = Direction.West;\n                break;\n            case Direction.East:\n                Direction = Direction.North;\n                break;\n            case Direction.South:\n                Direction = Direction.East;\n                break;\n            case Direction.West:\n                Direction = Direction.South;\n                break;\n            default:\n                throw new ArgumentOutOfRangeException();\n        }\n    }\n\n    private void TurnRight()\n    {\n        switch (Direction)\n        {\n            case Direction.North:\n                Direction = Direction.East;\n                break;\n            case Direction.East:\n                Direction = Direction.South;\n                break;\n            case Direction.South:\n                Direction = Direction.West;\n                break;\n            case Direction.West:\n                Direction = Direction.North;\n                break;\n            default:\n                throw new ArgumentOutOfRangeException();\n        }\n    }\n\n    private void Advance()\n    {\n        switch (Direction)\n        {\n            case Direction.North:\n                Y++;\n                break;\n            case Direction.East:\n                X++;\n                break;\n            case Direction.South:\n                Y--;\n                break;\n            case Direction.West:\n                X--;\n                break;\n            default:\n                throw new ArgumentOutOfRangeException();\n        }\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/robot-simulator",
+   "sourceName": "robot-simulator",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Create robot at origin facing north",
+     "sample": false
+    },
+    {
+     "name": "Create robot at negative position facing south",
+     "sample": false
+    },
+    {
+     "name": "Rotating clockwise changes north to east",
+     "sample": false
+    },
+    {
+     "name": "Rotating clockwise changes east to south",
+     "sample": false
+    },
+    {
+     "name": "Rotating clockwise changes south to west",
+     "sample": false
+    },
+    {
+     "name": "Rotating clockwise changes west to north",
+     "sample": false
+    },
+    {
+     "name": "Rotating counter clockwise changes north to west",
+     "sample": false
+    },
+    {
+     "name": "Rotating counter clockwise changes west to south",
+     "sample": false
+    },
+    {
+     "name": "Rotating counter clockwise changes south to east",
+     "sample": false
+    },
+    {
+     "name": "Rotating counter clockwise changes east to north",
+     "sample": false
+    },
+    {
+     "name": "Moving forward one facing north increments y",
+     "sample": false
+    },
+    {
+     "name": "Moving forward one facing south decrements y",
+     "sample": false
+    },
+    {
+     "name": "Moving forward one facing east increments x",
+     "sample": false
+    },
+    {
+     "name": "Moving forward one facing west decrements x",
+     "sample": false
+    },
+    {
+     "name": "Follow series of instructions moving east and north from readme",
+     "sample": false
+    },
+    {
+     "name": "Follow series of instructions moving west and north",
+     "sample": false
+    },
+    {
+     "name": "Follow series of instructions moving west and south",
+     "sample": false
+    },
+    {
+     "name": "Follow series of instructions moving east and north",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-allergies",
+   "title": "Аллергии",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m09"
+   ],
+   "statement": "По числу-результату теста на аллергию определи, есть ли у человека аллергия на конкретный продукт,\nи получи полный список аллергий.\n\nПроверялись такие аллергены (в скобках их \"вес\"):\n\n- eggs (1)\n- peanuts (2)\n- shellfish (4)\n- strawberries (8)\n- tomatoes (16)\n- chocolate (32)\n- pollen (64)\n- cats (128)\n\nЕсли у Тома аллергия на арахис и шоколад, его результат 2 + 32 = 34. По одному числу 34 программа\nдолжна сказать, есть ли у Тома аллергия на любой из продуктов, и выдать список всех его аллергий.\n\nВ числе могут быть аллергены не из списка (веса 256, 512, 1024 и т. д.), их нужно игнорировать.\nНапример, для 257 в ответе только eggs.\n\nРеализуй класс `Allergies`: конструктор `(int mask)`, `IsAllergicTo(Allergen allergen)` и `List()`,\nкоторый возвращает массив `Allergen[]` по возрастанию веса. Перечисление `Allergen` уже есть в заготовке.",
+   "hints": [
+    "Вес аллергена с номером i равен `1 << i`, проверка бита: `(mask & (1 << i)) != 0`."
+   ],
+   "starter": "public enum Allergen\n{\n    Eggs,\n    Peanuts,\n    Shellfish,\n    Strawberries,\n    Tomatoes,\n    Chocolate,\n    Pollen,\n    Cats\n}\n\npublic class Allergies\n{\n    public Allergies(int mask)\n    {\n    }\n\n    public bool IsAllergicTo(Allergen allergen)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public Allergen[] List()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class AllergiesTests\n{\n    [Fact]\n    public void Testing_for_eggs_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Eggs));\n    }\n\n    [Fact]\n    public void Testing_for_eggs_allergy_allergic_only_to_eggs()\n    {\n        var sut = new Allergies(1);\n        Assert.True(sut.IsAllergicTo(Allergen.Eggs));\n    }\n\n    [Fact]\n    public void Testing_for_eggs_allergy_allergic_to_eggs_and_something_else()\n    {\n        var sut = new Allergies(3);\n        Assert.True(sut.IsAllergicTo(Allergen.Eggs));\n    }\n\n    [Fact]\n    public void Testing_for_eggs_allergy_allergic_to_something_but_not_eggs()\n    {\n        var sut = new Allergies(2);\n        Assert.False(sut.IsAllergicTo(Allergen.Eggs));\n    }\n\n    [Fact]\n    public void Testing_for_eggs_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Eggs));\n    }\n\n    [Fact]\n    public void Testing_for_peanuts_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Peanuts));\n    }\n\n    [Fact]\n    public void Testing_for_peanuts_allergy_allergic_only_to_peanuts()\n    {\n        var sut = new Allergies(2);\n        Assert.True(sut.IsAllergicTo(Allergen.Peanuts));\n    }\n\n    [Fact]\n    public void Testing_for_peanuts_allergy_allergic_to_peanuts_and_something_else()\n    {\n        var sut = new Allergies(7);\n        Assert.True(sut.IsAllergicTo(Allergen.Peanuts));\n    }\n\n    [Fact]\n    public void Testing_for_peanuts_allergy_allergic_to_something_but_not_peanuts()\n    {\n        var sut = new Allergies(5);\n        Assert.False(sut.IsAllergicTo(Allergen.Peanuts));\n    }\n\n    [Fact]\n    public void Testing_for_peanuts_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Peanuts));\n    }\n\n    [Fact]\n    public void Testing_for_shellfish_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Shellfish));\n    }\n\n    [Fact]\n    public void Testing_for_shellfish_allergy_allergic_only_to_shellfish()\n    {\n        var sut = new Allergies(4);\n        Assert.True(sut.IsAllergicTo(Allergen.Shellfish));\n    }\n\n    [Fact]\n    public void Testing_for_shellfish_allergy_allergic_to_shellfish_and_something_else()\n    {\n        var sut = new Allergies(14);\n        Assert.True(sut.IsAllergicTo(Allergen.Shellfish));\n    }\n\n    [Fact]\n    public void Testing_for_shellfish_allergy_allergic_to_something_but_not_shellfish()\n    {\n        var sut = new Allergies(10);\n        Assert.False(sut.IsAllergicTo(Allergen.Shellfish));\n    }\n\n    [Fact]\n    public void Testing_for_shellfish_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Shellfish));\n    }\n\n    [Fact]\n    public void Testing_for_strawberries_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Strawberries));\n    }\n\n    [Fact]\n    public void Testing_for_strawberries_allergy_allergic_only_to_strawberries()\n    {\n        var sut = new Allergies(8);\n        Assert.True(sut.IsAllergicTo(Allergen.Strawberries));\n    }\n\n    [Fact]\n    public void Testing_for_strawberries_allergy_allergic_to_strawberries_and_something_else()\n    {\n        var sut = new Allergies(28);\n        Assert.True(sut.IsAllergicTo(Allergen.Strawberries));\n    }\n\n    [Fact]\n    public void Testing_for_strawberries_allergy_allergic_to_something_but_not_strawberries()\n    {\n        var sut = new Allergies(20);\n        Assert.False(sut.IsAllergicTo(Allergen.Strawberries));\n    }\n\n    [Fact]\n    public void Testing_for_strawberries_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Strawberries));\n    }\n\n    [Fact]\n    public void Testing_for_tomatoes_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Tomatoes));\n    }\n\n    [Fact]\n    public void Testing_for_tomatoes_allergy_allergic_only_to_tomatoes()\n    {\n        var sut = new Allergies(16);\n        Assert.True(sut.IsAllergicTo(Allergen.Tomatoes));\n    }\n\n    [Fact]\n    public void Testing_for_tomatoes_allergy_allergic_to_tomatoes_and_something_else()\n    {\n        var sut = new Allergies(56);\n        Assert.True(sut.IsAllergicTo(Allergen.Tomatoes));\n    }\n\n    [Fact]\n    public void Testing_for_tomatoes_allergy_allergic_to_something_but_not_tomatoes()\n    {\n        var sut = new Allergies(40);\n        Assert.False(sut.IsAllergicTo(Allergen.Tomatoes));\n    }\n\n    [Fact]\n    public void Testing_for_tomatoes_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Tomatoes));\n    }\n\n    [Fact]\n    public void Testing_for_chocolate_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Chocolate));\n    }\n\n    [Fact]\n    public void Testing_for_chocolate_allergy_allergic_only_to_chocolate()\n    {\n        var sut = new Allergies(32);\n        Assert.True(sut.IsAllergicTo(Allergen.Chocolate));\n    }\n\n    [Fact]\n    public void Testing_for_chocolate_allergy_allergic_to_chocolate_and_something_else()\n    {\n        var sut = new Allergies(112);\n        Assert.True(sut.IsAllergicTo(Allergen.Chocolate));\n    }\n\n    [Fact]\n    public void Testing_for_chocolate_allergy_allergic_to_something_but_not_chocolate()\n    {\n        var sut = new Allergies(80);\n        Assert.False(sut.IsAllergicTo(Allergen.Chocolate));\n    }\n\n    [Fact]\n    public void Testing_for_chocolate_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Chocolate));\n    }\n\n    [Fact]\n    public void Testing_for_pollen_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Pollen));\n    }\n\n    [Fact]\n    public void Testing_for_pollen_allergy_allergic_only_to_pollen()\n    {\n        var sut = new Allergies(64);\n        Assert.True(sut.IsAllergicTo(Allergen.Pollen));\n    }\n\n    [Fact]\n    public void Testing_for_pollen_allergy_allergic_to_pollen_and_something_else()\n    {\n        var sut = new Allergies(224);\n        Assert.True(sut.IsAllergicTo(Allergen.Pollen));\n    }\n\n    [Fact]\n    public void Testing_for_pollen_allergy_allergic_to_something_but_not_pollen()\n    {\n        var sut = new Allergies(160);\n        Assert.False(sut.IsAllergicTo(Allergen.Pollen));\n    }\n\n    [Fact]\n    public void Testing_for_pollen_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Pollen));\n    }\n\n    [Fact]\n    public void Testing_for_cats_allergy_not_allergic_to_anything()\n    {\n        var sut = new Allergies(0);\n        Assert.False(sut.IsAllergicTo(Allergen.Cats));\n    }\n\n    [Fact]\n    public void Testing_for_cats_allergy_allergic_only_to_cats()\n    {\n        var sut = new Allergies(128);\n        Assert.True(sut.IsAllergicTo(Allergen.Cats));\n    }\n\n    [Fact]\n    public void Testing_for_cats_allergy_allergic_to_cats_and_something_else()\n    {\n        var sut = new Allergies(192);\n        Assert.True(sut.IsAllergicTo(Allergen.Cats));\n    }\n\n    [Fact]\n    public void Testing_for_cats_allergy_allergic_to_something_but_not_cats()\n    {\n        var sut = new Allergies(64);\n        Assert.False(sut.IsAllergicTo(Allergen.Cats));\n    }\n\n    [Fact]\n    public void Testing_for_cats_allergy_allergic_to_everything()\n    {\n        var sut = new Allergies(255);\n        Assert.True(sut.IsAllergicTo(Allergen.Cats));\n    }\n\n    [Fact]\n    public void List_when_no_allergies()\n    {\n        var sut = new Allergies(0);\n        Assert.Empty(sut.List());\n    }\n\n    [Fact]\n    public void List_when_just_eggs()\n    {\n        var sut = new Allergies(1);\n        Allergen[] expected = [\n            Allergen.Eggs\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_just_peanuts()\n    {\n        var sut = new Allergies(2);\n        Allergen[] expected = [\n            Allergen.Peanuts\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_just_strawberries()\n    {\n        var sut = new Allergies(8);\n        Allergen[] expected = [\n            Allergen.Strawberries\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_eggs_and_peanuts()\n    {\n        var sut = new Allergies(3);\n        Allergen[] expected = [\n            Allergen.Eggs,\n            Allergen.Peanuts\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_more_than_eggs_but_not_peanuts()\n    {\n        var sut = new Allergies(5);\n        Allergen[] expected = [\n            Allergen.Eggs,\n            Allergen.Shellfish\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_lots_of_stuff()\n    {\n        var sut = new Allergies(248);\n        Allergen[] expected = [\n            Allergen.Strawberries,\n            Allergen.Tomatoes,\n            Allergen.Chocolate,\n            Allergen.Pollen,\n            Allergen.Cats\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_everything()\n    {\n        var sut = new Allergies(255);\n        Allergen[] expected = [\n            Allergen.Eggs,\n            Allergen.Peanuts,\n            Allergen.Shellfish,\n            Allergen.Strawberries,\n            Allergen.Tomatoes,\n            Allergen.Chocolate,\n            Allergen.Pollen,\n            Allergen.Cats\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_no_allergen_score_parts()\n    {\n        var sut = new Allergies(509);\n        Allergen[] expected = [\n            Allergen.Eggs,\n            Allergen.Shellfish,\n            Allergen.Strawberries,\n            Allergen.Tomatoes,\n            Allergen.Chocolate,\n            Allergen.Pollen,\n            Allergen.Cats\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n    [Fact]\n    public void List_when_no_allergen_score_parts_without_highest_valid_score()\n    {\n        var sut = new Allergies(257);\n        Allergen[] expected = [\n            Allergen.Eggs\n        ];\n        Assert.Equal(expected, sut.List());\n    }\n\n}\n",
+   "solution": "[Flags]\npublic enum Allergen\n{\n    Eggs         = 1 << 0,\n    Peanuts      = 1 << 1,\n    Shellfish    = 1 << 2,\n    Strawberries = 1 << 3,\n    Tomatoes     = 1 << 4,\n    Chocolate    = 1 << 5,\n    Pollen       = 1 << 6,\n    Cats         = 1 << 7\n}\n\npublic class Allergies\n{\n    private readonly int score;\n\n    public Allergies(int score) => this.score = score;\n\n    public bool IsAllergicTo(Allergen allergen) => (score & (int)allergen) != 0;\n\n    public Allergen[] List()\n        => Enum.GetValues(typeof(Allergen)).Cast<Allergen>().Where(IsAllergicTo).ToArray();\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/allergies",
+   "sourceName": "allergies",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Testing for eggs allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for eggs allergy allergic only to eggs",
+     "sample": false
+    },
+    {
+     "name": "Testing for eggs allergy allergic to eggs and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for eggs allergy allergic to something but not eggs",
+     "sample": false
+    },
+    {
+     "name": "Testing for eggs allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for peanuts allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for peanuts allergy allergic only to peanuts",
+     "sample": false
+    },
+    {
+     "name": "Testing for peanuts allergy allergic to peanuts and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for peanuts allergy allergic to something but not peanuts",
+     "sample": false
+    },
+    {
+     "name": "Testing for peanuts allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for shellfish allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for shellfish allergy allergic only to shellfish",
+     "sample": false
+    },
+    {
+     "name": "Testing for shellfish allergy allergic to shellfish and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for shellfish allergy allergic to something but not shellfish",
+     "sample": false
+    },
+    {
+     "name": "Testing for shellfish allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for strawberries allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for strawberries allergy allergic only to strawberries",
+     "sample": false
+    },
+    {
+     "name": "Testing for strawberries allergy allergic to strawberries and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for strawberries allergy allergic to something but not strawberries",
+     "sample": false
+    },
+    {
+     "name": "Testing for strawberries allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for tomatoes allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for tomatoes allergy allergic only to tomatoes",
+     "sample": false
+    },
+    {
+     "name": "Testing for tomatoes allergy allergic to tomatoes and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for tomatoes allergy allergic to something but not tomatoes",
+     "sample": false
+    },
+    {
+     "name": "Testing for tomatoes allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for chocolate allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for chocolate allergy allergic only to chocolate",
+     "sample": false
+    },
+    {
+     "name": "Testing for chocolate allergy allergic to chocolate and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for chocolate allergy allergic to something but not chocolate",
+     "sample": false
+    },
+    {
+     "name": "Testing for chocolate allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for pollen allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for pollen allergy allergic only to pollen",
+     "sample": false
+    },
+    {
+     "name": "Testing for pollen allergy allergic to pollen and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for pollen allergy allergic to something but not pollen",
+     "sample": false
+    },
+    {
+     "name": "Testing for pollen allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "Testing for cats allergy not allergic to anything",
+     "sample": false
+    },
+    {
+     "name": "Testing for cats allergy allergic only to cats",
+     "sample": false
+    },
+    {
+     "name": "Testing for cats allergy allergic to cats and something else",
+     "sample": false
+    },
+    {
+     "name": "Testing for cats allergy allergic to something but not cats",
+     "sample": false
+    },
+    {
+     "name": "Testing for cats allergy allergic to everything",
+     "sample": false
+    },
+    {
+     "name": "List when no allergies",
+     "sample": false
+    },
+    {
+     "name": "List when just eggs",
+     "sample": false
+    },
+    {
+     "name": "List when just peanuts",
+     "sample": false
+    },
+    {
+     "name": "List when just strawberries",
+     "sample": false
+    },
+    {
+     "name": "List when eggs and peanuts",
+     "sample": false
+    },
+    {
+     "name": "List when more than eggs but not peanuts",
+     "sample": false
+    },
+    {
+     "name": "List when lots of stuff",
+     "sample": false
+    },
+    {
+     "name": "List when everything",
+     "sample": false
+    },
+    {
+     "name": "List when no allergen score parts",
+     "sample": false
+    },
+    {
+     "name": "List when no allergen score parts without highest valid score",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-high-scores",
+   "title": "Таблица рекордов",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m10"
+   ],
+   "statement": "Сделай компонент таблицы рекордов для классической аркады Frogger.\n\nКласс `HighScores` получает в конструкторе список очков `List<int>` и умеет:\n\n- `Scores()` - вернуть все очки в исходном порядке;\n- `Latest()` - последний добавленный результат;\n- `PersonalBest()` - лучший результат;\n- `PersonalTopThree()` - три лучших результата по убыванию (если результатов меньше трех, сколько есть).",
+   "hints": [],
+   "starter": "public class HighScores\n{\n    public HighScores(List<int> list)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public List<int> Scores()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public int Latest()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public int PersonalBest()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public List<int> PersonalTopThree()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class HighScoresTests\n{\n    [Fact]\n    public void List_of_scores()\n    {\n        var sut = new HighScores(new List<int> { 30, 50, 20, 70 });\n        Assert.Equal(new List<int> { 30, 50, 20, 70 }, sut.Scores());\n    }\n\n    [Fact]\n    public void Latest_score()\n    {\n        var sut = new HighScores(new List<int> { 100, 0, 90, 30 });\n        Assert.Equal(30, sut.Latest());\n    }\n\n    [Fact]\n    public void Personal_best()\n    {\n        var sut = new HighScores(new List<int> { 40, 100, 70 });\n        Assert.Equal(100, sut.PersonalBest());\n    }\n\n    [Fact]\n    public void Personal_top_three_from_a_list_of_scores()\n    {\n        var sut = new HighScores(new List<int> { 10, 30, 90, 30, 100, 20, 10, 0, 30, 40, 40, 70, 70 });\n        Assert.Equal(new List<int> { 100, 90, 70 }, sut.PersonalTopThree());\n    }\n\n    [Fact]\n    public void Personal_top_highest_to_lowest()\n    {\n        var sut = new HighScores(new List<int> { 20, 10, 30 });\n        Assert.Equal(new List<int> { 30, 20, 10 }, sut.PersonalTopThree());\n    }\n\n    [Fact]\n    public void Personal_top_when_there_is_a_tie()\n    {\n        var sut = new HighScores(new List<int> { 40, 20, 40, 30 });\n        Assert.Equal(new List<int> { 40, 40, 30 }, sut.PersonalTopThree());\n    }\n\n    [Fact]\n    public void Personal_top_when_there_are_less_than_3()\n    {\n        var sut = new HighScores(new List<int> { 30, 70 });\n        Assert.Equal(new List<int> { 70, 30 }, sut.PersonalTopThree());\n    }\n\n    [Fact]\n    public void Personal_top_when_there_is_only_one()\n    {\n        var sut = new HighScores(new List<int> { 40 });\n        Assert.Equal(new List<int> { 40 }, sut.PersonalTopThree());\n    }\n\n    [Fact]\n    public void Latest_score_after_personal_top_scores()\n    {\n        var sut = new HighScores(new List<int> { 70, 50, 20, 30 });\n        var _ = sut.PersonalTopThree();\n        Assert.Equal(30, sut.Latest());\n    }\n\n    [Fact]\n    public void Scores_after_personal_top_scores()\n    {\n        var sut = new HighScores(new List<int> { 30, 50, 20, 70 });\n        var _ = sut.PersonalTopThree();\n        Assert.Equal(new List<int> { 30, 50, 20, 70 }, sut.Scores());\n    }\n\n    [Fact]\n    public void Latest_score_after_personal_best()\n    {\n        var sut = new HighScores(new List<int> { 20, 70, 15, 25, 30 });\n        var _ = sut.PersonalBest();\n        Assert.Equal(30, sut.Latest());\n    }\n\n    [Fact]\n    public void Scores_after_personal_best()\n    {\n        var sut = new HighScores(new List<int> { 20, 70, 15, 25, 30 });\n        var _ = sut.PersonalBest();\n        Assert.Equal(new List<int> { 20, 70, 15, 25, 30 }, sut.Scores());\n    }\n}\n",
+   "solution": "public class HighScores\n{\n    private readonly List<int> _list;\n\n    public HighScores(List<int> list) => _list = list;\n\n    public List<int> Scores() => _list;\n\n    public int Latest() => _list.Last();\n\n    public int PersonalBest() => _list.Max();\n\n    public List<int> PersonalTopThree() => _list.OrderByDescending(score => score).Take(3).ToList();\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/high-scores",
+   "sourceName": "high-scores",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "List of scores",
+     "sample": false
+    },
+    {
+     "name": "Latest score",
+     "sample": false
+    },
+    {
+     "name": "Personal best",
+     "sample": false
+    },
+    {
+     "name": "Personal top three from a list of scores",
+     "sample": false
+    },
+    {
+     "name": "Personal top highest to lowest",
+     "sample": false
+    },
+    {
+     "name": "Personal top when there is a tie",
+     "sample": false
+    },
+    {
+     "name": "Personal top when there are less than 3",
+     "sample": false
+    },
+    {
+     "name": "Personal top when there is only one",
+     "sample": false
+    },
+    {
+     "name": "Latest score after personal top scores",
+     "sample": false
+    },
+    {
+     "name": "Scores after personal top scores",
+     "sample": false
+    },
+    {
+     "name": "Latest score after personal best",
+     "sample": false
+    },
+    {
+     "name": "Scores after personal best",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-anagram",
+   "title": "Анаграммы",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m10"
+   ],
+   "statement": "Дано целевое слово и список слов-кандидатов. Найди среди кандидатов анаграммы целевого слова.\n\nАнаграмма - это перестановка букв, из которой получается новое слово: `\"owns\"` - анаграмма `\"snow\"`.\nСлово не является анаграммой самого себя: `\"stop\"` не анаграмма `\"stop\"`.\n\nСлова состоят только из латинских букв. Регистр не важен: `\"PoTS\"` - анаграмма `\"sTOp\"`,\nа `\"StoP\"` - нет, это то же самое слово.\n\nВозвращай найденные слова в том виде и в том порядке, как они записаны среди кандидатов.\n\nПример: для `\"stone\"` и кандидатов `\"stone\"`, `\"tones\"`, `\"banana\"`, `\"tons\"`, `\"notes\"`, `\"Seton\"`\nответ - `\"tones\"`, `\"notes\"`, `\"Seton\"`.\n\nРеализуй класс `Anagram`: конструктор `(string baseWord)` и метод `FindAnagrams(string[] potentialMatches)`.",
+   "hints": [
+    "Две строки - анаграммы, если после сортировки их букв в нижнем регистре они совпадают."
+   ],
+   "starter": "public class Anagram\n{\n    public Anagram(string baseWord)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public string[] FindAnagrams(string[] potentialMatches)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class AnagramTests\n{\n    [Fact]\n    public void No_matches()\n    {\n        string[] candidates = [\"hello\", \"world\", \"zombies\", \"pants\"];\n        var sut = new Anagram(\"diaper\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_two_anagrams()\n    {\n        string[] candidates = [\"lemons\", \"cherry\", \"melons\"];\n        var sut = new Anagram(\"solemn\");\n        string[] expected = [\"lemons\", \"melons\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Does_not_detect_anagram_subsets()\n    {\n        string[] candidates = [\"dog\", \"goody\"];\n        var sut = new Anagram(\"good\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_anagram()\n    {\n        string[] candidates = [\"enlists\", \"google\", \"inlets\", \"banana\"];\n        var sut = new Anagram(\"listen\");\n        string[] expected = [\"inlets\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_three_anagrams()\n    {\n        string[] candidates = [\"gallery\", \"ballerina\", \"regally\", \"clergy\", \"largely\", \"leading\"];\n        var sut = new Anagram(\"allergy\");\n        string[] expected = [\"gallery\", \"regally\", \"largely\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_multiple_anagrams_with_different_case()\n    {\n        string[] candidates = [\"Eons\", \"ONES\"];\n        var sut = new Anagram(\"nose\");\n        string[] expected = [\"Eons\", \"ONES\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Does_not_detect_non_anagrams_with_identical_checksum()\n    {\n        string[] candidates = [\"last\"];\n        var sut = new Anagram(\"mass\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_anagrams_case_insensitively()\n    {\n        string[] candidates = [\"cashregister\", \"Carthorse\", \"radishes\"];\n        var sut = new Anagram(\"Orchestra\");\n        string[] expected = [\"Carthorse\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_anagrams_using_case_insensitive_subject()\n    {\n        string[] candidates = [\"cashregister\", \"carthorse\", \"radishes\"];\n        var sut = new Anagram(\"Orchestra\");\n        string[] expected = [\"carthorse\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Detects_anagrams_using_case_insensitive_possible_matches()\n    {\n        string[] candidates = [\"cashregister\", \"Carthorse\", \"radishes\"];\n        var sut = new Anagram(\"orchestra\");\n        string[] expected = [\"Carthorse\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Does_not_detect_an_anagram_if_the_original_word_is_repeated()\n    {\n        string[] candidates = [\"goGoGO\"];\n        var sut = new Anagram(\"go\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Anagrams_must_use_all_letters_exactly_once()\n    {\n        string[] candidates = [\"patter\"];\n        var sut = new Anagram(\"tapper\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Words_are_not_anagrams_of_themselves()\n    {\n        string[] candidates = [\"BANANA\"];\n        var sut = new Anagram(\"BANANA\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Words_are_not_anagrams_of_themselves_even_if_letter_case_is_partially_different()\n    {\n        string[] candidates = [\"Banana\"];\n        var sut = new Anagram(\"BANANA\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Words_are_not_anagrams_of_themselves_even_if_letter_case_is_completely_different()\n    {\n        string[] candidates = [\"banana\"];\n        var sut = new Anagram(\"BANANA\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Words_other_than_themselves_can_be_anagrams()\n    {\n        string[] candidates = [\"LISTEN\", \"Silent\"];\n        var sut = new Anagram(\"LISTEN\");\n        string[] expected = [\"Silent\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Handles_case_of_greek_letters()\n    {\n        string[] candidates = [\"ΒΓΑ\", \"ΒΓΔ\", \"γβα\", \"αβγ\"];\n        var sut = new Anagram(\"ΑΒΓ\");\n        string[] expected = [\"ΒΓΑ\", \"γβα\"];\n        Assert.Equal(expected, sut.FindAnagrams(candidates));\n    }\n\n    [Fact]\n    public void Different_characters_may_have_the_same_bytes()\n    {\n        string[] candidates = [\"€a\"];\n        var sut = new Anagram(\"a⬂\");\n        Assert.Empty(sut.FindAnagrams(candidates));\n    }\n}\n",
+   "solution": "public class Anagram\n{\n    private string baseWord;\n\n    public Anagram(string baseWord)\n    {\n        this.baseWord = baseWord;\n    }\n\n    public string[] FindAnagrams(string[] potentialMatches)\n    {\n        List<string> matches = new List<string>();\n\n        foreach (string word in potentialMatches)\n        {\n            if (IsWordAnagramOfBaseWord(word))\n            {\n                matches.Add(word);\n            }\n        }\n\n        return matches.ToArray();\n    }\n\n    private bool IsWordAnagramOfBaseWord(string word)\n    {\n        return (IsNotTheSameWordAsBaseWord(word) && HasSameLettersAsBaseWord(word));\n    }\n\n    private bool IsNotTheSameWordAsBaseWord(string word)\n    {\n        return ! baseWord.Equals(word,StringComparison.OrdinalIgnoreCase);\n    }\n\n    private bool HasSameLettersAsBaseWord(string word)\n    {\n        return SortedCharArrayForString(baseWord).Equals(SortedCharArrayForString(word));\n    }\n\n    private string SortedCharArrayForString (string word)\n    {\n        return String.Concat(word.ToLower().OrderBy(letter => letter));\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/anagram",
+   "sourceName": "anagram",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "No matches",
+     "sample": false
+    },
+    {
+     "name": "Detects two anagrams",
+     "sample": false
+    },
+    {
+     "name": "Does not detect anagram subsets",
+     "sample": false
+    },
+    {
+     "name": "Detects anagram",
+     "sample": false
+    },
+    {
+     "name": "Detects three anagrams",
+     "sample": false
+    },
+    {
+     "name": "Detects multiple anagrams with different case",
+     "sample": false
+    },
+    {
+     "name": "Does not detect non anagrams with identical checksum",
+     "sample": false
+    },
+    {
+     "name": "Detects anagrams case insensitively",
+     "sample": false
+    },
+    {
+     "name": "Detects anagrams using case insensitive subject",
+     "sample": false
+    },
+    {
+     "name": "Detects anagrams using case insensitive possible matches",
+     "sample": false
+    },
+    {
+     "name": "Does not detect an anagram if the original word is repeated",
+     "sample": false
+    },
+    {
+     "name": "Anagrams must use all letters exactly once",
+     "sample": false
+    },
+    {
+     "name": "Words are not anagrams of themselves",
+     "sample": false
+    },
+    {
+     "name": "Words are not anagrams of themselves even if letter case is partially different",
+     "sample": false
+    },
+    {
+     "name": "Words are not anagrams of themselves even if letter case is completely different",
+     "sample": false
+    },
+    {
+     "name": "Words other than themselves can be anagrams",
+     "sample": false
+    },
+    {
+     "name": "Handles case of greek letters",
+     "sample": false
+    },
+    {
+     "name": "Different characters may have the same bytes",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-strain",
+   "title": "Strain: Keep и Discard",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m10"
+   ],
+   "statement": "Реализуй операции `Keep` и `Discard` над коллекцией.\n\nДана коллекция и условие (предикат). `Keep` возвращает новую коллекцию из элементов, для которых условие\nистинно, а `Discard` - из элементов, для которых оно ложно.\n\nНапример, для чисел 1, 2, 3, 4, 5 и условия \"число четное\" `Keep` вернет 2, 4, а `Discard` вернет 1, 3, 5.\nВместе они всегда дают все элементы.\n\nОграничение: не используй готовые фильтры стандартной библиотеки (`Where` и подобные из LINQ),\nсделай это сам через `foreach`.\n\nВ заготовке это методы-расширения `Keep<T>` и `Discard<T>` для `IEnumerable<T>`,\nпоэтому их можно вызывать как `numbers.Keep(x => x % 2 == 0)`.",
+   "hints": [
+    "`yield return` внутри `foreach` - самый короткий способ вернуть `IEnumerable<T>`."
+   ],
+   "starter": "public static class Strain\n{\n    public static IEnumerable<T> Keep<T>(this IEnumerable<T> collection, Func<T, bool> predicate)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static IEnumerable<T> Discard<T>(this IEnumerable<T> collection, Func<T, bool> predicate)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class StrainTests\n{\n    [Fact]\n    public void Keep_on_empty_list_returns_empty_list()\n    {\n        int[] expected = [];\n        int[] input = [];\n        Assert.Equal(expected, input.Keep(x => true).ToArray());\n    }\n\n    [Fact]\n    public void Keeps_everything()\n    {\n        int[] expected = [1, 3, 5];\n        int[] input = [1, 3, 5];\n        Assert.Equal(expected, input.Keep(x => true).ToArray());\n    }\n\n    [Fact]\n    public void Keeps_nothing()\n    {\n        int[] expected = [];\n        int[] input = [1, 3, 5];\n        Assert.Equal(expected, input.Keep(x => false).ToArray());\n    }\n\n    [Fact]\n    public void Keeps_first_and_last()\n    {\n        int[] expected = [1, 3];\n        int[] input = [1, 2, 3];\n        Assert.Equal(expected, input.Keep(x => x % 2 == 1).ToArray());\n    }\n\n    [Fact]\n    public void Keeps_neither_first_nor_last()\n    {\n        int[] expected = [2];\n        int[] input = [1, 2, 3];\n        Assert.Equal(expected, input.Keep(x => x % 2 == 0).ToArray());\n    }\n\n    [Fact]\n    public void Keeps_strings()\n    {\n        string[] expected = [\"zebra\", \"zombies\", \"zealot\"];\n        string[] input = [\"apple\", \"zebra\", \"banana\", \"zombies\", \"cherimoya\", \"zealot\"];\n        Assert.Equal(expected, input.Keep(x => x.StartsWith('z')).ToArray());\n    }\n\n    [Fact]\n    public void Keeps_lists()\n    {\n        int[][] expected = [[5, 5, 5], [5, 1, 2], [1, 5, 2], [1, 2, 5]];\n        int[][] input = [[1, 2, 3], [5, 5, 5], [5, 1, 2], [2, 1, 2], [1, 5, 2], [2, 2, 1], [1, 2, 5]];\n        Assert.Equal(expected, input.Keep(x => x.Contains(5)).ToArray());\n    }\n\n    [Fact]\n    public void Discard_on_empty_list_returns_empty_list()\n    {\n        int[] expected = [];\n        int[] input = [];\n        Assert.Equal(expected, input.Discard(x => true).ToArray());\n    }\n\n    [Fact]\n    public void Discards_everything()\n    {\n        int[] expected = [];\n        int[] input = [1, 3, 5];\n        Assert.Equal(expected, input.Discard(x => true).ToArray());\n    }\n\n    [Fact]\n    public void Discards_nothing()\n    {\n        int[] expected = [1, 3, 5];\n        int[] input = [1, 3, 5];\n        Assert.Equal(expected, input.Discard(x => false).ToArray());\n    }\n\n    [Fact]\n    public void Discards_first_and_last()\n    {\n        int[] expected = [2];\n        int[] input = [1, 2, 3];\n        Assert.Equal(expected, input.Discard(x => x % 2 == 1).ToArray());\n    }\n\n    [Fact]\n    public void Discards_neither_first_nor_last()\n    {\n        int[] expected = [1, 3];\n        int[] input = [1, 2, 3];\n        Assert.Equal(expected, input.Discard(x => x % 2 == 0).ToArray());\n    }\n\n    [Fact]\n    public void Discards_strings()\n    {\n        string[] expected = [\"apple\", \"banana\", \"cherimoya\"];\n        string[] input = [\"apple\", \"zebra\", \"banana\", \"zombies\", \"cherimoya\", \"zealot\"];\n        Assert.Equal(expected, input.Discard(x => x.StartsWith('z')).ToArray());\n    }\n\n    [Fact]\n    public void Discards_lists()\n    {\n        int[][] expected = [[1, 2, 3], [2, 1, 2], [2, 2, 1]];\n        int[][] input = [[1, 2, 3], [5, 5, 5], [5, 1, 2], [2, 1, 2], [1, 5, 2], [2, 2, 1], [1, 2, 5]];\n        Assert.Equal(expected, input.Discard(x => x.Contains(5)).ToArray());\n    }\n}\n",
+   "solution": "public static class Strain\n{\n    public static IEnumerable<T> Keep<T>(this IEnumerable<T> collection, Func<T, bool> predicate)\n    {\n        return ApplyPredicate(collection, predicate);\n    }\n\n    public static IEnumerable<T> Discard<T>(this IEnumerable<T> collection, Func<T, bool> predicate)\n    {\n        return ApplyPredicate(collection, x => !predicate(x));\n    }\n\n    private static IEnumerable<T> ApplyPredicate<T>(IEnumerable<T> collection, Func<T, bool> predicate)\n    {\n        // could knock this down to a simple LINQ expression but restriction prevents that\n        var filtered = new List<T>();\n        foreach (var item in collection)\n        {\n            if (predicate(item))\n                filtered.Add(item);\n        }\n        return filtered;\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/strain",
+   "sourceName": "strain",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Keep on empty list returns empty list",
+     "sample": false
+    },
+    {
+     "name": "Keeps everything",
+     "sample": false
+    },
+    {
+     "name": "Keeps nothing",
+     "sample": false
+    },
+    {
+     "name": "Keeps first and last",
+     "sample": false
+    },
+    {
+     "name": "Keeps neither first nor last",
+     "sample": false
+    },
+    {
+     "name": "Keeps strings",
+     "sample": false
+    },
+    {
+     "name": "Keeps lists",
+     "sample": false
+    },
+    {
+     "name": "Discard on empty list returns empty list",
+     "sample": false
+    },
+    {
+     "name": "Discards everything",
+     "sample": false
+    },
+    {
+     "name": "Discards nothing",
+     "sample": false
+    },
+    {
+     "name": "Discards first and last",
+     "sample": false
+    },
+    {
+     "name": "Discards neither first nor last",
+     "sample": false
+    },
+    {
+     "name": "Discards strings",
+     "sample": false
+    },
+    {
+     "name": "Discards lists",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-error-handling",
+   "title": "Обработка ошибок",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m11"
+   ],
+   "statement": "Потренируйся в разных способах обработки ошибок и освобождения ресурсов.\nЗдесь требования задают сами тесты (смотри их код ниже), коротко:\n\n- `HandleErrorByThrowingException()` должен бросить исключение. Тест ждет ровно тип `Exception`, не наследника.\n- `HandleErrorByReturningNullableType(string input)` возвращает `int?`: число, если строка\n  парсится, иначе `null`.\n- `HandleErrorWithOutParam(string input, out int result)` возвращает `true` и число в `result`,\n  если строка парсится, иначе `false`.\n- `DisposableResourcesAreDisposedWhenExceptionIsThrown(IDisposable disposableObject)` должен бросить\n  `Exception`, но перед этим гарантированно вызвать `Dispose()` у переданного объекта.",
+   "hints": [
+    "`int.TryParse` пригодится сразу в двух методах.",
+    "Для последнего метода есть `using` и `try ... finally`."
+   ],
+   "starter": "public static class ErrorHandling\n{\n    public static void HandleErrorByThrowingException()\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static int? HandleErrorByReturningNullableType(string input)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static bool HandleErrorWithOutParam(string input, out int result)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n\n    public static void DisposableResourcesAreDisposedWhenExceptionIsThrown(IDisposable disposableObject)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}\n",
+   "testsSource": "public class ErrorHandlingTests\n{\n    // Read more about exception handling here:\n    // https://msdn.microsoft.com/en-us/library/ms173162.aspx?f=255&MSPPError=-2147217396\n    [Fact]\n    public void ThrowException()\n    {\n        Assert.Throws<Exception>(() => ErrorHandling.HandleErrorByThrowingException());\n    }\n\n    // Read more about nullable types here:\n    // https://msdn.microsoft.com/en-us/library/1t3y8s4s.aspx?f=255&MSPPError=-2147217396\n    [Fact]\n    public void ReturnNullableType()\n    {\n        var successfulResult = ErrorHandling.HandleErrorByReturningNullableType(\"1\");\n        Assert.Equal(1, successfulResult);\n\n        var failureResult = ErrorHandling.HandleErrorByReturningNullableType(\"a\");\n        Assert.Null(failureResult);\n    }\n\n    // Read more about out parameters here:\n    // https://msdn.microsoft.com/en-us/library/t3c3bfhx.aspx?f=255&MSPPError=-2147217396\n    [Fact]\n    public void ReturnWithOutParameter()\n    {\n        int result;\n        var successfulResult = ErrorHandling.HandleErrorWithOutParam(\"1\", out result);\n        Assert.True(successfulResult);\n        Assert.Equal(1, result);\n        \n        var failureResult = ErrorHandling.HandleErrorWithOutParam(\"a\", out result);\n        Assert.False(failureResult);\n        // The value of result is meaningless here (it could be anything) so it shouldn't be used and it's not validated \n    }\n\n    private class DisposableResource : IDisposable\n    {\n        public bool IsDisposed { get; private set; }\n\n        public void Dispose()\n        {\n            IsDisposed = true;\n        }\n    }\n\n    // Read more about IDisposable here:\n    // https://msdn.microsoft.com/en-us/library/system.idisposable(v=vs.110).aspx\n    [Fact]\n    public void DisposableObjectsAreDisposedWhenThrowingAnException()\n    {\n        var disposableResource = new DisposableResource();\n\n        Assert.Throws<Exception>(() => ErrorHandling.DisposableResourcesAreDisposedWhenExceptionIsThrown(disposableResource));\n        Assert.True(disposableResource.IsDisposed);\n    }\n}\n",
+   "solution": "public static class ErrorHandling\n{\n    public static void HandleErrorByThrowingException()\n    {\n        throw new Exception(\"An error occured.\");\n    }\n\n    public static int? HandleErrorByReturningNullableType(string input)\n    {\n        int result;\n\n        if (int.TryParse(input, out result))\n        {\n            return result;\n        }\n\n        return null;\n    }\n\n    public static bool HandleErrorWithOutParam(string input, out int result)\n    {\n        return int.TryParse(input, out result);\n    }\n\n    public static void DisposableResourcesAreDisposedWhenExceptionIsThrown(IDisposable disposableObject)\n    {\n        using (disposableObject)\n        {\n            throw new Exception(\"An error occured.\");\n        }\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/error-handling",
+   "sourceName": "error-handling",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "ThrowException",
+     "sample": false
+    },
+    {
+     "name": "ReturnNullableType",
+     "sample": false
+    },
+    {
+     "name": "ReturnWithOutParameter",
+     "sample": false
+    },
+    {
+     "name": "DisposableObjectsAreDisposedWhenThrowingAnException",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-phone-number",
+   "title": "Номер телефона",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m11"
+   ],
+   "statement": "Приведи телефонные номера к единому виду, чтобы на них можно было отправлять SMS.\n\nРечь о Североамериканском плане нумерации (NANP): США, Канада, Бермуды и другие. Код страны у всех один - `1`.\nНомер состоит из 10 цифр: трехзначный код региона (area code) и семизначный местный номер,\nпервые три цифры которого - код станции (exchange code):\n\n```text\nNXX NXX-XXXX\n```\n\nЗдесь `N` - любая цифра от 2 до 9, а `X` - любая цифра от 0 до 9.\nИногда перед номером стоит код страны `1` или `+1`.\n\nНужно убрать пунктуацию и код страны. Например, все эти варианты:\n\n- `+1 (613)-995-0253`\n- `613-995-0253`\n- `1 613 995 0253`\n- `613.995.0253`\n\nдолжны превратиться в `6139950253`.\n\nРеализуй `PhoneNumber.Clean(string phoneNumber)`. Если номер некорректный (не та длина, буквы,\nневерная пунктуация, код страны не 1, код региона или станции начинается с 0 или 1),\nметод должен бросить `ArgumentException`. Конкретные случаи смотри в тестах.",
+   "hints": [
+    "Сначала выкинь допустимые разделители (пробел, `(`, `)`, `-`, `.`, `+`), потом проверь, что остались только цифры."
+   ],
+   "starter": "public class PhoneNumber\n{\n    public static string Clean(string phoneNumber)\n    {\n        throw new NotImplementedException(\"You need to implement this method.\");\n    }\n}",
+   "testsSource": "public class PhoneNumberTests\n{\n    [Fact]\n    public void Cleans_the_number()\n    {\n        Assert.Equal(\"2234567890\", PhoneNumber.Clean(\"(223) 456-7890\"));\n    }\n\n    [Fact]\n    public void Cleans_numbers_with_dots()\n    {\n        Assert.Equal(\"2234567890\", PhoneNumber.Clean(\"223.456.7890\"));\n    }\n\n    [Fact]\n    public void Cleans_numbers_with_multiple_spaces()\n    {\n        Assert.Equal(\"2234567890\", PhoneNumber.Clean(\"223 456   7890   \"));\n    }\n\n    [Fact]\n    public void Invalid_when_9_digits()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"123456789\"));\n    }\n\n    [Fact]\n    public void Invalid_when_11_digits_does_not_start_with_a_1()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"22234567890\"));\n    }\n\n    [Fact]\n    public void Valid_when_11_digits_and_starting_with_1()\n    {\n        Assert.Equal(\"2234567890\", PhoneNumber.Clean(\"12234567890\"));\n    }\n\n    [Fact]\n    public void Valid_when_11_digits_and_starting_with_1_even_with_punctuation()\n    {\n        Assert.Equal(\"2234567890\", PhoneNumber.Clean(\"+1 (223) 456-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_when_more_than_11_digits()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"321234567890\"));\n    }\n\n    [Fact]\n    public void Invalid_with_letters()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"523-abc-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_with_punctuations()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"523-@:!-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_area_code_starts_with_0()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"(023) 456-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_area_code_starts_with_1()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"(123) 456-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_exchange_code_starts_with_0()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"(223) 056-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_exchange_code_starts_with_1()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"(223) 156-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_area_code_starts_with_0_on_valid_11_digit_number()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"1 (023) 456-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_area_code_starts_with_1_on_valid_11_digit_number()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"1 (123) 456-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_exchange_code_starts_with_0_on_valid_11_digit_number()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"1 (223) 056-7890\"));\n    }\n\n    [Fact]\n    public void Invalid_if_exchange_code_starts_with_1_on_valid_11_digit_number()\n    {\n        Assert.Throws<ArgumentException>(() => PhoneNumber.Clean(\"1 (223) 156-7890\"));\n    }\n}\n",
+   "solution": "using System.Text.RegularExpressions;\n\npublic class PhoneNumber\n{\n    private static readonly Regex phoneNumberFormat = new Regex(\"^1?([2-9][0-9]{2}[2-9][0-9]{6})$\");\n\n    public static string Clean(string phoneNumber)\n    {\n        var digits = string.Join(string.Empty, phoneNumber.Where(l => l >= '0' && l <= '9'));\n\n        var match = phoneNumberFormat.Match(digits);\n\n        if (match.Success)\n        {\n            return match.Groups[1].ToString();\n        }\n        else\n        {\n            throw new ArgumentException(\"invalid phone number\");\n        }\n    }\n}",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/phone-number",
+   "sourceName": "phone-number",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Cleans the number",
+     "sample": false
+    },
+    {
+     "name": "Cleans numbers with dots",
+     "sample": false
+    },
+    {
+     "name": "Cleans numbers with multiple spaces",
+     "sample": false
+    },
+    {
+     "name": "Invalid when 9 digits",
+     "sample": false
+    },
+    {
+     "name": "Invalid when 11 digits does not start with a 1",
+     "sample": false
+    },
+    {
+     "name": "Valid when 11 digits and starting with 1",
+     "sample": false
+    },
+    {
+     "name": "Valid when 11 digits and starting with 1 even with punctuation",
+     "sample": false
+    },
+    {
+     "name": "Invalid when more than 11 digits",
+     "sample": false
+    },
+    {
+     "name": "Invalid with letters",
+     "sample": false
+    },
+    {
+     "name": "Invalid with punctuations",
+     "sample": false
+    },
+    {
+     "name": "Invalid if area code starts with 0",
+     "sample": false
+    },
+    {
+     "name": "Invalid if area code starts with 1",
+     "sample": false
+    },
+    {
+     "name": "Invalid if exchange code starts with 0",
+     "sample": false
+    },
+    {
+     "name": "Invalid if exchange code starts with 1",
+     "sample": false
+    },
+    {
+     "name": "Invalid if area code starts with 0 on valid 11 digit number",
+     "sample": false
+    },
+    {
+     "name": "Invalid if area code starts with 1 on valid 11 digit number",
+     "sample": false
+    },
+    {
+     "name": "Invalid if exchange code starts with 0 on valid 11 digit number",
+     "sample": false
+    },
+    {
+     "name": "Invalid if exchange code starts with 1 on valid 11 digit number",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

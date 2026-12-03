@@ -6,7 +6,7 @@
   {
    "id": "m08-l1",
    "title": "List, Dictionary и компания",
-   "md": "Массив как парковка с фиксированным числом мест. А если заранее неизвестно, сколько будет машин?\nНужны **коллекции**: они растут и уменьшаются сами. Все они живут в `System.Collections.Generic`\n(уже подключено).\n\n## List&lt;T&gt;: резиновый массив\n\n```csharp\nvar list = new List<int>();     // <int> значит \"список целых чисел\"\nlist.Add(5);\nlist.Add(3);\nlist.Add(8);\nConsole.WriteLine(list.Count);  // 3 (у массива было Length)\nConsole.WriteLine(list[0]);     // 5\nlist.Remove(3);                 // удалить значение 3\nlist.RemoveAt(0);               // удалить по индексу\nlist.Insert(0, 42);\nlist.Sort();\nConsole.WriteLine(list.Contains(8));\nConsole.WriteLine(string.Join(\" \", list));\n```\n\n## Dictionary&lt;TKey, TValue&gt;: словарь\n\nКак телефонная книга: по **ключу** (имени) мгновенно находим **значение** (номер).\n\n```csharp\nvar phones = new Dictionary<string, string>();\nphones[\"Max\"] = \"+380 50 111\";\nphones[\"Anna\"] = \"+380 67 222\";\n\nConsole.WriteLine(phones[\"Max\"]);\nif (phones.TryGetValue(\"Bob\", out string num))\n    Console.WriteLine(num);\nelse\n    Console.WriteLine(\"Нет такого\");\n\nforeach (var (name, phone) in phones)   // или foreach (var kv in phones) с kv.Key, kv.Value\n    Console.WriteLine($\"{name}: {phone}\");\n```\n\nСамый частый прием: **подсчет частот**.\n\n```csharp\nstring[] words = { \"a\", \"b\", \"a\", \"c\", \"a\" };\nvar freq = new Dictionary<string, int>();\nforeach (var w in words)\n    freq[w] = freq.GetValueOrDefault(w) + 1;\nConsole.WriteLine(freq[\"a\"]); // 3\n```\n\n## HashSet&lt;T&gt;: множество без повторов\n\n```csharp\nvar seen = new HashSet<int>();\nConsole.WriteLine(seen.Add(5));  // True: добавлено\nConsole.WriteLine(seen.Add(5));  // False: уже было\nConsole.WriteLine(seen.Contains(5));\nConsole.WriteLine(seen.Count);   // 1\n```\n\n`Contains` у `HashSet` и `ContainsKey` у `Dictionary` работают почти мгновенно,\nа `List.Contains` перебирает весь список. Для 10⁵ проверок это разница между 0.01 с и минутами.\n\n## Stack и Queue\n\n* `Stack<T>` это стопка тарелок: последним положил, первым взял (`Push`, `Pop`, `Peek`).\n* `Queue<T>` это очередь в кассу: первым пришел, первым ушел (`Enqueue`, `Dequeue`, `Peek`).\n\n```csharp\nvar stack = new Stack<char>();\nstack.Push('a'); stack.Push('b');\nConsole.WriteLine(stack.Pop());   // b\n\nvar queue = new Queue<string>();\nqueue.Enqueue(\"first\"); queue.Enqueue(\"second\");\nConsole.WriteLine(queue.Dequeue()); // first\n```\n\n| Нужно | Бери |\n|---|---|\n| список с порядком и индексами | `List<T>` |\n| найти значение по ключу, считать частоты | `Dictionary<K, V>` |\n| уникальные значения, быстрое \"есть ли\" | `HashSet<T>` |\n| последний пришел, первый ушел | `Stack<T>` |\n| первый пришел, первый ушел | `Queue<T>` |\n\n> **Частая ошибка новичка.** `freq[w]++` для ключа, которого еще нет в словаре, бросит\n> `KeyNotFoundException`. Используй `GetValueOrDefault` или проверку `ContainsKey`.\n> Вторая ловушка: удалять элементы из списка внутри `foreach` по этому же списку нельзя\n> (`InvalidOperationException`).\n\n## Проверь себя\n\nКакую коллекцию взять, чтобы проверить, встречалось ли уже слово, если слов миллион?\n\n<details><summary>Ответ</summary>\n\n`HashSet<string>`: проверка `Contains` почти мгновенная. У `List` она перебирает все элементы.\n\n</details>\n",
+   "md": "Массив как парковка с фиксированным числом мест. А если заранее неизвестно, сколько будет машин?\nНужны **коллекции**: они растут и уменьшаются сами. Все они живут в `System.Collections.Generic`\n(уже подключено).\n\n## List&lt;T&gt;: резиновый массив\n\n```csharp\nvar list = new List<int>();     // <int> значит \"список целых чисел\"\nlist.Add(5);\nlist.Add(3);\nlist.Add(8);\nConsole.WriteLine(list.Count);  // 3 (у массива было Length)\nConsole.WriteLine(list[0]);     // 5\nlist.Remove(3);                 // удалить значение 3\nlist.RemoveAt(0);               // удалить по индексу\nlist.Insert(0, 42);\nlist.Sort();\nConsole.WriteLine(list.Contains(8));\nConsole.WriteLine(string.Join(\" \", list));\n```\n\n[[video:vQzREQUhGSA|C# Lists|Bro Code (англ.)|3:29]]\n\n## Dictionary&lt;TKey, TValue&gt;: словарь\n\nКак телефонная книга: по **ключу** (имени) мгновенно находим **значение** (номер).\n\n```csharp\nvar phones = new Dictionary<string, string>();\nphones[\"Max\"] = \"+380 50 111\";\nphones[\"Anna\"] = \"+380 67 222\";\n\nConsole.WriteLine(phones[\"Max\"]);\nif (phones.TryGetValue(\"Bob\", out string num))\n    Console.WriteLine(num);\nelse\n    Console.WriteLine(\"Нет такого\");\n\nforeach (var (name, phone) in phones)   // или foreach (var kv in phones) с kv.Key, kv.Value\n    Console.WriteLine($\"{name}: {phone}\");\n```\n\nСамый частый прием: **подсчет частот**.\n\n```csharp\nstring[] words = { \"a\", \"b\", \"a\", \"c\", \"a\" };\nvar freq = new Dictionary<string, int>();\nforeach (var w in words)\n    freq[w] = freq.GetValueOrDefault(w) + 1;\nConsole.WriteLine(freq[\"a\"]); // 3\n```\n\n[[lc:1]]\n\n[[lc:13]]\n\n[[lc:387]]\n\n[[video:q8QQuXK-8Xs|Arrays vs Lists in C#|Ervis Trupja, 100 C# Concepts (англ.)|~1 мин]]\n\n## HashSet&lt;T&gt;: множество без повторов\n\n```csharp\nvar seen = new HashSet<int>();\nConsole.WriteLine(seen.Add(5));  // True: добавлено\nConsole.WriteLine(seen.Add(5));  // False: уже было\nConsole.WriteLine(seen.Contains(5));\nConsole.WriteLine(seen.Count);   // 1\n```\n\n`Contains` у `HashSet` и `ContainsKey` у `Dictionary` работают почти мгновенно,\nа `List.Contains` перебирает весь список. Для 10⁵ проверок это разница между 0.01 с и минутами.\n\n[[lc:217]]\n\n[[lc:349]]\n\n[[lc:242]]\n\n## Stack и Queue\n\n* `Stack<T>` это стопка тарелок: последним положил, первым взял (`Push`, `Pop`, `Peek`).\n* `Queue<T>` это очередь в кассу: первым пришел, первым ушел (`Enqueue`, `Dequeue`, `Peek`).\n\n```csharp\nvar stack = new Stack<char>();\nstack.Push('a'); stack.Push('b');\nConsole.WriteLine(stack.Pop());   // b\n\nvar queue = new Queue<string>();\nqueue.Enqueue(\"first\"); queue.Enqueue(\"second\");\nConsole.WriteLine(queue.Dequeue()); // first\n```\n\n[[lc:20]]\n\n[[video:UWjgoDYLSw8|Queue vs Stack in C# (FIFO vs LIFO)|Ervis Trupja, 100 C# Concepts (англ.)|~1 мин]]\n\n| Нужно | Бери |\n|---|---|\n| список с порядком и индексами | `List<T>` |\n| найти значение по ключу, считать частоты | `Dictionary<K, V>` |\n| уникальные значения, быстрое \"есть ли\" | `HashSet<T>` |\n| последний пришел, первый ушел | `Stack<T>` |\n| первый пришел, первый ушел | `Queue<T>` |\n\n> **Частая ошибка новичка.** `freq[w]++` для ключа, которого еще нет в словаре, бросит\n> `KeyNotFoundException`. Используй `GetValueOrDefault` или проверку `ContainsKey`.\n> Вторая ловушка: удалять элементы из списка внутри `foreach` по этому же списку нельзя\n> (`InvalidOperationException`).\n\n## Проверь себя\n\nКакую коллекцию взять, чтобы проверить, встречалось ли уже слово, если слов миллион?\n\n<details><summary>Ответ</summary>\n\n`HashSet<string>`: проверка `Contains` почти мгновенная. У `List` она перебирает все элементы.\n\n</details>\n",
    "links": [
     {
      "title": "Microsoft Learn: Коллекции и структуры данных",
@@ -29,7 +29,51 @@
      "url": "https://metanit.com/sharp/tutorial/4.7.php"
     }
    ],
-   "starter": null
+   "starter": null,
+   "leetcode": [
+    {
+     "num": 1,
+     "title": "Two Sum",
+     "slug": "two-sum",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 13,
+     "title": "Roman to Integer",
+     "slug": "roman-to-integer",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 387,
+     "title": "First Unique Character in a String",
+     "slug": "first-unique-character-in-a-string",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 217,
+     "title": "Contains Duplicate",
+     "slug": "contains-duplicate",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 349,
+     "title": "Intersection of Two Arrays",
+     "slug": "intersection-of-two-arrays",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 242,
+     "title": "Valid Anagram",
+     "slug": "valid-anagram",
+     "difficulty": "Easy"
+    },
+    {
+     "num": 20,
+     "title": "Valid Parentheses",
+     "slug": "valid-parentheses",
+     "difficulty": "Easy"
+    }
+   ]
   }
  ],
  "problems": [

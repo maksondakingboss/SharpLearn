@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace SharpLearn.Services;
@@ -18,12 +19,29 @@ public sealed class Lesson
     public string Md { get; set; }
     public string Starter { get; set; }
     public List<SourceLink> Links { get; set; } = new();
+    /// <summary>Задачи LeetCode, которые можно решить после урока.</summary>
+    public List<LeetCodeRef> Leetcode { get; set; } = new();
 }
 
 public sealed class SourceLink
 {
     public string Title { get; set; }
     public string Url { get; set; }
+}
+
+public sealed class LeetCodeRef
+{
+    public int Num { get; set; }
+    public string Title { get; set; }
+    public string Slug { get; set; }
+    public string Difficulty { get; set; } = "Easy";
+    public string Url => $"https://leetcode.com/problems/{Slug}/";
+}
+
+public sealed class ParamDef
+{
+    public string Name { get; set; }
+    public string Type { get; set; }
 }
 
 public sealed class Problem
@@ -42,6 +60,35 @@ public sealed class Problem
     public double Eps { get; set; } = 1e-6;
     public int TimeLimitMs { get; set; } = 2000;
     public List<TestCase> Tests { get; set; } = new();
+
+    // --- Раздел "Задачи" (формат LeetCode) и Exercism
+    /// <summary>program (ввод/вывод) | function (метод) | design (класс с операциями) | xunit (Exercism)</summary>
+    public string Kind { get; set; } = "program";
+    public string Topic { get; set; }
+    /// <summary>Модули курса, которые стоит пройти перед задачей.</summary>
+    public List<string> Lessons { get; set; } = new();
+    public LeetCodeRef Leetcode { get; set; }
+    public string Constraints { get; set; }
+    public string ClassName { get; set; } = "Solution";
+    public string Method { get; set; }
+    public List<ParamDef> Params { get; set; } = new();
+    public string ReturnType { get; set; }
+    /// <summary>exact | unordered | unorderedNested | float</summary>
+    public string Compare { get; set; } = "exact";
+    public string Transform { get; set; }
+    public int? OutputParam { get; set; }
+    public string TestsSource { get; set; }
+    public string SourceUrl { get; set; }
+    public string SourceName { get; set; }
+    public string Section { get; set; } = "course"; // course | tasks | exercism
+
+    public bool IsFunctionLike => Kind is "function" or "design";
+    public CodeProfile Profile => Kind switch
+    {
+        "function" or "design" => CodeProfile.Function,
+        "xunit" => CodeProfile.Xunit,
+        _ => CodeProfile.Program
+    };
 }
 
 public sealed class TestCase
@@ -49,53 +96,117 @@ public sealed class TestCase
     public string In { get; set; } = "";
     public string Out { get; set; } = "";
     public bool Sample { get; set; }
+    /// <summary>Аргументы метода (JSON-массив) для задач-функций.</summary>
+    public JsonElement Args { get; set; }
+    public JsonElement Expected { get; set; }
+    /// <summary>Для Exercism: имя теста.</summary>
+    public string Name { get; set; }
 }
 
-/// <summary>Загружает курс из папки Content (*.json, сортировка по имени файла).</summary>
+public sealed class Topic
+{
+    public string Id { get; set; }
+    public string Title { get; set; }
+    public string Intro { get; set; }
+    public List<string> Lessons { get; set; } = new();
+}
+
+public sealed class ProblemSet
+{
+    public string Title { get; set; }
+    public string Intro { get; set; }
+    public List<Topic> Topics { get; set; } = new();
+    public List<Problem> Problems { get; set; } = new();
+}
+
+/// <summary>
+/// Загружает контент: курс (Content/*.json), задачи в формате LeetCode (Tasks/*.json)
+/// и задачи Exercism (Exercism/*.json).
+/// </summary>
 public sealed class ContentService
 {
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
-    readonly string _dir;
+    public static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    readonly string _root;
     readonly ILogger<ContentService> _log;
     List<CourseModule> _modules = new();
+    ProblemSet _tasks = new();
+    ProblemSet _exercism = new();
     Dictionary<string, Problem> _problems = new();
     Dictionary<string, Lesson> _lessons = new();
     Dictionary<string, string> _moduleOf = new();
 
     public ContentService(IWebHostEnvironment env, ILogger<ContentService> log)
     {
-        _dir = Path.Combine(env.ContentRootPath, "Content");
+        _root = env.ContentRootPath;
         _log = log;
         Reload();
     }
 
     public IReadOnlyList<CourseModule> Modules => _modules;
+    public ProblemSet Tasks => _tasks;
+    public ProblemSet Exercism => _exercism;
 
     public void Reload()
     {
-        var modules = new List<CourseModule>();
-        if (Directory.Exists(_dir))
-        {
-            foreach (var file in Directory.GetFiles(_dir, "*.json").OrderBy(f => f, StringComparer.Ordinal))
-            {
-                try
-                {
-                    var m = JsonSerializer.Deserialize<CourseModule>(File.ReadAllText(file), Json);
-                    if (m?.Id != null) modules.Add(m);
-                }
-                catch (Exception e)
-                {
-                    _log.LogError("Не удалось прочитать {File}: {Err}", file, e.Message);
-                }
-            }
-        }
+        var modules = LoadAll<CourseModule>("Content").Where(m => m.Id != null).ToList();
+        var tasks = Merge(LoadAll<ProblemSet>("Tasks"));
+        var exercism = Merge(LoadAll<ProblemSet>("Exercism"));
+        foreach (var p in tasks.Problems) p.Section = "tasks";
+        foreach (var p in exercism.Problems) p.Section = "exercism";
+
         _modules = modules;
-        _problems = modules.SelectMany(m => m.Problems).ToDictionary(p => p.Id);
+        _tasks = tasks;
+        _exercism = exercism;
+        _problems = modules.SelectMany(m => m.Problems).Concat(tasks.Problems).Concat(exercism.Problems)
+            .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         _lessons = modules.SelectMany(m => m.Lessons).ToDictionary(l => l.Id);
         _moduleOf = modules.SelectMany(m => m.Lessons.Select(l => (l.Id, m.Id)).Concat(m.Problems.Select(p => (p.Id, m.Id))))
                            .ToDictionary(x => x.Item1, x => x.Item2);
-        _log.LogInformation("Курс: {M} модулей, {L} уроков, {P} задач", modules.Count, _lessons.Count, _problems.Count);
+        _log.LogInformation("Курс: {M} модулей, {L} уроков, {P} задач; Задачи: {T}; Exercism: {E}",
+            modules.Count, _lessons.Count, modules.Sum(m => m.Problems.Count), tasks.Problems.Count, exercism.Problems.Count);
+    }
+
+    List<T> LoadAll<T>(string folder)
+    {
+        var list = new List<T>();
+        var dir = Path.Combine(_root, folder);
+        if (!Directory.Exists(dir)) return list;
+        foreach (var file in Directory.GetFiles(dir, "*.json").OrderBy(f => f, StringComparer.Ordinal))
+        {
+            try
+            {
+                var item = JsonSerializer.Deserialize<T>(File.ReadAllText(file), Json);
+                if (item != null) list.Add(item);
+            }
+            catch (Exception e)
+            {
+                _log.LogError("Не удалось прочитать {File}: {Err}", file, e.Message);
+            }
+        }
+        return list;
+    }
+
+    static ProblemSet Merge(List<ProblemSet> sets)
+    {
+        var r = new ProblemSet();
+        foreach (var s in sets)
+        {
+            r.Title ??= s.Title;
+            r.Intro ??= s.Intro;
+            r.Topics.AddRange(s.Topics);
+            r.Problems.AddRange(s.Problems);
+        }
+        return r;
     }
 
     public Problem GetProblem(string id) => id != null && _problems.TryGetValue(id, out var p) ? p : null;

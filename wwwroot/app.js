@@ -1,5 +1,6 @@
 'use strict';
 // SharpLearn: фронтенд. Monaco + свой C#-сервер подсказок на Roslyn.
+// Разделы: Обучение (уроки + задачи с вводом/выводом), Задачи (формат LeetCode), Exercism.
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -15,20 +16,26 @@ async function api(path, body) {
 
 const state = {
   course: null,
-  order: [],          // плоский список: {type, id, title, moduleId}
-  view: null,         // {type: 'lesson'|'problem'|'sandbox'|'home', id, data}
+  tasks: null,        // каталог раздела "Задачи"
+  exercism: null,     // каталог Exercism
+  mode: 'learn',      // learn | tasks | exercism
+  order: [],          // плоский список курса: {type, id, title, moduleId}
+  view: null,         // {type: 'lesson'|'problem'|'task'|'ex'|'sandbox'|'home'|'tasks'|'exercism'|'leetcode', id, data, codeMode}
   models: new Map(),  // key -> monaco model
   starters: new Map(),
   settings: {},
+  filter: { q: '', topic: '', diff: '', status: '' },
 };
-let editor, monacoRef;
+let editor;
+
+const DIFF = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+const DIFF_RU = { 1: 'Легкая', 2: 'Средняя', 3: 'Сложная' };
 
 // ===================================================================== Старт
 
 require.config({ paths: { vs: 'lib/monaco/vs' } });
 require(['vs/editor/editor.main'], async () => {
-  monacoRef = monaco;
-  await loadCourse();
+  await loadAll();
   applySettings();
   createEditor();
   registerLanguageFeatures();
@@ -37,54 +44,156 @@ require(['vs/editor/editor.main'], async () => {
   route();
 });
 
-async function loadCourse() {
-  state.course = await api('/course');
-  state.settings = state.course.settings || {};
+async function loadAll() {
+  const [course, tasks, ex] = await Promise.all([api('/course'), api('/tasks'), api('/exercism')]);
+  state.course = course;
+  state.tasks = tasks;
+  state.exercism = ex;
+  course.leetcodeSolvedSet = new Set(course.leetcodeSolved || []);
+  state.settings = course.settings || {};
   state.order = [];
-  for (const m of state.course.modules) {
+  for (const m of course.modules) {
     for (const l of m.lessons) state.order.push({ type: 'lesson', id: l.id, title: l.title, moduleId: m.id });
     for (const p of m.problems) state.order.push({ type: 'problem', id: p.id, title: p.title, moduleId: m.id });
   }
   renderSidebar();
+}
+
+async function refreshSummaries() {
+  const [course, tasks, ex] = await Promise.all([api('/course'), api('/tasks'), api('/exercism')]);
+  state.course = course;
+  state.tasks = tasks;
+  state.exercism = ex;
+  course.leetcodeSolvedSet = new Set(course.leetcodeSolved || []);
+  renderSidebar();
+  renderProgress();
+}
+
+function setSection(mode) {
+  if (state.mode !== mode) {
+    state.mode = mode;
+    renderSidebar();
+  }
+  $$('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   renderProgress();
 }
 
 function renderProgress() {
-  const { solved, totalProblems } = state.course;
-  $('#ptext').textContent = `${solved} / ${totalProblems}`;
-  $('#pfill').style.width = totalProblems ? (100 * solved / totalProblems) + '%' : '0';
+  let solved, total, title;
+  if (state.mode === 'tasks') ({ solved, total } = state.course.tasks), title = 'Решено задач раздела';
+  else if (state.mode === 'exercism') ({ solved, total } = state.course.exercism), title = 'Решено задач Exercism';
+  else solved = state.course.solved, total = state.course.totalProblems, title = 'Решено задач курса';
+  $('#ptext').textContent = `${solved} / ${total}`;
+  $('#pfill').style.width = total ? (100 * solved / total) + '%' : '0';
+  $('#progressBox').title = title;
 }
 
+// ===================================================================== Боковая панель
+
 function renderSidebar() {
+  if (state.mode === 'tasks') renderSetSidebar(state.tasks, 'task');
+  else if (state.mode === 'exercism') renderSetSidebar(state.exercism, 'ex');
+  else renderCourseSidebar();
+  markActiveItem();
+}
+
+function statusMark(p) {
+  return p.status === 'solved' ? '&#10003;' : p.status === 'attempted' ? (p.score + '%') : '';
+}
+
+function renderCourseSidebar() {
   const openIds = new Set($$('.module.open').map(e => e.dataset.id));
   const cur = state.view;
-  const html = state.course.modules.map((m, i) => {
+  const lc = state.course.leetcode;
+  const modules = state.course.modules.map((m, i) => {
     const solved = m.problems.filter(p => p.status === 'solved').length;
     const done = m.problems.length > 0 && solved === m.problems.length;
     const isOpen = openIds.has(m.id) || (cur && state.order.find(o => o.id === cur.id)?.moduleId === m.id);
     const lessons = m.lessons.map(l => `
       <a class="item ${l.read ? 'read' : ''}" href="#/lesson/${l.id}" data-id="${l.id}">
-        <span class="ic">${l.read ? '&#10003;' : '&#128214;'}</span><span class="t">${esc(l.title)}</span></a>`).join('');
+        <span class="ic">${l.read ? '&#10003;' : '&#128214;'}</span><span class="t">${esc(l.title)}</span>
+        ${l.leetcode ? `<span class="lc-count" title="Задач LeetCode после урока: ${l.leetcode}">LC ${l.leetcode}</span>` : ''}</a>`).join('');
     const problems = m.problems.map(p => `
       <a class="item" href="#/problem/${p.id}" data-id="${p.id}">
         <span class="ic">&#9998;</span><span class="t">${esc(p.title)}</span>
         <span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span>
-        <span class="st ${p.status ? 'st-' + p.status : ''}">${p.status === 'solved' ? '&#10003;' : p.status === 'attempted' ? (p.score + '%') : ''}</span></a>`).join('');
+        <span class="st ${p.status ? 'st-' + p.status : ''}">${statusMark(p)}</span></a>`).join('');
     return `<div class="module ${isOpen ? 'open' : ''} ${done ? 'done' : ''}" data-id="${m.id}">
       <div class="module-head"><span class="module-num">${done ? '&#10003;' : i + 1}</span>
         <span class="module-title">${esc(m.title)}</span>
         <span class="module-count">${solved}/${m.problems.length}</span></div>
       <div class="module-items">${lessons}${problems}</div></div>`;
   }).join('');
-  $('#course').innerHTML = html;
+  $('#course').innerHTML = `
+    <a class="side-link" href="#/leetcode" data-id="leetcode"><span>&#128506; Карта LeetCode</span><span class="muted">${lc.solved}/${lc.total}</span></a>
+    ${modules}`;
   $$('.module-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
-  markActiveItem();
+}
+
+function filteredProblems(set) {
+  const f = state.filter;
+  const q = f.q.trim().toLowerCase();
+  return set.problems.filter(p =>
+    (!q || p.title.toLowerCase().includes(q) || (p.leetcode && (String(p.leetcode.num) === q.replace('#', '') || p.leetcode.title.toLowerCase().includes(q)))) &&
+    (!f.topic || p.topic === f.topic) &&
+    (!f.diff || String(p.difficulty) === f.diff) &&
+    (!f.status || (f.status === 'none' ? !p.status : p.status === f.status)));
+}
+
+function renderSetSidebar(set, kind) {
+  const isTasks = kind === 'task';
+  const list = isTasks ? filteredProblems(set) : set.problems;
+  const groups = isTasks
+    ? set.topics.map(t => ({ id: t.id, title: t.title, items: list.filter(p => p.topic === t.id) }))
+    : groupByModule(set, list);
+  const total = set.problems.length;
+  const solved = set.problems.filter(p => p.status === 'solved').length;
+  $('#course').innerHTML = `
+    <a class="side-link" href="#/${isTasks ? 'tasks' : 'exercism'}" data-id="${isTasks ? 'tasks' : 'exercism'}">
+      <span>${isTasks ? '&#128203; Каталог задач' : '&#128218; О разделе Exercism'}</span><span class="muted">${solved}/${total}</span></a>
+    ${isTasks ? `<div class="side-search"><input id="sideSearch" type="search" placeholder="Поиск: название или номер LeetCode" value="${esc(state.filter.q)}"></div>` : ''}
+    ${groups.filter(g => g.items.length).map(g => `
+      <div class="module open" data-id="${g.id}">
+        <div class="module-head"><span class="module-title">${esc(g.title)}</span>
+          <span class="module-count">${g.items.filter(p => p.status === 'solved').length}/${g.items.length}</span></div>
+        <div class="module-items">${g.items.map(p => `
+          <a class="item" href="#/${kind}/${p.id}" data-id="${p.id}">
+            <span class="dot d${p.difficulty}" title="${DIFF[p.difficulty]}"></span>
+            <span class="t">${esc(p.title)}</span>
+            ${p.leetcode ? `<span class="lc-num">#${p.leetcode.num}</span>` : ''}
+            <span class="st ${p.status ? 'st-' + p.status : ''}">${statusMark(p)}</span></a>`).join('')}</div></div>`).join('')
+    || '<div class="placeholder" style="padding:12px">Ничего не найдено</div>'}`;
+  $$('.module-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
+  const s = $('#sideSearch');
+  if (s) s.oninput = () => {
+    state.filter.q = s.value;
+    renderSetSidebar(set, kind);
+    const s2 = $('#sideSearch');
+    s2.focus();
+    s2.setSelectionRange(s2.value.length, s2.value.length);
+    if (state.view?.type === 'tasks') renderTaskTable();
+  };
+}
+
+function groupByModule(set, list) {
+  const mods = set.modules || [];
+  const groups = mods.map(m => ({ id: m.id, title: m.title, items: list.filter(p => (p.lessons || [])[0] === m.id) }));
+  const rest = list.filter(p => !mods.some(m => m.id === (p.lessons || [])[0]));
+  if (rest.length) groups.push({ id: 'other', title: 'Другое', items: rest });
+  return groups;
 }
 
 function markActiveItem() {
-  $$('.item').forEach(a => a.classList.toggle('active', state.view && a.dataset.id === state.view.id));
-  const act = $('.item.active');
-  if (act) act.scrollIntoView({ block: 'nearest' });
+  const id = state.view?.id ?? state.view?.type;
+  $$('#course [data-id]').forEach(a => {
+    if (a.classList.contains('module')) return;
+    a.classList.toggle('active', a.dataset.id === id);
+  });
+  const act = $('.item.active, .side-link.active');
+  if (act) {
+    act.closest('.module')?.classList.add('open');
+    act.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 // ===================================================================== Редактор
@@ -134,6 +243,10 @@ function createEditor() {
   });
 }
 
+function codeMode() {
+  return state.view?.codeMode || 'program';
+}
+
 function getModel(key, initial) {
   let m = state.models.get(key);
   if (!m) {
@@ -144,13 +257,13 @@ function getModel(key, initial) {
   return m;
 }
 
-function setEditorModel(key, code, starter) {
+function setEditorModel(key, code, starter, fileName = 'Program.cs') {
   state.starters.set(key, starter ?? '');
   const existed = state.models.has(key);
   const m = getModel(key, code);
   if (!existed) m.setValue(code ?? '');
   editor.setModel(m);
-  editor.focus();
+  $('#fileName').textContent = fileName;
   scheduleDiagnostics(0);
 }
 
@@ -166,7 +279,9 @@ function replaceEditorText(text) {
 function currentKey() {
   const v = state.view;
   if (!v) return 'sandbox';
-  return v.type === 'problem' ? 'p:' + v.id : v.type === 'lesson' ? 'l:' + v.id : 'sandbox';
+  if (['problem', 'task', 'ex'].includes(v.type)) return 'p:' + v.id;
+  if (v.type === 'lesson') return 'l:' + v.id;
+  return 'sandbox';
 }
 
 // --- автосохранение
@@ -184,14 +299,14 @@ function saveDraftNow() {
 }
 
 // --- диагностика (красные подчеркивания)
-let diagTimer, diagSeq = 0, lastDiags = [];
+let diagTimer, diagSeq = 0;
 function scheduleDiagnostics(delay = 450) {
   clearTimeout(diagTimer);
   diagTimer = setTimeout(async () => {
     const model = editor.getModel();
     const seq = ++diagSeq;
     try {
-      const diags = await api('/diagnostics', { code: model.getValue() });
+      const diags = await api('/diagnostics', { code: model.getValue(), mode: codeMode() });
       if (seq !== diagSeq || model !== editor.getModel()) return;
       showDiagnostics(diags, model);
     } catch { /* сервер выключен */ }
@@ -199,17 +314,17 @@ function scheduleDiagnostics(delay = 450) {
 }
 
 function showDiagnostics(diags, model = editor.getModel()) {
-  lastDiags = diags || [];
-  monaco.editor.setModelMarkers(model, 'roslyn', lastDiags.map(d => ({
+  const list = diags || [];
+  monaco.editor.setModelMarkers(model, 'roslyn', list.map(d => ({
     severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
     message: d.message, code: d.code,
     startLineNumber: d.line, startColumn: d.column, endLineNumber: d.endLine, endColumn: d.endColumn,
   })));
-  const errs = lastDiags.filter(d => d.severity === 'error').length;
+  const errs = list.filter(d => d.severity === 'error').length;
   const badge = $('#errCount');
   badge.hidden = errs === 0;
   badge.textContent = errs;
-  $('#tab-problems').innerHTML = lastDiags.length ? diagListHtml(lastDiags) : '<div class="placeholder">Ошибок нет</div>';
+  $('#tab-problems').innerHTML = list.length ? diagListHtml(list) : '<div class="placeholder">Ошибок нет</div>';
   bindDiagClicks($('#tab-problems'));
 }
 
@@ -231,18 +346,14 @@ function bindDiagClicks(root) {
 
 // ===================================================================== IntelliSense
 
-const KIND = () => {
+function registerLanguageFeatures() {
   const K = monaco.languages.CompletionItemKind;
-  return {
+  const kinds = {
     method: K.Method, extension: K.Method, property: K.Property, field: K.Field, event: K.Event,
     class: K.Class, struct: K.Struct, interface: K.Interface, enum: K.Enum, enumMember: K.EnumMember,
     namespace: K.Module, local: K.Variable, parameter: K.Variable, keyword: K.Keyword, constant: K.Constant,
     delegate: K.Function, typeParameter: K.TypeParameter, text: K.Text,
   };
-};
-
-function registerLanguageFeatures() {
-  const kinds = KIND();
   const snippetPrefixes = new Set(window.SNIPPETS.map(s => s.prefix));
 
   // 1) Сниппеты: мгновенно, без сервера (работают по Tab)
@@ -256,7 +367,7 @@ function registerLanguageFeatures() {
       return {
         suggestions: window.SNIPPETS.map(s => ({
           label: { label: s.prefix, description: s.desc },
-          kind: monaco.languages.CompletionItemKind.Snippet,
+          kind: K.Snippet,
           insertText: s.body,
           insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
           documentation: { value: '```csharp\n' + s.body.replace(/\$\{\d+:([^}]*)\}/g, '$1').replace(/\$\d/g, '') + '\n```' },
@@ -275,7 +386,7 @@ function registerLanguageFeatures() {
       const code = model.getValue();
       const offset = model.getOffsetAt(position);
       let res;
-      try { res = await api('/complete', { code, position: offset }); } catch { return { suggestions: [] }; }
+      try { res = await api('/complete', { code, position: offset, mode: codeMode() }); } catch { return { suggestions: [] }; }
       if (token.isCancellationRequested || !res) return { suggestions: [] };
       const s = model.getPositionAt(res.replaceStart), e = model.getPositionAt(res.replaceEnd);
       const range = new monaco.Range(s.lineNumber, s.column, e.lineNumber, e.column);
@@ -301,7 +412,7 @@ function registerLanguageFeatures() {
     async provideHover(model, position) {
       const offset = model.getOffsetAt(position);
       let r;
-      try { r = await api('/hover', { code: model.getValue(), position: offset }); } catch { return null; }
+      try { r = await api('/hover', { code: model.getValue(), position: offset, mode: codeMode() }); } catch { return null; }
       if (!r) return null;
       const s = model.getPositionAt(r.start), e = model.getPositionAt(r.end);
       return { range: new monaco.Range(s.lineNumber, s.column, e.lineNumber, e.column), contents: [{ value: r.markdown }] };
@@ -314,7 +425,7 @@ function registerLanguageFeatures() {
     signatureHelpRetriggerCharacters: [')'],
     async provideSignatureHelp(model, position) {
       let r;
-      try { r = await api('/signature', { code: model.getValue(), position: model.getOffsetAt(position) }); } catch { return null; }
+      try { r = await api('/signature', { code: model.getValue(), position: model.getOffsetAt(position), mode: codeMode() }); } catch { return null; }
       if (!r || !r.signatures?.length) return null;
       return {
         value: {
@@ -346,31 +457,62 @@ async function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [type, id] = h.split('/');
   try {
-    if (type === 'lesson' && id) await openLesson(id);
-    else if (type === 'problem' && id) await openProblem(id);
-    else if (type === 'sandbox') await openSandbox();
-    else await openHome();
+    switch (type) {
+      case 'lesson': setSection('learn'); await openLesson(id); break;
+      case 'problem': setSection('learn'); await openProblem(id, 'problem'); break;
+      case 'leetcode': setSection('learn'); await openLeetcodeMap(); break;
+      case 'tasks': setSection('tasks'); await openTaskCatalog(); break;
+      case 'task': setSection('tasks'); await openProblem(id, 'task'); break;
+      case 'exercism': setSection('exercism'); await openExercismHome(); break;
+      case 'ex': setSection('exercism'); await openProblem(id, 'ex'); break;
+      case 'sandbox': await openSandbox(); break;
+      default: setSection('learn'); await openHome();
+    }
   } catch (e) {
     $('#content').innerHTML = `<h1>Не найдено</h1><p>${esc(e.message)}</p>`;
   }
   markActiveItem();
-  localStorage.setItem('sl:last', location.hash);
+  if (!['tasks', 'exercism', 'leetcode'].includes(type)) localStorage.setItem('sl:last', location.hash);
   $('#left').scrollTop = 0;
 }
 
-function setMode(mode) {
-  $('#btnSubmit').style.display = mode === 'problem' ? '' : 'none';
-  $('#btnReset').style.display = mode === 'sandbox' ? 'none' : '';
+/** Настраивает правую панель под тип открытого экрана. */
+function setPanel(kind) {
+  const run = $('#btnRun'), submit = $('#btnSubmit'), reset = $('#btnReset');
+  const stdin = $('#stdin');
+  submit.style.display = ['problem', 'task', 'ex'].includes(kind) ? '' : 'none';
+  run.style.display = kind === 'ex' ? 'none' : '';
+  reset.style.display = kind === 'sandbox' ? 'none' : '';
+  submit.dataset.label = kind === 'ex' ? '&#10003; Проверить тестами' : '&#10003; Отправить';
+  run.dataset.label = kind === 'task' ? '&#9654; Запустить примеры' : '&#9654; Запустить';
+  submit.innerHTML = submit.dataset.label;
+  run.innerHTML = run.dataset.label;
+  stdin.disabled = kind === 'ex';
+  if (kind === 'task') {
+    $('#inputTitle').innerHTML = 'Тесткейсы <span class="muted">(по строке на параметр, как на LeetCode)</span>';
+    stdin.placeholder = 'Например:\n[2,7,11,15]\n9';
+  } else if (kind === 'ex') {
+    $('#inputTitle').innerHTML = 'Ввод <span class="muted">не нужен</span>';
+    stdin.value = '';
+    stdin.placeholder = 'Задачи Exercism проверяются тестами: нажми "Проверить тестами".';
+  } else {
+    $('#inputTitle').innerHTML = 'Ввод <span class="muted">(stdin)</span>';
+    stdin.placeholder = 'Входные данные для запуска (то, что прочитает Console.ReadLine)';
+  }
+  $('#tab-output').innerHTML = `<div class="placeholder">${kind === 'ex' ? 'Нажми &laquo;Проверить тестами&raquo; (Ctrl+Shift+Enter)' : 'Нажми &laquo;Запустить&raquo; (Ctrl+Enter)'}</div>`;
+  $('#tab-judge').innerHTML = '<div class="placeholder">Нажми &laquo;Отправить&raquo;, чтобы проверить решение на всех тестах</div>';
 }
 
+// ---------------------------------------------------------------- Главная
+
 async function openHome() {
-  state.view = { type: 'home', id: null };
-  setMode('sandbox');
+  state.view = { type: 'home', id: null, codeMode: 'program' };
+  setPanel('sandbox');
   $('#crumb').textContent = '';
   const draft = (await api('/draft/sandbox')).code;
   setEditorModel('sandbox', draft ?? DEFAULT_SANDBOX, DEFAULT_SANDBOX);
   const last = localStorage.getItem('sl:last');
-  const firstUnsolved = state.order.find(o => o.type === 'problem' && !findProblemMeta(o.id)?.status);
+  const firstUnsolved = state.order.find(o => o.type === 'problem' && !findCourseProblem(o.id)?.status);
   const cards = state.course.modules.map((m, i) => {
     const solved = m.problems.filter(p => p.status === 'solved').length;
     const pct = m.problems.length ? Math.round(100 * solved / m.problems.length) : 0;
@@ -381,20 +523,25 @@ async function openHome() {
       <div class="mini-bar"><div style="width:${pct}%"></div></div>
       <div class="muted" style="font-size:12px;margin-top:4px">${m.lessons.length} уроков, ${solved}/${m.problems.length} задач</div></div>`;
   }).join('');
+  const c = state.course;
   $('#content').innerHTML = `
     <h1>Привет! Это твой тренажер по C#</h1>
-    <p>Слева курс: <b>уроки</b> (&#128214;) с теорией и примерами и <b>задачи</b> (&#9998;), которые проверяются автоматически на тестах, как на e-olymp.
-    Справа настоящий редактор: подсказки по мере ввода, <kbd>Tab</kbd> раскрывает сниппеты (например, <code>cw</code> &rarr; <code>Console.WriteLine();</code>),
-    ошибки подчеркиваются еще до запуска.</p>
-    <p><kbd>Ctrl</kbd>+<kbd>Enter</kbd> запустить &nbsp; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> отправить на проверку &nbsp; <kbd>Ctrl</kbd>+<kbd>Space</kbd> подсказки</p>
+    <p>Три раздела (переключатель вверху):</p>
+    <ul>
+      <li><b>Обучение</b>: уроки с теорией, видео и задачами на ввод и вывод, как на e-olymp. В уроках отмечено, какие задачи LeetCode тебе уже по силам.</li>
+      <li><b>Задачи</b>: ${c.tasks.total} задач в формате LeetCode (пишешь метод в <code>class Solution</code>), у каждой ссылка на оригинал.</li>
+      <li><b>Exercism</b>: ${c.exercism.total} задач из Exercism с юнит-тестами.</li>
+    </ul>
+    <p><kbd>Ctrl</kbd>+<kbd>Enter</kbd> запустить &nbsp; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> отправить &nbsp; <kbd>Tab</kbd> сниппеты &nbsp; <kbd>Ctrl</kbd>+<kbd>Space</kbd> подсказки</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${last && last !== '#/' && last !== '' ? `<button class="submit" onclick="location.hash='${esc(last)}'">Продолжить с места, где остановился</button>` : ''}
       ${state.order[0] ? `<button class="run" onclick="location.hash='#/${state.order[0].type}/${state.order[0].id}'">Начать с первого урока</button>` : ''}
       ${firstUnsolved ? `<button onclick="location.hash='#/problem/${firstUnsolved.id}'">Первая нерешенная задача</button>` : ''}
+      <button onclick="location.hash='#/leetcode'">&#128506; Карта LeetCode (${c.leetcode.solved}/${c.leetcode.total})</button>
     </div>
     <div class="welcome-grid">${cards}</div>
     <p class="muted" style="margin-top:24px">Справа сейчас песочница: пиши любой код и запускай.</p>`;
-  $$('.welcome-card').forEach(c => c.onclick = () => location.hash = c.dataset.href);
+  $$('.welcome-card').forEach(card => card.onclick = () => location.hash = card.dataset.href);
 }
 
 const DEFAULT_SANDBOX = `// Песочница: пиши любой код и жми Ctrl+Enter
@@ -402,8 +549,8 @@ Console.WriteLine("Привет, C#!");
 `;
 
 async function openSandbox() {
-  state.view = { type: 'sandbox', id: 'sandbox' };
-  setMode('sandbox');
+  state.view = { type: 'sandbox', id: 'sandbox', codeMode: 'program' };
+  setPanel('sandbox');
   $('#crumb').textContent = 'Песочница';
   const draft = (await api('/draft/sandbox')).code;
   setEditorModel('sandbox', draft ?? DEFAULT_SANDBOX, DEFAULT_SANDBOX);
@@ -419,9 +566,19 @@ async function openSandbox() {
     </ul>`;
 }
 
-function findProblemMeta(id) {
+function findCourseProblem(id) {
   for (const m of state.course.modules) for (const p of m.problems) if (p.id === id) return p;
   return null;
+}
+
+function findLessonMeta(id) {
+  for (const m of state.course.modules) for (const l of m.lessons) if (l.id === id) return l;
+  return null;
+}
+
+function moduleTitle(mid) {
+  const i = state.course.modules.findIndex(m => m.id === mid);
+  return i < 0 ? mid : `Модуль ${i + 1} «${state.course.modules[i].title}»`;
 }
 
 function navRowHtml(id) {
@@ -431,32 +588,69 @@ function navRowHtml(id) {
   return `<div class="nav-row">${a(prev, '&larr; ' + esc(prev?.title ?? ''))}${a(next, esc(next?.title ?? '') + ' &rarr;')}</div>`;
 }
 
+function setNavRowHtml(list, id, kind) {
+  const i = list.findIndex(p => p.id === id);
+  const prev = list[i - 1], next = list[i + 1];
+  const a = (o, label) => o ? `<button onclick="location.hash='#/${kind}/${o.id}'">${label}</button>` : '<span></span>';
+  return `<div class="nav-row">${a(prev, '&larr; ' + esc(prev?.title ?? ''))}${a(next, esc(next?.title ?? '') + ' &rarr;')}</div>`;
+}
+
 // ---------------------------------------------------------------- Урок
 
 async function openLesson(id) {
   const l = await api('/lesson/' + id);
-  state.view = { type: 'lesson', id, data: l };
-  setMode('lesson');
+  state.view = { type: 'lesson', id, data: l, codeMode: 'program' };
+  setPanel('lesson');
   const mod = state.course.modules.find(m => m.id === l.module);
   $('#crumb').textContent = (mod ? mod.title + ' / ' : '') + l.title;
   const starter = l.starter || firstCodeBlock(l.md) || DEFAULT_SANDBOX;
   setEditorModel('l:' + id, l.draft ?? starter, starter);
 
   const links = (l.links || []).length ? `<div class="box"><h3>Почитать подробнее</h3><ul class="links">${l.links.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></div>` : '';
+  const lcBlock = (l.leetcode || []).length ? `<div class="box lc-box"><h3>&#128275; Теперь тебе по силам на LeetCode</h3>
+      <p class="muted">Эти задачи решаются тем, что ты узнал в уроке. Решай на LeetCode и отмечай галочкой.</p>
+      ${LC_HOWTO}
+      ${l.leetcode.map(lcRowHtml).join('')}</div>` : '';
   $('#content').innerHTML = `<h1>${esc(l.title)}</h1>
     <div class="meta"><span>&#128214; Урок</span><span>Код из примеров открывается в редакторе кнопкой &laquo;В редактор&raquo;</span></div>
-    <div class="md">${renderMd(l.md)}</div>
+    <div class="md">${renderLessonMd(l.md, l.leetcode || [])}</div>
+    ${lcBlock}
     ${links}
     ${navRowHtml(id)}`;
   decorateCode($('#content'));
+  bindLcChecks($('#content'));
+  checkVideos($('#content'));
   if (!findLessonMeta(id)?.read) {
-    api(`/lesson/${id}/read`, {}).then(() => { const lm = findLessonMeta(id); if (lm) lm.read = true; renderSidebar(); });
+    api(`/lesson/${id}/read`, {}).then(async () => { await refreshSummaries(); markActiveItem(); });
   }
 }
 
-function findLessonMeta(id) {
-  for (const m of state.course.modules) for (const l of m.lessons) if (l.id === id) return l;
-  return null;
+const LC_HOWTO = `<details class="lc-howto"><summary>Как сдавать на LeetCode, если методы еще не проходили?</summary>
+  <p>На LeetCode пишешь не всю программу, а только <b>тело метода</b> в готовом классе <code>Solution</code>.
+  Входные данные приходят в параметры метода, а ответ нужно вернуть через <code>return</code> вместо <code>Console.WriteLine</code>:</p>
+  <pre><code class="language-csharp">public class Solution {
+    public int Sum(int num1, int num2) {
+        return num1 + num2;   // вместо чтения ввода и вывода
+    }
+}</code></pre>
+  <p>Подробно методы разбираются в модуле 7, а потренироваться в таком формате можно в разделе <a href="#/tasks">Задачи</a>.</p></details>`;
+
+function lcRowHtml(x) {
+  return `<div class="lc-row">
+    <a href="${esc(x.url)}" target="_blank" rel="noopener"><b>#${x.num}</b> ${esc(x.title)} &#8599;</a>
+    <span class="lc-diff ${esc(x.difficulty)}">${esc(x.difficulty)}</span>
+    <label class="lc-check"><input type="checkbox" data-lc="${x.num}" ${x.solved ? 'checked' : ''}> решил на LeetCode</label></div>`;
+}
+
+function bindLcChecks(root) {
+  $$('input[data-lc]', root).forEach(cb => cb.onchange = async () => {
+    const num = +cb.dataset.lc;
+    await api(`/leetcode/${num}`, { solved: cb.checked });
+    $$(`input[data-lc="${num}"]`).forEach(x => x.checked = cb.checked);
+    await refreshSummaries();
+    markActiveItem();
+    if (cb.checked) toast('Отмечено на карте LeetCode');
+  });
 }
 
 function firstCodeBlock(md) {
@@ -468,72 +662,280 @@ function renderMd(md) {
   return marked.parse(md || '', { gfm: true, breaks: false });
 }
 
+/**
+ * Урок: [[lc:217]] становится меткой задачи LeetCode,
+ * [[video:ID|Название|Автор|4:32]] становится встроенным плеером YouTube.
+ */
+function renderLessonMd(md, leetcode) {
+  const byNum = new Map(leetcode.map(x => [x.num, x]));
+  const prepared = (md || '')
+    // подряд идущие метки собираем в один блок
+    .replace(/^\[\[lc:\d+\]\](?:\s*\n\s*\[\[lc:\d+\]\])*\s*$/gm, block => {
+      const items = [...block.matchAll(/\[\[lc:(\d+)\]\]/g)].map(m => byNum.get(+m[1])).filter(Boolean);
+      if (!items.length) return '';
+      return `\n<div class="lc-marker"><div class="lc-marker-title">&#128275; Теперь по силам на LeetCode:</div>${items.map(lcRowHtml).join('')}</div>\n`;
+    })
+    .replace(/^\[\[video:([\w-]{6,20})\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\]\]\s*$/gm, (_, id, title, author, dur) => videoHtml(id, title, author, dur));
+  return renderMd(prepared);
+}
+
+function videoHtml(id, title, author, dur) {
+  const params = 'cc_load_policy=1&cc_lang_pref=ru&hl=ru&rel=0&modestbranding=1';
+  return `\n<div class="video" data-video="${id}">
+  <div class="video-head">&#9654; <b>${esc(title)}</b> <span class="muted">${esc(author)}${dur ? ' &middot; ' + esc(dur) : ''}</span>
+    <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">открыть на YouTube &#8599;</a></div>
+  ${navigator.onLine
+    ? `<div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${esc(title)}" loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowfullscreen></iframe></div>`
+    : `<div class="placeholder">Нет интернета: видео откроется, когда появится связь.</div>`}
+</div>\n`;
+}
+
+/** Если ролик удален или автор запретил встраивание, вместо пустого плеера показываем ссылку. */
+async function checkVideos(root) {
+  const boxes = $$('.video[data-video]', root);
+  if (!boxes.length || !navigator.onLine) return;
+  let st;
+  try { st = await api('/videos/status?ids=' + boxes.map(b => b.dataset.video).join(',')); } catch { return; }
+  for (const b of boxes) {
+    const s = st[b.dataset.video];
+    if (s !== 'noembed' && s !== 'missing') continue;
+    const frame = $('.video-frame', b);
+    if (frame) frame.outerHTML = `<div class="placeholder" style="padding:10px 12px">${s === 'missing'
+      ? 'Ролик больше недоступен на YouTube.'
+      : 'Автор запретил показ этого ролика на других сайтах: открой его на YouTube по ссылке выше.'}</div>`;
+  }
+}
+
 // Подсветка кода в теории тем же движком, что и редактор + кнопка "В редактор"
-function decorateCode(root) {
+function decorateCode(root, withButton = true) {
   $$('pre > code', root).forEach(code => {
     const lang = (code.className.match(/language-(\w+)/) || [])[1];
     const pre = code.parentElement;
     const text = code.textContent.replace(/\n$/, '');
     if (lang === 'csharp' || lang === 'cs') {
       monaco.editor.colorize(text, 'csharp', { tabSize: 4 }).then(html => { code.innerHTML = html; });
-      const b = document.createElement('button');
-      b.className = 'to-editor';
-      b.textContent = 'В редактор';
-      b.onclick = () => { replaceEditorText(text); toast('Пример в редакторе. Ctrl+Z вернет прошлый код'); };
-      pre.appendChild(b);
+      if (withButton && !pre.classList.contains('no-btn')) {
+        const b = document.createElement('button');
+        b.className = 'to-editor';
+        b.textContent = 'В редактор';
+        b.onclick = () => { replaceEditorText(text); toast('Пример в редакторе. Ctrl+Z вернет прошлый код'); };
+        pre.appendChild(b);
+      }
     }
   });
 }
 
-// ---------------------------------------------------------------- Задача
+// ---------------------------------------------------------------- Карта LeetCode
 
-async function openProblem(id) {
-  const p = await api('/problem/' + id);
-  state.view = { type: 'problem', id, data: p, hintsShown: 0 };
-  setMode('problem');
-  const mod = state.course.modules.find(m => m.id === p.module);
-  $('#crumb').textContent = (mod ? mod.title + ' / ' : '') + p.title;
-  const starter = p.starter ?? '';
-  setEditorModel('p:' + id, p.draft ?? starter, starter);
-  $('#stdin').value = p.samples?.[0]?.input ?? '';
-  renderProblem();
-  $('#tab-judge').innerHTML = '<div class="placeholder">Нажми &laquo;Отправить&raquo;, чтобы проверить решение на всех тестах</div>';
+async function openLeetcodeMap() {
+  const data = await api('/leetcode');
+  state.view = { type: 'leetcode', id: 'leetcode', codeMode: 'program' };
+  setPanel('sandbox');
+  $('#crumb').textContent = 'Карта LeetCode';
+  const draft = (await api('/draft/sandbox')).code;
+  setEditorModel('sandbox', draft ?? DEFAULT_SANDBOX, DEFAULT_SANDBOX);
+  let total = 0, open = 0, solved = 0;
+  const html = data.modules.map(m => `
+    <h2>${esc(m.title)}</h2>
+    ${m.lessons.map(l => {
+      return l.items.map(x => {
+        total++;
+        if (x.solved) solved++;
+        if (l.read) open++;
+        const st = x.solved ? 'solved' : l.read ? 'open' : 'locked';
+        const label = { solved: '&#10003; решено', open: '&#128275; открыто', locked: '&#128274; после урока' }[st];
+        return `<div class="lc-map-row ${st}">
+          <span class="lc-state">${label}</span>
+          <div class="lc-main"><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>#${x.num}</b> ${esc(x.title)} &#8599;</a>
+            <div class="lc-lesson">урок: <a href="#/lesson/${l.id}">${esc(l.title)}</a></div></div>
+          <span class="lc-diff ${esc(x.difficulty)}">${esc(x.difficulty)}</span>
+          <label class="lc-check"><input type="checkbox" data-lc="${x.num}" ${x.solved ? 'checked' : ''}> решил</label></div>`;
+      }).join('');
+    }).join('')}`).join('');
+  $('#content').innerHTML = `<h1>&#128506; Карта LeetCode</h1>
+    <p>Задачи LeetCode уровня Easy, которые решаются тем, что есть в уроках. Задача <b>открывается</b>, когда ты прочитал урок,
+    а <b>решенной</b> становится, когда ты сдал ее на LeetCode и поставил галочку (синхронизации с аккаунтом нет: правила LeetCode ее запрещают).</p>
+    ${LC_HOWTO}
+    <div class="lc-stats"><span>&#10003; Решено: <b>${solved}</b></span><span>&#128275; Открыто: <b>${open}</b></span><span>Всего: <b>${total}</b></span></div>
+    <div class="mini-bar" style="margin:6px 0 10px"><div style="width:${total ? 100 * solved / total : 0}%"></div></div>
+    ${html}`;
+  decorateCode($('#content'), false);
+  bindLcChecks($('#content'));
 }
 
-function renderProblem() {
-  const p = state.view.data;
-  const statusTag = p.status === 'solved' ? '<span class="tag solved">&#10003; Решено</span>' :
-    p.status === 'attempted' ? `<span class="tag attempted">Попыток: ${p.attempts}, лучший результат ${p.bestScore}%</span>` : '';
-  const samples = (p.samples || []).map((s, i) => `
+// ---------------------------------------------------------------- Каталог задач
+
+async function openTaskCatalog() {
+  state.view = { type: 'tasks', id: 'tasks', codeMode: 'program' };
+  setPanel('sandbox');
+  $('#crumb').textContent = 'Задачи';
+  const draft = (await api('/draft/sandbox')).code;
+  setEditorModel('sandbox', draft ?? DEFAULT_SANDBOX, DEFAULT_SANDBOX);
+  const t = state.tasks;
+  const f = state.filter;
+  $('#content').innerHTML = `<h1>${esc(t.title || 'Задачи')}</h1>
+    <div class="md">${renderMd(t.intro || '')}</div>
+    <div class="filters">
+      <input id="fQ" type="search" placeholder="Поиск: название или номер" value="${esc(f.q)}">
+      <select id="fTopic"><option value="">Все темы</option>${t.topics.map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join('')}</select>
+      <select id="fDiff"><option value="">Любая сложность</option><option value="1">Easy</option><option value="2">Medium</option></select>
+      <select id="fStatus"><option value="">Любой статус</option><option value="none">Не начато</option><option value="attempted">Есть попытки</option><option value="solved">Решено</option></select>
+    </div>
+    <div id="taskTable"></div>`;
+  $('#fTopic').value = f.topic; $('#fDiff').value = f.diff; $('#fStatus').value = f.status;
+  const upd = () => {
+    Object.assign(state.filter, { q: $('#fQ').value, topic: $('#fTopic').value, diff: $('#fDiff').value, status: $('#fStatus').value });
+    renderTaskTable();
+    renderSidebar();
+  };
+  ['#fQ', '#fTopic', '#fDiff', '#fStatus'].forEach(id => $(id).addEventListener(id === '#fQ' ? 'input' : 'change', upd));
+  renderTaskTable();
+}
+
+function renderTaskTable() {
+  const box = $('#taskTable');
+  if (!box) return;
+  const t = state.tasks;
+  const list = filteredProblems(t);
+  const topicOf = id => t.topics.find(x => x.id === id);
+  box.innerHTML = list.length ? `<table class="catalog">
+    <tr><th></th><th>Задача</th><th>Тема</th><th>Сложность</th><th>LeetCode</th></tr>
+    ${list.map(p => {
+      const topic = topicOf(p.topic);
+      const warn = topic && !topic.lessonsDone ? `<span class="rec" title="Рекомендуется сначала пройти: ${esc(topic.lessons.map(moduleTitle).join(', '))}">урок</span>` : '';
+      return `<tr data-href="#/task/${p.id}">
+        <td class="st ${p.status ? 'st-' + p.status : ''}">${statusMark(p) || '&nbsp;'}</td>
+        <td><a href="#/task/${p.id}">${esc(p.title)}</a></td>
+        <td>${esc(topic?.title || '')} ${warn}</td>
+        <td><span class="lc-diff ${DIFF[p.difficulty]}">${DIFF[p.difficulty]}</span></td>
+        <td>${p.leetcode ? `<a href="${esc(p.leetcode.url)}" target="_blank" rel="noopener" title="${esc(p.leetcode.title)}">#${p.leetcode.num} &#8599;</a>` : ''}</td></tr>`;
+    }).join('')}</table>` : '<p class="placeholder">Ничего не найдено. Сбрось фильтры.</p>';
+  $$('tr[data-href]', box).forEach(tr => tr.onclick = e => { if (e.target.tagName !== 'A') location.hash = tr.dataset.href; });
+}
+
+// ---------------------------------------------------------------- Exercism
+
+async function openExercismHome() {
+  state.view = { type: 'exercism', id: 'exercism', codeMode: 'program' };
+  setPanel('sandbox');
+  $('#crumb').textContent = 'Exercism';
+  const draft = (await api('/draft/sandbox')).code;
+  setEditorModel('sandbox', draft ?? DEFAULT_SANDBOX, DEFAULT_SANDBOX);
+  const x = state.exercism;
+  const groups = groupByModule(x, x.problems).filter(g => g.items.length);
+  $('#content').innerHTML = `<h1>${esc(x.title || 'Exercism')}</h1>
+    <div class="md">${renderMd(x.intro || '')}</div>
+    ${groups.map(g => `<h2>${esc(g.title)}</h2><ul>${g.items.map(p =>
+      `<li><a href="#/ex/${p.id}">${esc(p.title)}</a> <span class="st ${p.status ? 'st-' + p.status : ''}">${statusMark(p)}</span></li>`).join('')}</ul>`).join('')}`;
+}
+
+// ---------------------------------------------------------------- Задача (любого типа)
+
+async function openProblem(id, type) {
+  const p = await api('/problem/' + id);
+  const codeModeOf = { program: 'program', function: 'function', design: 'function', xunit: 'xunit' };
+  state.view = { type, id, data: p, hintsShown: 0, codeMode: codeModeOf[p.kind] || 'program' };
+  setPanel(type);
+  if (type === 'problem') {
+    const mod = state.course.modules.find(m => m.id === p.module);
+    $('#crumb').textContent = (mod ? mod.title + ' / ' : '') + p.title;
+  } else if (type === 'task') {
+    const topic = state.tasks.topics.find(t => t.id === p.topic);
+    $('#crumb').textContent = 'Задачи / ' + (topic ? topic.title + ' / ' : '') + p.title;
+  } else {
+    $('#crumb').textContent = 'Exercism / ' + p.title;
+  }
+  const starter = p.starter ?? '';
+  setEditorModel('p:' + id, p.draft ?? starter, starter, type === 'problem' ? 'Program.cs' : 'Solution.cs');
+  if (type === 'task') $('#stdin').value = (p.samples || []).map(s => s.raw).join('\n');
+  else if (type === 'problem') $('#stdin').value = p.samples?.[0]?.input ?? '';
+  renderProblem();
+}
+
+function samplesHtml(p, type) {
+  if (!p.samples?.length) return '';
+  if (type === 'task') {
+    return `<h2>Примеры</h2>${p.samples.map((s, i) => `
+      <div class="example"><div class="example-title">Пример ${i + 1}</div>
+        <pre class="plain"><b>Ввод:</b> ${esc(s.input).replace(/\n/g, ', ')}\n<b>Вывод:</b> ${esc(s.output)}</pre></div>`).join('')}
+      <div class="sample-actions"><button id="btnSamplesToInput">&darr; Примеры в Тесткейсы</button></div>`;
+  }
+  const rows = p.samples.map((s, i) => `
     <tr><td><pre><code>${esc(s.input)}</code></pre>
       <div class="sample-actions"><button data-sample="${i}">&darr; во Ввод</button></div></td>
       <td><pre><code>${esc(s.output)}</code></pre></td></tr>`).join('');
+  return `<h2>Примеры</h2><table class="samples"><tr><th>Ввод</th><th>Вывод</th></tr>${rows}</table>`;
+}
+
+function renderProblem() {
+  const v = state.view, p = v.data, type = v.type;
+  const statusTag = p.status === 'solved' ? '<span class="tag solved">&#10003; Решено</span>' :
+    p.status === 'attempted' ? `<span class="tag attempted">Попыток: ${p.attempts}, лучший результат ${p.bestScore}%</span>` : '';
   const canSolution = p.status === 'solved' || p.attempts >= 3;
   const hist = (p.history || []).length ? `<div class="box"><h3>Мои попытки</h3><table class="history">${p.history.map((h, i) =>
     `<tr><td>${new Date(h.at).toLocaleString('ru-RU')}</td><td><b class="${h.verdict === 'AC' ? 'st-solved' : 'st-attempted'}">${verdictName(h.verdict)}</b></td><td>${h.score}%</td>
       <td><button class="link" data-attempt="${i}">открыть код</button></td></tr>`).join('')}</table></div>` : '';
 
+  let meta, extra = '', after = '';
+  if (type === 'task') {
+    const topic = state.tasks.topics.find(t => t.id === p.topic);
+    const lc = p.leetcode;
+    meta = `<span class="lc-diff ${DIFF[p.difficulty]}">${DIFF[p.difficulty]}</span>
+      ${topic ? `<span>${esc(topic.title)}</span>` : ''}
+      ${lc ? `<a href="${esc(lc.url)}" target="_blank" rel="noopener">Похожа на LeetCode #${lc.num} ${esc(lc.title)} &#8599;</a>` : ''}
+      ${statusTag}`;
+    if (topic && !topic.lessonsDone)
+      extra = `<div class="note">Рекомендуется сначала пройти: ${topic.lessons.map(mid => esc(moduleTitle(mid))).join(', ')}. Решать можно и сейчас.</div>`;
+    if (topic?.intro && state.tasks.problems.find(x => x.topic === p.topic)?.id === p.id)
+      extra += `<details class="box" open><summary><b>Вводная к теме «${esc(topic.title)}»</b></summary><div class="md">${renderMd(topic.intro)}</div></details>`;
+    if (lc) after = `<div class="box lc-submit ${p.status === 'solved' ? 'hot' : ''}">
+        <div><b>${p.status === 'solved' ? 'Решено! Теперь сдай оригинал на LeetCode' : 'Оригинал на LeetCode'}</b>
+        <div class="muted">LeetCode проверит на своих тестах, в том числе на скорость.</div></div>
+        <a class="btn ${p.status === 'solved' ? 'submit' : ''}" href="${esc(lc.url)}" target="_blank" rel="noopener">Сдать #${lc.num} на LeetCode &#8599;</a>
+        <label class="lc-check"><input type="checkbox" data-lc="${lc.num}" ${state.course.leetcodeSolvedSet?.has(lc.num) ? 'checked' : ''}> сдал</label></div>`;
+  } else if (type === 'ex') {
+    meta = `<span>Exercism</span><span>Тестов: ${p.testCount}</span>
+      ${p.sourceUrl ? `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">Оригинал на Exercism (англ.) &#8599;</a>` : ''}${statusTag}`;
+    after = `<details class="box"><summary><b>Тесты</b> <span class="muted">(только чтение: по ним проверяется решение)</span></summary>
+        <pre class="no-btn"><code class="language-csharp">${esc(p.testsSource || '')}</code></pre></details>
+      <p class="muted license">Задача из <a href="https://github.com/exercism/csharp" target="_blank" rel="noopener">exercism/csharp</a>, лицензия MIT. Условие переведено на русский.</p>`;
+  } else {
+    meta = `<span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span>
+      <span>Лимит времени: ${(p.timeLimitMs / 1000).toFixed(1)} с</span><span>Тестов: ${p.testCount}</span>${statusTag}`;
+  }
+
+  const navRow = type === 'problem' ? navRowHtml(p.id)
+    : type === 'task' ? setNavRowHtml(state.tasks.problems, p.id, 'task')
+    : setNavRowHtml(groupByModule(state.exercism, state.exercism.problems).flatMap(g => g.items), p.id, 'ex');
+
   $('#content').innerHTML = `<h1>${esc(p.title)}</h1>
-    <div class="meta"><span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span>
-      <span>Лимит времени: ${(p.timeLimitMs / 1000).toFixed(1)} с</span><span>Тестов: ${p.testCount}</span>${statusTag}</div>
+    <div class="meta">${meta}</div>
+    ${extra}
     <div class="md">${renderMd(p.statement)}</div>
     ${p.inputFormat ? `<h2>Входные данные</h2><div class="md">${renderMd(p.inputFormat)}</div>` : ''}
     ${p.outputFormat ? `<h2>Выходные данные</h2><div class="md">${renderMd(p.outputFormat)}</div>` : ''}
-    ${samples ? `<h2>Примеры</h2><table class="samples"><tr><th>Ввод</th><th>Вывод</th></tr>${samples}</table>` : ''}
+    ${samplesHtml(p, type)}
+    ${p.constraints ? `<h2>Ограничения</h2><div class="md">${renderMd(p.constraints)}</div>` : ''}
     ${p.notes ? `<h2>Пояснение</h2><div class="md">${renderMd(p.notes)}</div>` : ''}
     <div class="box">
       <div id="hints"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${p.hintCount ? `<button id="btnHint">Подсказка (${state.view.hintsShown + 1} из ${p.hintCount})</button>` : ''}
+        ${p.hintCount ? `<button id="btnHint">Подсказка (${v.hintsShown + 1} из ${p.hintCount})</button>` : ''}
         <button id="btnSolution" ${canSolution ? '' : 'disabled'} title="${canSolution ? '' : 'Станет доступно после решения или 3 попыток'}">Показать решение</button>
       </div>
       <div id="solutionBox"></div>
     </div>
+    ${after}
     ${hist}
-    ${navRowHtml(p.id)}`;
+    ${navRow}`;
   decorateCode($('#content'));
+  bindLcChecks($('#content'));
 
   $$('[data-sample]').forEach(b => b.onclick = () => { $('#stdin').value = p.samples[+b.dataset.sample].input; toast('Пример скопирован во Ввод'); });
+  const bs = $('#btnSamplesToInput');
+  if (bs) bs.onclick = () => { $('#stdin').value = p.samples.map(s => s.raw).join('\n'); toast('Примеры скопированы в Тесткейсы'); };
   $$('[data-attempt]').forEach(b => b.onclick = async () => {
     const r = await api(`/problem/${p.id}/attempt/${b.dataset.attempt}`);
     replaceEditorText(r.code); toast('Код попытки в редакторе. Ctrl+Z вернет текущий');
@@ -572,13 +974,18 @@ async function showSolution() {
 let busy = false;
 async function runCode() {
   if (busy) return;
+  const type = state.view?.type;
+  if (type === 'ex') return submitCode();
   busy = true;
   setBusy(true, 'run');
   switchTab('output');
   const out = $('#tab-output');
   out.innerHTML = '<div class="placeholder">Компиляция и запуск...</div>';
   try {
-    const r = await api('/run', { code: editor.getValue(), input: $('#stdin').value });
+    const body = { code: editor.getValue(), input: $('#stdin').value };
+    if (type === 'task') body.problemId = state.view.id;
+    const r = await api('/run', body);
+    if (r.kind === 'function') return renderFunctionRun(r.result);
     if (r.status === 'ce') {
       showDiagnostics(r.diagnostics);
       out.innerHTML = `<div class="out-hint">Ошибка компиляции. Код не запустился: исправь ошибки (клик переносит к строке).</div>${diagListHtml(r.diagnostics.filter(d => d.severity === 'error'))}`;
@@ -598,8 +1005,36 @@ async function runCode() {
   }
 }
 
+function renderFunctionRun(r) {
+  const out = $('#tab-output');
+  if (r.status === 'input') {
+    out.innerHTML = `<div class="out-hint">${esc(r.message)}</div>`;
+    return;
+  }
+  if (r.status === 'ce') {
+    showDiagnostics(r.diagnostics);
+    const errs = r.diagnostics.filter(d => d.severity === 'error');
+    out.innerHTML = `<div class="out-hint">${errs.length ? 'Ошибка компиляции. Исправь ошибки (клик переносит к строке).' : esc(r.message)}</div>${diagListHtml(errs)}`;
+    bindDiagClicks(out);
+    return;
+  }
+  const allOk = r.cases.every(c => c.match === true);
+  out.innerHTML = `<div class="out-meta">${allOk ? '&#10003; Совпадает с ожидаемым на всех тесткейсах' : 'Сравни свой вывод с ожидаемым'} &middot; ожидаемый ответ считает эталонное решение</div>
+    ${r.cases.map(c => `<div class="case ${c.match === true ? 'ok' : c.match === false || c.error ? 'bad' : ''}">
+      <div class="case-title">Тесткейс ${c.index + 1} ${c.match === true ? '&#10003;' : c.match === false ? '&#10006;' : ''}
+        <span class="muted">${c.ms ? c.ms.toFixed(1) + ' мс' : ''}</span></div>
+      <div class="cols">
+        <div><div class="lbl">Ввод</div><pre>${esc(c.input)}</pre></div>
+        <div><div class="lbl">Твой вывод</div><pre>${c.output != null ? esc(c.output) : '<span class="muted">-</span>'}</pre></div>
+        <div><div class="lbl">Ожидается</div><pre>${c.expected != null ? esc(c.expected) : '<span class="muted">-</span>'}</pre></div>
+      </div>
+      ${c.stdout ? `<div class="lbl">Console.WriteLine</div><pre class="out-stdout">${esc(c.stdout)}</pre>` : ''}
+      ${c.error ? `<pre class="out-stderr">${esc(c.error)}</pre>` : ''}</div>`).join('')}`;
+}
+
 async function submitCode() {
-  if (busy || state.view?.type !== 'problem') return;
+  const type = state.view?.type;
+  if (busy || !['problem', 'task', 'ex'].includes(type)) return;
   busy = true;
   setBusy(true, 'submit');
   switchTab('judge');
@@ -609,19 +1044,15 @@ async function submitCode() {
   try {
     const r = await api('/submit', { problemId: p.id, code: editor.getValue() });
     renderJudge(r);
-    // обновляем статус и боковую панель
-    const meta = findProblemMeta(p.id);
-    const wasSolved = meta.status === 'solved';
-    meta.status = r.verdict === 'AC' ? 'solved' : (meta.status === 'solved' ? 'solved' : 'attempted');
-    meta.score = Math.max(meta.score || 0, r.score);
-    if (r.verdict === 'AC' && !wasSolved) state.course.solved++;
+    const wasSolved = p.status === 'solved';
     const fresh = await api('/problem/' + p.id);
     state.view.data = fresh;
     const hintsShown = state.view.hintsShown;
+    state.view.hintsShown = 0;
     renderProblem();
-    for (let i = 0; i < hintsShown; i++) { state.view.hintsShown = i; await showNextHint(); }
-    renderSidebar();
-    renderProgress();
+    for (let i = 0; i < hintsShown; i++) await showNextHint();
+    await refreshSummaries();
+    markActiveItem();
     if (r.verdict === 'AC') toast(wasSolved ? 'Снова все тесты пройдены' : 'Задача решена! &#127881;');
   } catch (e) {
     box.innerHTML = `<div class="out-hint">Ошибка проверки: ${esc(e.message)}</div>`;
@@ -632,58 +1063,80 @@ async function submitCode() {
 }
 
 function verdictName(v) {
-  return { AC: 'Принято', WA: 'Неправильный ответ', TLE: 'Превышено время', RE: 'Ошибка выполнения', CE: 'Ошибка компиляции', OLE: 'Слишком большой вывод' }[v] || v;
+  return { AC: 'Принято', WA: 'Неправильный ответ', TLE: 'Превышено время', RE: 'Ошибка выполнения', CE: 'Ошибка компиляции', OLE: 'Слишком большой вывод', SKIP: 'Не запускался' }[v] || v;
 }
 
 function renderJudge(r) {
   const box = $('#tab-judge');
+  const type = state.view.type;
   if (r.verdict === 'CE') {
     showDiagnostics(r.diagnostics);
-    box.innerHTML = `<div class="verdict bad">&#10006; ${verdictName('CE')}</div>${diagListHtml(r.diagnostics.filter(d => d.severity === 'error'))}`;
+    const errs = r.diagnostics.filter(d => d.severity === 'error');
+    box.innerHTML = `<div class="verdict bad">&#10006; ${verdictName('CE')}</div>
+      ${errs.length ? diagListHtml(errs) : `<div class="out-hint">${esc(r.message)}</div>`}`;
     bindDiagClicks(box);
     return;
   }
-  const next = r.verdict === 'AC' ? nextUnsolved(state.view.id) : null;
-  const chips = r.tests.map(t => `<span class="tchip ${t.verdict} ${t.sample ? 'sample' : ''}" data-i="${t.index}"
-    title="${verdictName(t.verdict)}, ${t.timeMs} мс${t.sample ? ' (пример, нажми для деталей)' : ''}">#${t.index + 1} ${t.verdict}</span>`).join('');
+  const next = r.verdict === 'AC' ? nextAfter(state.view.id, type) : null;
+  const named = r.tests.some(t => t.name);
+  const chips = named
+    ? `<div class="test-list">${r.tests.map(t => `<div class="test-row ${t.verdict}" data-i="${t.index}">
+        <span class="mark">${t.verdict === 'AC' ? '&#10003;' : t.verdict === 'SKIP' ? '&middot;' : '&#10006;'}</span>
+        <span class="tname">${esc(t.name)}</span><span class="muted">${t.verdict === 'AC' ? t.timeMs + ' мс' : verdictName(t.verdict)}</span></div>`).join('')}</div>`
+    : `<div class="tests">${r.tests.map(t => `<span class="tchip ${t.verdict} ${t.sample ? 'sample' : ''}" data-i="${t.index}"
+        title="${verdictName(t.verdict)}, ${t.timeMs} мс${t.sample ? ' (пример, нажми для деталей)' : ''}">#${t.index + 1} ${t.verdict}</span>`).join('')}</div>`;
   const firstBad = r.tests.find(t => t.verdict !== 'AC');
   box.innerHTML = `<div class="verdict ${r.verdict === 'AC' ? 'AC celebrate' : 'bad'}">
       ${r.verdict === 'AC' ? '&#10003;' : '&#10006;'} ${esc(r.message)}
       <span class="score">${r.passed}/${r.total} тестов &middot; ${r.score}%</span></div>
-    <div class="tests">${chips}</div>
+    ${chips}
     <div id="tdetail"></div>
     ${next ? `<button class="submit" onclick="location.hash='#/${next.type}/${next.id}'">Дальше: ${esc(next.title)} &rarr;</button>` : ''}`;
   const showDetail = t => {
     if (!t) { $('#tdetail').innerHTML = ''; return; }
-    const hidden = !t.sample;
+    const hidden = !t.sample && !t.name;
     $('#tdetail').innerHTML = `<div class="tdetail">
-      <div><b>Тест ${t.index + 1}:</b> ${verdictName(t.verdict)} &middot; ${t.timeMs} мс ${hidden ? '<span class="muted">(скрытый тест: данные не показываются)</span>' : ''}</div>
+      <div><b>${t.name ? esc(t.name) : 'Тест ' + (t.index + 1)}:</b> ${verdictName(t.verdict)} &middot; ${t.timeMs} мс ${hidden ? '<span class="muted">(скрытый тест: данные не показываются)</span>' : ''}</div>
       ${t.hint ? `<div class="out-hint">${esc(t.hint)}</div>` : ''}
-      ${!hidden ? `<div class="cols">
+      ${t.input != null || t.expected != null ? `<div class="cols">
         <div><div class="lbl">Ввод</div><pre>${esc(t.input)}</pre></div>
         <div><div class="lbl">Ожидалось</div><pre>${esc(t.expected)}</pre></div>
-        <div><div class="lbl">Твой вывод</div><pre>${esc(t.actual) || '<span class="muted">(пусто)</span>'}</pre></div></div>` : ''}
+        <div><div class="lbl">Твой ответ</div><pre>${esc(t.actual) || '<span class="muted">(пусто)</span>'}</pre></div></div>` : ''}
+      ${t.stdout ? `<div class="lbl">Console.WriteLine</div><pre>${esc(t.stdout)}</pre>` : ''}
       ${t.stderr ? `<pre class="out-stderr">${esc(t.stderr)}</pre>` : ''}</div>`;
   };
-  $$('.tchip.sample', box).forEach(c => c.onclick = () => showDetail(r.tests[+c.dataset.i]));
+  $$('.tchip.sample, .test-row', box).forEach(c => c.onclick = () => showDetail(r.tests[+c.dataset.i]));
   showDetail(firstBad);
 }
 
-function nextUnsolved(currentId) {
+function nextAfter(currentId, type) {
+  if (type === 'task') {
+    const list = state.tasks.problems;
+    const i = list.findIndex(p => p.id === currentId);
+    const n = list.slice(i + 1).find(p => p.status !== 'solved');
+    return n ? { type: 'task', id: n.id, title: n.title } : null;
+  }
+  if (type === 'ex') {
+    const list = groupByModule(state.exercism, state.exercism.problems).flatMap(g => g.items);
+    const i = list.findIndex(p => p.id === currentId);
+    const n = list.slice(i + 1).find(p => p.status !== 'solved');
+    return n ? { type: 'ex', id: n.id, title: n.title } : null;
+  }
   const i = state.order.findIndex(o => o.id === currentId);
   for (let j = i + 1; j < state.order.length; j++) {
     const o = state.order[j];
     if (o.type === 'lesson') return o;
-    if (findProblemMeta(o.id)?.status !== 'solved') return o;
+    if (findCourseProblem(o.id)?.status !== 'solved') return o;
   }
   return null;
 }
 
 function setBusy(on, which) {
-  $('#btnRun').disabled = on;
-  $('#btnSubmit').disabled = on;
-  $('#btnRun').innerHTML = on && which === 'run' ? '&#8987; Запуск...' : '&#9654; Запустить';
-  $('#btnSubmit').innerHTML = on && which === 'submit' ? '&#8987; Проверка...' : '&#10003; Отправить';
+  const run = $('#btnRun'), submit = $('#btnSubmit');
+  run.disabled = on;
+  submit.disabled = on;
+  run.innerHTML = on && which === 'run' ? '&#8987; Запуск...' : run.dataset.label || '&#9654; Запустить';
+  submit.innerHTML = on && which === 'submit' ? '&#8987; Проверка...' : submit.dataset.label || '&#10003; Отправить';
 }
 
 function switchTab(name) {
@@ -698,6 +1151,10 @@ function bindUi() {
   $('#btnSubmit').onclick = submitCode;
   $('#btnSandbox').onclick = () => location.hash = '#/sandbox';
   $('#btnSidebar').onclick = () => { document.body.classList.toggle('no-sidebar'); };
+  $$('#modeSwitch button').forEach(b => b.onclick = () => {
+    const target = { learn: '#/', tasks: '#/tasks', exercism: '#/exercism' }[b.dataset.mode];
+    location.hash = target;
+  });
   $('#btnReset').onclick = () => {
     const starter = state.starters.get(currentKey()) ?? '';
     replaceEditorText(starter);

@@ -4,7 +4,13 @@ namespace SharpLearn.Services;
 
 public sealed record TestResultDto(
     int Index, string Verdict, long TimeMs, bool Sample,
-    string Input, string Expected, string Actual, string Stderr, string Hint);
+    string Input, string Expected, string Actual, string Stderr, string Hint)
+{
+    /// <summary>Имя теста (Exercism).</summary>
+    public string Name { get; init; }
+    /// <summary>Что метод напечатал через Console (только для примеров).</summary>
+    public string Stdout { get; init; }
+}
 
 public sealed record SubmitResultDto(
     string Verdict, int Score, int Passed, int Total,
