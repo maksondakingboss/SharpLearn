@@ -10,13 +10,16 @@
     <!-- Русские сообщения компилятора (CS0103 и т.д.) -->
     <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- XML-документация пакетов рядом с dll: подсказки при наведении для SqlConnection, DbContext и т.д. -->
+    <CopyDocumentationFilesFromPackages>true</CopyDocumentationFilesFromPackages>
   </PropertyGroup>
 
   <!-- Обычная сборка: Roslyn берется из NuGet -->
   <ItemGroup Condition="'$(LocalRoslynDir)' == ''">
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
-    <!-- Раздел SQL: подключение к SQL Server / LocalDB -->
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.1" />
+    <!-- Раздел SQL: SQL Server / LocalDB. EF Core подтягивает и Microsoft.Data.SqlClient (ADO.NET);
+         обе библиотеки доступны и коду ученика в модулях ADO.NET и EF Core -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
   </ItemGroup>
 
   <!-- Без NuGet нет и SqlClient: сервер соберется, но раздел SQL покажет, что SQL Server недоступен -->

@@ -21,9 +21,24 @@ class SqlModule:
         self.lessons, self.problems = [], []
         MODULES.append(self)
 
-    def lesson(self, lid, title, md, links=(), starter=None):
-        self.lessons.append(dict(id=f'{self.id}-{lid}', title=title, md=md.strip(), starter=starter,
+    def lesson(self, lid, title, md, links=(), starter=None, lang=None):
+        """lang='csharp': заготовка урока на C# и запуск со свежей копией базы (строка подключения в SL_DB)."""
+        self.lessons.append(dict(id=f'{self.id}-{lid}', title=title, md=md.strip(), starter=starter, lang=lang,
                                  links=[dict(title=t, url=u) for t, u in links]))
+
+    def csproblem(self, slug, title, diff, statement, tests, solution, starter, alt=None, hints=(), setup=None, tl=15000):
+        """Задача на C# с базой (ADO.NET, EF Core): решение это классы, тесты xUnit получают строку
+        подключения к свежей копии базы из переменной окружения SL_DB. setup: SQL перед запуском тестов."""
+        names = re.findall(r'\[Fact[^\]]*\]\s*public\s+(?:async\s+)?[\w<>]+\s+(\w+)\s*\(', tests)
+        assert names, slug
+        for text in (statement, solution, starter, tests, alt or ''):
+            assert re.search(r'[—–]', text) is None, slug
+        self.problems.append(dict(
+            id=f'{self.id}-{slug}', title=title, difficulty=diff, kind='xunit', data=True, statement=statement.strip(),
+            starter=starter.strip() + '\n', solution=solution.strip() + '\n', alt=(alt.strip() + '\n') if alt else None,
+            hints=list(hints), timeLimitMs=tl, testsSource=tests.strip() + '\n',
+            tests=[dict(name=n.replace('_', ' '), setup=(setup.strip() if (setup and i == 0) else None), sample=False)
+                   for i, n in enumerate(names)]))
 
     def problem(self, slug, title, diff, statement, solution, starter, alt=None, ordered=False,
                 tests=((BASE, None, None),), hints=(), forbid=()):

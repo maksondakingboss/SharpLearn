@@ -68,6 +68,9 @@ public interface ISqlEngine
     string Status { get; }
     /// <summary>Создать свежую копию учебной базы и выполнить скрипты по очереди. null в списке пропускается.</summary>
     Task<SqlRunResult> RunAsync(IReadOnlyList<string> scripts, CancellationToken ct = default);
+    /// <summary>Создать свежую копию базы, выполнить setup (если есть) и вызвать body со строкой подключения к копии.
+    /// Копия удаляется после завершения body. Для кода на C# (ADO.NET, EF Core).</summary>
+    Task<SqlRunResult> RunWithAsync(string setup, Func<string, Task> body, CancellationToken ct = default);
 }
 
 /// <summary>Заглушка для сборки без Microsoft.Data.SqlClient (среда разработки без NuGet).</summary>
@@ -76,6 +79,8 @@ public sealed class UnavailableSqlEngine : ISqlEngine
     public bool Available => false;
     public string Status => "Сервер собран без поддержки SQL Server (Microsoft.Data.SqlClient). Собери проект обычной командой dotnet run.";
     public Task<SqlRunResult> RunAsync(IReadOnlyList<string> scripts, CancellationToken ct = default) =>
+        Task.FromResult(new SqlRunResult { EngineError = Status });
+    public Task<SqlRunResult> RunWithAsync(string setup, Func<string, Task> body, CancellationToken ct = default) =>
         Task.FromResult(new SqlRunResult { EngineError = Status });
 }
 
@@ -173,8 +178,56 @@ public static class SqlCore
 
 /// <summary>Проверка SQL-задач: каждый тест в свежей копии базы, ответ сравнивается с эталонным решением.
 /// Вердикт SE значит "сервер недоступен": попытка ученику не засчитывается.</summary>
-public sealed class SqlJudge(ISqlEngine engine, IWebHostEnvironment env)
+public sealed class SqlJudge(ISqlEngine engine, IWebHostEnvironment env, FunctionJudge functionJudge,
+    CompilerService compiler, RunnerService runner)
 {
+    /// <summary>Строка подключения к копии базы передается коду ученика в этой переменной окружения.</summary>
+    public const string DbVariable = "SL_DB";
+
+    /// <summary>Задачи на C# (ADO.NET, EF Core): юнит-тесты запускаются на свежей копии базы.</summary>
+    public async Task<SubmitResultDto> JudgeDataAsync(Problem p, string code)
+    {
+        if (!engine.Available || !compiler.DataAvailable)
+            return new SubmitResultDto("SE", 0, 0, p.Tests.Count, new(), new(),
+                engine.Available ? "Сервер собран без библиотек ADO.NET и EF Core. Собери проект обычной командой dotnet run." : engine.Status);
+        SubmitResultDto result = null;
+        var run = await engine.RunWithAsync(p.Tests.FirstOrDefault()?.Setup, async cs =>
+            result = await functionJudge.JudgeAsync(p, code, new Dictionary<string, string> { [DbVariable] = cs }));
+        if (run.EngineError != null)
+            return new SubmitResultDto("SE", 0, 0, p.Tests.Count, new(), new(), run.EngineError);
+        if (result == null)
+            return new SubmitResultDto("SE", 0, 0, p.Tests.Count, new(), new(),
+                "Не удалось подготовить данные задачи: " + run.Steps.FirstOrDefault(s => s != null && !s.Ok)?.Error);
+        return result;
+    }
+
+    /// <summary>Запуск консольной программы на C# с доступом к свежей копии базы (уроки ADO.NET и EF Core).</summary>
+    public async Task<object> RunProgramAsync(string code, string input)
+    {
+        if (!engine.Available || !compiler.DataAvailable)
+            return new { engineError = engine.Available ? "Сервер собран без библиотек ADO.NET и EF Core. Собери проект обычной командой dotnet run." : engine.Status };
+        var compiled = compiler.Compile(CodeProfile.DataProgram, code, null, debug: true);
+        if (!compiled.Success)
+            return new { status = "ce", diagnostics = compiled.Diagnostics, compileMs = compiled.TimeMs };
+        object response = null;
+        var run = await engine.RunWithAsync(null, async cs =>
+        {
+            var dll = runner.Prepare(compiled.Assembly);
+            try
+            {
+                var r = await runner.RunAsync(dll, input ?? "", 15000, new Dictionary<string, string> { [DbVariable] = cs }, host: true);
+                response = new
+                {
+                    status = r.Status, stdout = r.Stdout.Length > 200_000 ? r.Stdout[..200_000] + "\n... (вывод обрезан)" : r.Stdout,
+                    stderr = r.Stderr, exitCode = r.ExitCode, timeMs = r.TimeMs, hint = r.Hint,
+                    diagnostics = compiled.Diagnostics, compileMs = compiled.TimeMs,
+                };
+            }
+            finally { runner.Cleanup(dll); }
+        });
+        return run.EngineError != null ? new { engineError = run.EngineError } : response;
+    }
+
     readonly Dictionary<string, SqlResultSet> _expected = new();
     readonly string _cacheDir = Path.Combine(env.ContentRootPath, "data", "sql", "expected");
 
@@ -268,9 +321,10 @@ public sealed class SqlJudge(ISqlEngine engine, IWebHostEnvironment env)
         var report = new List<object>();
         foreach (var p in problems)
         {
-            var r1 = await JudgeAsync(p, p.Solution, db);
-            var r2 = string.IsNullOrWhiteSpace(p.Alt) ? null : await JudgeAsync(p, p.Alt, db);
-            var r3 = await JudgeAsync(p, p.Starter, db);
+            Func<string, Task<SubmitResultDto>> judge = p.Data ? code => JudgeDataAsync(p, code) : code => JudgeAsync(p, code, db);
+            var r1 = await judge(p.Solution);
+            var r2 = string.IsNullOrWhiteSpace(p.Alt) ? null : await judge(p.Alt);
+            var r3 = await judge(p.Starter);
             bool ok = r1.Verdict == "AC" && (r2 == null || r2.Verdict == "AC") && r3.Verdict != "AC";
             report.Add(new
             {

@@ -11,7 +11,9 @@ public sealed record DiagnosticDto(
     string Severity, string Code, string Message,
     int Line, int Column, int EndLine, int EndColumn);
 
-public enum CodeProfile { Program, Function, Xunit }
+/// <summary>Program: консольная программа; Function: метод (LeetCode); Xunit: классы и юнит-тесты;
+/// Data / DataProgram: то же, что Xunit / Program, плюс ADO.NET и EF Core (раздел SQL, работа с базой из C#).</summary>
+public enum CodeProfile { Program, Function, Xunit, Data, DataProgram }
 
 public sealed record CompileResult(bool Success, byte[] Assembly, List<DiagnosticDto> Diagnostics, long TimeMs);
 
@@ -71,6 +73,9 @@ public sealed class CompilerService
 
     public ImmutableArray<MetadataReference> References { get; }
     public string ReferenceSource { get; }
+    /// <summary>Сборки ADO.NET (Microsoft.Data.SqlClient) и EF Core для задач раздела SQL на C#.</summary>
+    public ImmutableArray<MetadataReference> DataReferences { get; }
+    public bool DataAvailable => !DataReferences.IsEmpty;
     public string DotnetRoot { get; }
 
     // Базовые компиляции для каждого режима: ссылки на сборки .NET грузятся один раз
@@ -82,6 +87,8 @@ public sealed class CompilerService
         DotnetRoot = FindDotnetRoot();
         (References, ReferenceSource) = LoadReferences(DotnetRoot);
         log.LogInformation("Roslyn references: {Count} from {Src}", References.Length, ReferenceSource);
+        DataReferences = LoadDataReferences(References);
+        var dataRefs = References.AddRange(DataReferences);
 
         var harnessDir = Path.Combine(env.ContentRootPath, "Harness");
         string H(string f) => File.ReadAllText(Path.Combine(harnessDir, f));
@@ -102,10 +109,14 @@ public sealed class CompilerService
         _analysis[CodeProfile.Program] = CSharpCompilation.Create("UserCode", new[] { usings }, References, Options);
         _analysis[CodeProfile.Function] = CSharpCompilation.Create("UserCode", new[] { usings, prelude }, References, lib);
         _analysis[CodeProfile.Xunit] = CSharpCompilation.Create("UserCode", new[] { usings }, References, lib);
+        _analysis[CodeProfile.Data] = CSharpCompilation.Create("UserCode", new[] { usings }, dataRefs, lib);
+        _analysis[CodeProfile.DataProgram] = CSharpCompilation.Create("UserCode", new[] { usings }, dataRefs, Options);
 
         _emit[CodeProfile.Program] = CSharpCompilation.Create("UserCode", new[] { usings, boot }, References, Options);
         _emit[CodeProfile.Function] = CSharpCompilation.Create("UserCode", new[] { usings, boot, prelude, runnerFn }, References, runnerOpts);
         _emit[CodeProfile.Xunit] = CSharpCompilation.Create("UserCode", new[] { usings, boot, shim, runnerXu }, References, runnerOpts);
+        _emit[CodeProfile.Data] = CSharpCompilation.Create("UserCode", new[] { usings, boot, shim, runnerXu }, dataRefs, runnerOpts);
+        _emit[CodeProfile.DataProgram] = CSharpCompilation.Create("UserCode", new[] { usings, boot }, dataRefs, Options);
 
         // Прогрев, чтобы первый запуск не ждал загрузки метаданных
         Task.Run(() =>
@@ -114,7 +125,10 @@ public sealed class CompilerService
         });
     }
 
-    public static string UserFileFor(CodeProfile p) => p == CodeProfile.Program ? UserFile : "Solution.cs";
+    public static string UserFileFor(CodeProfile p) => p is CodeProfile.Program or CodeProfile.DataProgram ? UserFile : "Solution.cs";
+
+    /// <summary>Нужно ли запускать сборку через сервер (--sl-host), чтобы ей были доступны SqlClient и EF Core.</summary>
+    public static bool NeedsHost(CodeProfile p) => p is CodeProfile.Data or CodeProfile.DataProgram;
 
     public SyntaxTree Parse(string code, CodeProfile profile = CodeProfile.Program) =>
         CSharpSyntaxTree.ParseText(code ?? "", ParseOptions, path: UserFileFor(profile), encoding: Encoding.UTF8);
@@ -189,6 +203,65 @@ public sealed class CompilerService
         // .../dotnet/shared/Microsoft.NETCore.App/10.0.x/
         var runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
         return Path.GetFullPath(Path.Combine(runtimeDir, "..", "..", ".."));
+    }
+
+    /// <summary>
+    /// SqlClient и EF Core лежат рядом с сервером (их подтягивает NuGet при сборке SharpLearn),
+    /// Microsoft.Extensions.* (их использует EF Core) берутся из общего фреймворка ASP.NET Core.
+    /// Если сервер собран без SqlClient, список пустой.
+    /// </summary>
+    static ImmutableArray<MetadataReference> LoadDataReferences(ImmutableArray<MetadataReference> baseRefs)
+    {
+        try
+        {
+            var bin = AppContext.BaseDirectory;
+            var taken = baseRefs.OfType<PortableExecutableReference>()
+                .Select(r => Path.GetFileName(r.FilePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            var extDir = Path.GetDirectoryName(typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection).Assembly.Location);
+            if (!string.IsNullOrEmpty(extDir))
+                foreach (var f in Directory.GetFiles(extDir, "Microsoft.Extensions.*.dll"))
+                    files[Path.GetFileName(f)] = f;
+
+            foreach (var f in Directory.GetFiles(bin, "*.dll"))
+            {
+                var name = Path.GetFileName(f);
+                if (taken.Contains(name)) continue;
+                if (name.StartsWith("Microsoft.CodeAnalysis", StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.StartsWith("SharpLearn", StringComparison.OrdinalIgnoreCase)) continue;
+                files[name] = f;
+            }
+            if (!files.ContainsKey("Microsoft.Data.SqlClient.dll"))
+            {
+                var rt = Path.Combine(bin, "runtimes");
+                var found = Directory.Exists(rt)
+                    ? Directory.GetFiles(rt, "Microsoft.Data.SqlClient.dll", SearchOption.AllDirectories).FirstOrDefault()
+                    : null;
+                if (found == null) return ImmutableArray<MetadataReference>.Empty;
+                files["Microsoft.Data.SqlClient.dll"] = found;
+            }
+
+            var list = ImmutableArray.CreateBuilder<MetadataReference>();
+            foreach (var f in files.Values)
+            {
+                try
+                {
+                    // Пропускаем нативные dll и прочее, что не является сборкой .NET
+                    using var stream = File.OpenRead(f);
+                    using var pe = new System.Reflection.PortableExecutable.PEReader(stream);
+                    if (!pe.HasMetadata) continue;
+                    var xml = Path.ChangeExtension(f, ".xml");
+                    list.Add(MetadataReference.CreateFromFile(f, documentation: File.Exists(xml) ? new XmlDocProvider(xml) : null));
+                }
+                catch { }
+            }
+            return list.ToImmutable();
+        }
+        catch
+        {
+            return ImmutableArray<MetadataReference>.Empty;
+        }
     }
 
     static (ImmutableArray<MetadataReference>, string) LoadReferences(string dotnetRoot)

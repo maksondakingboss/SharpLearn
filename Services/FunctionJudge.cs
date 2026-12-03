@@ -22,7 +22,8 @@ public sealed class FunctionJudge(CompilerService compiler, RunnerService runner
 
     // ------------------------------------------------------------------ Проверка (Отправить)
 
-    public async Task<SubmitResultDto> JudgeAsync(Problem p, string code)
+    /// <param name="env">Переменные окружения для запуска (для задач с базой: строка подключения SL_DB).</param>
+    public async Task<SubmitResultDto> JudgeAsync(Problem p, string code, IReadOnlyDictionary<string, string> env = null)
     {
         var compiled = compiler.Compile(p.Profile, code, p.TestsSource);
         if (!compiled.Success)
@@ -30,7 +31,7 @@ public sealed class FunctionJudge(CompilerService compiler, RunnerService runner
                 "Ошибка компиляции: исправь ошибки, отмеченные в редакторе.");
 
         var spec = BuildSpec(p, p.Tests.Select(t => t.Args));
-        var (lines, outcome, fatal) = await RunHarness(compiled.Assembly, spec, p);
+        var (lines, outcome, fatal) = await RunHarness(compiled.Assembly, spec, p, env);
         if (fatal != null)
             return new SubmitResultDto("CE", 0, 0, p.Tests.Count, compiled.Diagnostics, new(), fatal);
 
@@ -177,13 +178,14 @@ public sealed class FunctionJudge(CompilerService compiler, RunnerService runner
 
     // ------------------------------------------------------------------ Общее
 
-    async Task<(List<JsonObject> lines, RunOutcome outcome, string fatal)> RunHarness(byte[] asm, string spec, Problem p)
+    async Task<(List<JsonObject> lines, RunOutcome outcome, string fatal)> RunHarness(byte[] asm, string spec, Problem p,
+        IReadOnlyDictionary<string, string> env = null)
     {
         var dll = runner.Prepare(asm);
         try
         {
-            int limit = Math.Min(20000, p.TimeLimitMs + 3000);
-            var outcome = await runner.RunAsync(dll, spec, limit);
+            int limit = Math.Min(30000, p.TimeLimitMs + 3000);
+            var outcome = await runner.RunAsync(dll, spec, limit, env, host: CompilerService.NeedsHost(p.Profile));
             var lines = ParseLines(outcome.Stdout);
             var fatal = lines.Select(l => (string)l["fatal"]).FirstOrDefault(f => f != null);
             return (lines.Where(l => l["i"] != null).ToList(), outcome, fatal);

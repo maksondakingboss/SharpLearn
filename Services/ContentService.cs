@@ -18,6 +18,8 @@ public sealed class Lesson
     public string Title { get; set; }
     public string Md { get; set; }
     public string Starter { get; set; }
+    /// <summary>Язык заготовки урока: null (по разделу), "sql" или "csharp" (C# с доступом к учебной базе).</summary>
+    public string Lang { get; set; }
     public List<SourceLink> Links { get; set; } = new();
     /// <summary>Задачи LeetCode, которые можно решить после урока.</summary>
     public List<LeetCodeRef> Leetcode { get; set; } = new();
@@ -89,12 +91,14 @@ public sealed class Problem
     public bool Ordered { get; set; }
     /// <summary>Запрещенные конструкции в решении (например, функция над столбцом в WHERE).</summary>
     public List<ForbidRule> Forbid { get; set; } = new();
+    /// <summary>Задача на C# с доступом к учебной базе (ADO.NET, EF Core): тесты получают строку подключения из SL_DB.</summary>
+    public bool Data { get; set; }
 
     public bool IsFunctionLike => Kind is "function" or "design";
     public CodeProfile Profile => Kind switch
     {
         "function" or "design" => CodeProfile.Function,
-        "xunit" => CodeProfile.Xunit,
+        "xunit" => Data ? CodeProfile.Data : CodeProfile.Xunit,
         _ => CodeProfile.Program
     };
 }

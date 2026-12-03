@@ -114,7 +114,13 @@ EXEC sp_executesql @sql;", ct);
         foreach (var f in Directory.GetFiles(_dir, "SL_run_*")) { try { File.Delete(f); } catch { } }
     }
 
-    public async Task<SqlRunResult> RunAsync(IReadOnlyList<string> scripts, CancellationToken ct = default)
+    public Task<SqlRunResult> RunAsync(IReadOnlyList<string> scripts, CancellationToken ct = default) =>
+        RunCoreAsync(scripts, null, ct);
+
+    public Task<SqlRunResult> RunWithAsync(string setup, Func<string, Task> body, CancellationToken ct = default) =>
+        RunCoreAsync(new[] { setup }, body, ct);
+
+    async Task<SqlRunResult> RunCoreAsync(IReadOnlyList<string> scripts, Func<string, Task> body, CancellationToken ct)
     {
         string backup;
         try
@@ -138,12 +144,18 @@ EXEC sp_executesql @sql;", ct);
             var result = new SqlRunResult();
             await using var conn = new SqlConnection(ConnectionString(name, pooling: false));
             await conn.OpenAsync(ct);
+            bool ok = true;
             foreach (var script in scripts)
             {
                 if (script == null) { result.Steps.Add(null); continue; }
                 var step = await ExecuteScriptAsync(conn, script, ct);
                 result.Steps.Add(step);
-                if (!step.Ok) break;
+                if (!step.Ok) { ok = false; break; }
+            }
+            if (ok && body != null)
+            {
+                await conn.CloseAsync();
+                await body(ConnectionString(name, pooling: false));
             }
             return result;
         }

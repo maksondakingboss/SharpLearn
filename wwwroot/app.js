@@ -626,12 +626,16 @@ function setNavRowHtml(list, id, kind) {
 
 async function openLesson(id, sql = false) {
   const l = await api('/lesson/' + id);
-  state.view = { type: 'lesson', id, data: l, codeMode: sql ? 'sql' : 'program', sql };
-  setPanel(sql ? 'sqllesson' : 'lesson');
+  // уроки ADO.NET и EF Core: код на C#, который работает со свежей копией учебной базы
+  const cs = sql && l.lang === 'csharp';
+  state.view = { type: 'lesson', id, data: l, codeMode: cs ? 'dataprogram' : sql ? 'sql' : 'program', sql };
+  setPanel(cs ? 'lesson' : sql ? 'sqllesson' : 'lesson');
   const mod = (sql ? state.sql.modules : state.course.modules).find(m => m.id === l.module);
   $('#crumb').textContent = (sql ? 'SQL / ' : '') + (mod ? mod.title + ' / ' : '') + l.title;
-  const starter = l.starter || firstCodeBlock(l.md, sql ? 'sql' : 'csharp') || (sql ? DEFAULT_SQL : DEFAULT_SANDBOX);
-  setEditorModel('l:' + id, l.draft ?? starter, starter, sql ? 'query.sql' : 'Program.cs', sql ? 'sql' : 'csharp');
+  const sqlEditor = sql && !cs;
+  const starter = l.starter || firstCodeBlock(l.md, sqlEditor ? 'sql' : 'csharp') || (sqlEditor ? DEFAULT_SQL : DEFAULT_SANDBOX);
+  setEditorModel('l:' + id, l.draft ?? starter, starter, sqlEditor ? 'query.sql' : 'Program.cs', sqlEditor ? 'sql' : 'csharp');
+  if (cs) $('#stdin').placeholder = 'Программа работает со свежей копией учебной базы: строка подключения в переменной окружения SL_DB';
 
   const links = (l.links || []).length ? `<div class="box"><h3>Почитать подробнее</h3><ul class="links">${l.links.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></div>` : '';
   const lcBlock = (l.leetcode || []).length ? `<div class="box lc-box"><h3>&#128275; Теперь тебе по силам на LeetCode</h3>
@@ -863,7 +867,7 @@ async function openExercismHome() {
 async function openProblem(id, type) {
   const p = await api('/problem/' + id);
   const codeModeOf = { program: 'program', function: 'function', design: 'function', xunit: 'xunit', sql: 'sql' };
-  state.view = { type, id, data: p, hintsShown: 0, codeMode: codeModeOf[p.kind] || 'program', sql: p.kind === 'sql' };
+  state.view = { type, id, data: p, hintsShown: 0, codeMode: p.mode === 'data' ? 'data' : codeModeOf[p.kind] || 'program', sql: p.kind === 'sql' };
   // задачи курса с юнит-тестами ведут себя как Exercism: ввода нет, проверка тестами
   setPanel(p.kind === 'xunit' ? 'ex' : type);
   if (type === 'sql') {
@@ -933,6 +937,12 @@ function renderProblem() {
     after = `<details class="box"><summary><b>Тесты</b> <span class="muted">(только чтение: по ним проверяется решение)</span></summary>
         <pre class="no-btn"><code class="language-csharp">${esc(p.testsSource || '')}</code></pre></details>
       <p class="muted license">Задача из <a href="https://github.com/exercism/csharp" target="_blank" rel="noopener">exercism/csharp</a>, лицензия MIT. Условие переведено на русский.</p>`;
+  } else if (type === 'sql' && p.kind === 'xunit') {
+    meta = `<span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span><span>Тестов: ${p.testCount}</span>
+      <span>Проверка юнит-тестами на свежей копии базы</span>${statusTag}`;
+    after = `<details class="box"><summary><b>Тесты</b> <span class="muted">(только чтение: по ним проверяется решение)</span></summary>
+        <pre class="no-btn"><code class="language-csharp">${esc(p.testsSource || '')}</code></pre></details>
+      <details class="box"><summary><b>Схема базы</b> <span class="muted">(таблицы и столбцы)</span></summary>${sqlTablesHtml()}</details>`;
   } else if (type === 'sql') {
     meta = `<span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span><span>Тестов: ${p.testCount}</span>
       <span>${p.ordered ? 'Порядок строк важен' : 'Порядок строк не важен'}</span>${statusTag}`;
@@ -1147,7 +1157,10 @@ async function runCode() {
   try {
     const body = { code: editor.getValue(), input: $('#stdin').value };
     if (type === 'task') body.problemId = state.view.id;
-    const r = await api('/run', body);
+    const dataRun = codeMode() === 'dataprogram';
+    if (dataRun) out.innerHTML = '<div class="placeholder">Готовлю копию базы, компилирую и запускаю...</div>';
+    const r = await api(dataRun ? '/sql/csrun' : '/run', body);
+    if (r.engineError) { out.innerHTML = `<div class="out-hint err">${esc(r.engineError).replace(/\n/g, '<br>')}</div>`; return; }
     if (r.kind === 'function') return renderFunctionRun(r.result);
     if (r.status === 'ce') {
       showDiagnostics(r.diagnostics);

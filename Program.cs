@@ -1,6 +1,12 @@
 using System.Diagnostics;
 using SharpLearn.Services;
 
+// Запуск кода ученика с библиотеками сервера (ADO.NET, EF Core): см. UserHost
+if (args.Length >= 2 && args[0] == UserHost.Flag)
+{
+    Environment.Exit(UserHost.Run(args[1]));
+}
+
 try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -153,12 +159,15 @@ api.MapPost("/sql/run", async (SqlRunRequest req, ISqlEngine engine, ContentServ
     });
 });
 
+// Программа на C# с доступом к свежей копии учебной базы (уроки ADO.NET и EF Core)
+api.MapPost("/sql/csrun", async (RunRequest req, SqlJudge judge) => Results.Ok(await judge.RunProgramAsync(req.Code ?? "", req.Input)));
+
 // Самопроверка контента SQL на компьютере ученика: эталоны проходят, заготовки нет
 api.MapPost("/sql/selfcheck", async (string ids, ContentService content, SqlJudge judge) =>
 {
     var filter = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
     var problems = content.SqlModules.SelectMany(m => m.Problems)
-        .Where(p => p.Kind == "sql" && (filter.Count == 0 || filter.Any(f => p.Id.StartsWith(f))));
+        .Where(p => (p.Kind == "sql" || p.Data) && (filter.Count == 0 || filter.Any(f => p.Id.StartsWith(f))));
     var report = await judge.SelfCheckAsync(problems, content.SqlDb);
     return Results.Ok(report);
 });
@@ -171,7 +180,7 @@ api.MapGet("/lesson/{id}", (string id, ContentService content, ProgressService p
     var solvedLc = progress.Read(pd => pd.LeetcodeSolved.ToHashSet());
     return Results.Ok(new
     {
-        l.Id, l.Title, l.Md, l.Links, starter = l.Starter, draft, module = content.ModuleOf(id),
+        l.Id, l.Title, l.Md, l.Links, starter = l.Starter, l.Lang, draft, module = content.ModuleOf(id),
         leetcode = l.Leetcode.Select(x => new { x.Num, x.Title, x.Slug, x.Difficulty, x.Url, solved = solvedLc.Contains(x.Num) }),
     });
 });
@@ -241,6 +250,8 @@ api.MapPost("/run", async (RunRequest req, CompilerService compiler, RunnerServi
     var prob = content.GetProblem(req.ProblemId);
     if (prob != null && prob.IsFunctionLike)
         return Results.Ok(new { kind = "function", result = await fj.RunCustomAsync(prob, req.Code ?? "", req.Input) });
+    if (prob != null && prob.Kind == "xunit" && prob.Data)
+        return Results.BadRequest("Задачи с базой проверяются через /submit");
     if (prob != null && prob.Kind == "xunit")
         return Results.Ok(new { kind = "xunit", result = await fj.JudgeAsync(prob, req.Code ?? "") });
     var compiled = compiler.Compile(req.Code, debug: req.Full != true);
@@ -265,6 +276,7 @@ api.MapPost("/submit", async (SubmitRequest req, ContentService content, JudgeSe
     if (p == null) return Results.NotFound();
     var result = p.Kind == "program" ? await judge.JudgeAsync(p, req.Code ?? "")
         : p.Kind == "sql" ? await sqlJudge.JudgeAsync(p, req.Code ?? "", content.SqlDb)
+        : p.Data ? await sqlJudge.JudgeDataAsync(p, req.Code ?? "")
         : await fj.JudgeAsync(p, req.Code ?? "");
     if (result.Verdict == "SE") return Results.Ok(result);   // SQL Server недоступен: попытку не считаем
     progress.Update(pd =>
@@ -322,6 +334,8 @@ static CodeProfile ProfileOf(string mode) => mode switch
 {
     "function" => CodeProfile.Function,
     "xunit" => CodeProfile.Xunit,
+    "data" => CodeProfile.Data,
+    "dataprogram" => CodeProfile.DataProgram,
     _ => CodeProfile.Program,
 };
 
