@@ -4,7 +4,7 @@
 Проверка: пример решения из репозитория проходит все тесты, пустая заготовка нет.
 """
 import json, os, re, sys, urllib.request
-from exercism_ru import RU, ORDER
+from exercism_ru import RU, ORDER, CONCEPT_ORDER, CONCEPT_DIFF
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -60,6 +60,32 @@ def main(src):
                 sourceUrl=f'https://exercism.org/tracks/csharp/exercises/{slug}', sourceName=slug,
                 timeLimitMs=5000,
                 tests=[dict(name=n.replace('_', ' '), sample=False) for n in names]))
+    # концептуальные задачи: другая структура папки, атрибуты [Task(N)] и вспомогательные файлы
+    cbase = os.path.join(src, 'exercises', 'concept')
+    for module, slugs in CONCEPT_ORDER:
+        for slug in slugs:
+            d = os.path.join(cbase, slug)
+            cfg = json.load(open(os.path.join(d, '.meta', 'config.json')))
+            stub = open(os.path.join(d, cfg['files']['solution'][0]), encoding='utf-8').read()
+            tests = open(os.path.join(d, cfg['files']['test'][0]), encoding='utf-8').read()
+            tests = re.sub(r'\[Fact\(Skip\s*=\s*"[^"]*"\)\]', '[Fact]', tests)
+            tests = re.sub(r'^\s*using Exercism\.Tests;\s*\n', '', tests, flags=re.M)
+            tests = re.sub(r'^\s*\[Task\(\d+\)\]\s*\n', '', tests, flags=re.M)
+            for extra in cfg['files'].get('invalidator', []):
+                if extra.endswith('.cs'):
+                    tests = tests.rstrip() + '\n\n' + open(os.path.join(d, extra), encoding='utf-8').read()
+            example = open(os.path.join(d, cfg['files']['exemplar'][0]), encoding='utf-8').read()
+            names = re.findall(r'\[Fact[^\]]*\]\s*public\s+(?:async\s+)?[\w<>]+\s+(\w+)\s*\(', tests)
+            ru = RU[slug]
+            problems.append(dict(
+                id='ex-' + slug, title=ru['title'], difficulty=CONCEPT_DIFF.get(slug, 1),
+                kind='xunit', lessons=[module], statement=ru['md'].strip(), hints=ru.get('hints', []),
+                starter=stub, testsSource=tests, solution=example,
+                sourceUrl=f'https://exercism.org/tracks/csharp/exercises/{slug}', sourceName=slug,
+                timeLimitMs=5000,
+                tests=[dict(name=n.replace('_', ' '), sample=False) for n in names]))
+    problems.sort(key=lambda p: int(p['lessons'][0][1:]))   # устойчиво: внутри модуля порядок сохраняется
+
     out = dict(title='Exercism', intro=INTRO.strip() + '\n\n' + LICENSE_NOTE, topics=[], problems=problems)
     text = json.dumps(out, ensure_ascii=False, indent=1)
     for ch in ['\u2014', '\u2013']:

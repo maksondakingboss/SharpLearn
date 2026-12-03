@@ -80,7 +80,15 @@ public sealed class Problem
     public string TestsSource { get; set; }
     public string SourceUrl { get; set; }
     public string SourceName { get; set; }
-    public string Section { get; set; } = "course"; // course | tasks | exercism
+    public string Section { get; set; } = "course"; // course | tasks | exercism | sql
+
+    // --- Раздел SQL
+    /// <summary>Второе эталонное решение другим способом: для самопроверки контента.</summary>
+    public string Alt { get; set; }
+    /// <summary>Важен ли порядок строк результата (в задаче требуется ORDER BY).</summary>
+    public bool Ordered { get; set; }
+    /// <summary>Запрещенные конструкции в решении (например, функция над столбцом в WHERE).</summary>
+    public List<ForbidRule> Forbid { get; set; } = new();
 
     public bool IsFunctionLike => Kind is "function" or "design";
     public CodeProfile Profile => Kind switch
@@ -91,6 +99,13 @@ public sealed class Problem
     };
 }
 
+public sealed class ForbidRule
+{
+    /// <summary>Регулярное выражение (без учета регистра), проверяется по коду без комментариев.</summary>
+    public string Pattern { get; set; }
+    public string Message { get; set; }
+}
+
 public sealed class TestCase
 {
     public string In { get; set; } = "";
@@ -99,8 +114,12 @@ public sealed class TestCase
     /// <summary>Аргументы метода (JSON-массив) для задач-функций.</summary>
     public JsonElement Args { get; set; }
     public JsonElement Expected { get; set; }
-    /// <summary>Для Exercism: имя теста.</summary>
+    /// <summary>Для Exercism и SQL: имя теста.</summary>
     public string Name { get; set; }
+    /// <summary>SQL: скрипт, который выполняется перед решением (дополнительные данные).</summary>
+    public string Setup { get; set; }
+    /// <summary>SQL: проверочный запрос после решения (для INSERT/UPDATE/CREATE и т.п.).</summary>
+    public string Check { get; set; }
 }
 
 public sealed class Topic
@@ -141,6 +160,8 @@ public sealed class ContentService
     List<CourseModule> _modules = new();
     ProblemSet _tasks = new();
     ProblemSet _exercism = new();
+    List<CourseModule> _sqlModules = new();
+    SqlDatabase _sqlDb = new();
     Dictionary<string, Problem> _problems = new();
     Dictionary<string, Lesson> _lessons = new();
     Dictionary<string, string> _moduleOf = new();
@@ -155,6 +176,9 @@ public sealed class ContentService
     public IReadOnlyList<CourseModule> Modules => _modules;
     public ProblemSet Tasks => _tasks;
     public ProblemSet Exercism => _exercism;
+    /// <summary>Раздел SQL: модули с уроками и задачами (Sql/*.json) и учебная база (Sql/database.json).</summary>
+    public IReadOnlyList<CourseModule> SqlModules => _sqlModules;
+    public SqlDatabase SqlDb => _sqlDb;
 
     public void Reload()
     {
@@ -163,17 +187,25 @@ public sealed class ContentService
         var exercism = Merge(LoadAll<ProblemSet>("Exercism"));
         foreach (var p in tasks.Problems) p.Section = "tasks";
         foreach (var p in exercism.Problems) p.Section = "exercism";
+        var sqlModules = LoadAll<CourseModule>("Sql").Where(m => m.Id != null).ToList();
+        foreach (var p in sqlModules.SelectMany(m => m.Problems)) p.Section = "sql";
+        var dbFile = Path.Combine(_root, "Sql", "database.json");
+        var sqlDb = File.Exists(dbFile) ? JsonSerializer.Deserialize<SqlDatabase>(File.ReadAllText(dbFile), Json) : new SqlDatabase();
 
         _modules = modules;
         _tasks = tasks;
         _exercism = exercism;
-        _problems = modules.SelectMany(m => m.Problems).Concat(tasks.Problems).Concat(exercism.Problems)
+        _sqlModules = sqlModules;
+        _sqlDb = sqlDb;
+        var allModules = modules.Concat(sqlModules).ToList();
+        _problems = allModules.SelectMany(m => m.Problems).Concat(tasks.Problems).Concat(exercism.Problems)
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
-        _lessons = modules.SelectMany(m => m.Lessons).ToDictionary(l => l.Id);
-        _moduleOf = modules.SelectMany(m => m.Lessons.Select(l => (l.Id, m.Id)).Concat(m.Problems.Select(p => (p.Id, m.Id))))
+        _lessons = allModules.SelectMany(m => m.Lessons).ToDictionary(l => l.Id);
+        _moduleOf = allModules.SelectMany(m => m.Lessons.Select(l => (l.Id, m.Id)).Concat(m.Problems.Select(p => (p.Id, m.Id))))
                            .ToDictionary(x => x.Item1, x => x.Item2);
-        _log.LogInformation("Курс: {M} модулей, {L} уроков, {P} задач; Задачи: {T}; Exercism: {E}",
-            modules.Count, _lessons.Count, modules.Sum(m => m.Problems.Count), tasks.Problems.Count, exercism.Problems.Count);
+        _log.LogInformation("Курс: {M} модулей, {L} уроков, {P} задач; Задачи: {T}; Exercism: {E}; SQL: {S} задач",
+            modules.Count, _lessons.Count, modules.Sum(m => m.Problems.Count), tasks.Problems.Count, exercism.Problems.Count,
+            sqlModules.Sum(m => m.Problems.Count));
     }
 
     List<T> LoadAll<T>(string folder)

@@ -299,3 +299,17 @@ details.box summary { cursor: pointer; }
 
 .lc-howto { margin: 6px 0 10px; font-size: 14px; }
 .lc-howto summary { cursor: pointer; color: var(--link); }
+
+/* ---------- Раздел SQL */
+.sql-grid { border-collapse: collapse; font-family: var(--mono, monospace); font-size: 12.5px; margin: 4px 0; }
+.sql-grid th, .sql-grid td { border: 1px solid var(--border, #333); padding: 3px 8px; text-align: left; white-space: nowrap; }
+.sql-grid th { background: rgba(127,127,127,.12); position: sticky; top: 0; }
+.sql-grid td.null { color: var(--muted, #888); font-style: italic; }
+.sql-result { margin: 6px 0 12px; overflow-x: auto; }
+.sql-msg { font-size: 12px; opacity: .85; white-space: pre-wrap; }
+.out-hint.err { color: #f87171; }
+.sql-table { margin: 10px 0; }
+.sql-table-name { font-weight: 600; margin-bottom: 4px; }
+.sql-cols { border-collapse: collapse; font-size: 13px; width: 100%; }
+.sql-cols td { padding: 2px 8px; border-bottom: 1px solid rgba(127,127,127,.15); vertical-align: top; }
+.note.warn { border-color: #f59e0b; }

@@ -1084,6 +1084,60 @@
    ]
   },
   {
+   "id": "ex-wizards-and-warriors-2",
+   "title": "Wizards and Warriors 2: перегрузка",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m07"
+   ],
+   "statement": "Ты ведущий настольной ролевой игры и описываешь игрокам мир. Все описания возвращают **английские** строки, как в тестах.\nТренируем перегрузку методов и необязательные параметры: все методы называются `GameMaster.Describe`.\n\n1. `Describe(Character character)`: `\"You're a level <LEVEL> <CLASS> with <HIT_POINTS> hit points.\"`.\n2. `Describe(Destination destination)`: `\"You've arrived at <NAME>, which has <INHABITANTS> inhabitants.\"`.\n3. `Describe(TravelMethod travelMethod)`: для `Walking` строка `\"You're traveling to your destination by walking.\"`,\n   для `Horseback` строка `\"You're traveling to your destination on horseback.\"`.\n4. `Describe(Character character, Destination destination, TravelMethod travelMethod)`: три описания через пробел\n   в порядке персонаж, способ, место.\n5. `Describe(Character character, Destination destination)`: то же, но способ по умолчанию пешком (`Walking`).\n\n```csharp\nGameMaster.Describe(character, destination, TravelMethod.Horseback);\n// \"You're a level 4 Wizard with 28 hit points. You're traveling to your destination on horseback. You've arrived at Muros, which has 732 inhabitants.\"\n```",
+   "hints": [
+    "Пятый метод может просто вызвать четвертый с `TravelMethod.Walking`.",
+    "Вместо пятого метода можно сделать в четвертом необязательный параметр `TravelMethod travelMethod = TravelMethod.Walking`, но тогда убери пятый, иначе вызов станет неоднозначным."
+   ],
+   "starter": "static class GameMaster\n{\n    public static string Describe(Character character)\n    {\n        throw new NotImplementedException(\"Please implement the (static) GameMaster.Describe(Character) method\");\n    }\n\n    public static string Describe(Destination destination)\n    {\n        throw new NotImplementedException(\"Please implement the (static) GameMaster.Describe(Destination) method\");\n    }\n\n    public static string Describe(TravelMethod travelMethod)\n    {\n        throw new NotImplementedException(\"Please implement the (static) GameMaster.Describe(TravelMethod) method\");\n    }\n\n    public static string Describe(Character character, Destination destination, TravelMethod travelMethod)\n    {\n        throw new NotImplementedException(\"Please implement the (static) GameMaster.Describe(Character, Destination, TravelMethod) method\");\n    }\n\n    public static string Describe(Character character, Destination destination)\n    {\n        throw new NotImplementedException(\"Please implement the (static) GameMaster.Describe(Character, Destination) method\");\n    }\n}\n\nclass Character\n{\n    public string Class { get; set; }\n    public int Level { get; set; }\n    public int HitPoints { get; set; }\n}\n\nclass Destination\n{\n    public string Name { get; set; }\n    public int Inhabitants { get; set; }\n}\n\nenum TravelMethod\n{\n    Walking,\n    Horseback\n}\n",
+   "testsSource": "public class WizardsAndWarriors2Tests\n{\n    [Fact]\n    public void Describe_warrior_character()\n    {\n        var character = new Character();\n        character.Class = \"Warrior\";\n        character.Level = 16;\n        character.HitPoints = 89;\n\n        Assert.Equal(\"You're a level 16 Warrior with 89 hit points.\", GameMaster.Describe(character));\n    }\n\n    [Fact]\n    public void Describe_wizard_character()\n    {\n        var character = new Character();\n        character.Class = \"Wizard\";\n        character.Level = 7;\n        character.HitPoints = 33;\n\n        Assert.Equal(\"You're a level 7 Wizard with 33 hit points.\", GameMaster.Describe(character));\n    }\n\n    [Fact]\n    public void Describe_small_town_destination()\n    {\n        var destination = new Destination();\n        destination.Name = \"Tol Honeth\";\n        destination.Inhabitants = 41;\n\n        Assert.Equal(\"You've arrived at Tol Honeth, which has 41 inhabitants.\", GameMaster.Describe(destination));\n    }\n\n    [Fact]\n    public void Describe_large_town_destination()\n    {\n        var destination = new Destination();\n        destination.Name = \"Ashaba\";\n        destination.Inhabitants = 1500;\n\n        Assert.Equal(\"You've arrived at Ashaba, which has 1500 inhabitants.\", GameMaster.Describe(destination));\n    }\n\n    [Fact]\n    public void Describe_walking_travel_method()\n    {\n        Assert.Equal(\"You're traveling to your destination by walking.\", GameMaster.Describe(TravelMethod.Walking));\n    }\n\n    [Fact]\n    public void Describe_horse_travel_method()\n    {\n        Assert.Equal(\"You're traveling to your destination on horseback.\", GameMaster.Describe(TravelMethod.Horseback));\n    }\n\n    [Fact]\n    public void Describe_character_traveling_to_destination_with_explicit_travel_method()\n    {\n        var character = new Character();\n        character.Class = \"Wizard\";\n        character.Level = 20;\n        character.HitPoints = 120;\n\n        var destination = new Destination();\n        destination.Name = \"Camaar\";\n        destination.Inhabitants = 999;\n\n        Assert.Equal(\"You're a level 20 Wizard with 120 hit points. You're traveling to your destination on horseback. You've arrived at Camaar, which has 999 inhabitants.\", GameMaster.Describe(character, destination, TravelMethod.Horseback));\n    }\n\n    [Fact]\n    public void Describe_character_traveling_to_destination_without_explicit_travel_method()\n    {\n        var character = new Character();\n        character.Class = \"Warrior\";\n        character.Level = 1;\n        character.HitPoints = 30;\n\n        var destination = new Destination();\n        destination.Name = \"Vo Mimbre\";\n        destination.Inhabitants = 332;\n\n        Assert.Equal(\"You're a level 1 Warrior with 30 hit points. You're traveling to your destination by walking. You've arrived at Vo Mimbre, which has 332 inhabitants.\", GameMaster.Describe(character, destination));\n    }\n}\n",
+   "solution": "#pragma warning disable CS8618\n\nstatic class GameMaster\n{\n    public static string Describe(Character character)\n    {\n        return $\"You're a level {character.Level} {character.Class} with {character.HitPoints} hit points.\";\n    }\n\n    public static string Describe(Destination destination)\n    {\n        return $\"You've arrived at {destination.Name}, which has {destination.Inhabitants} inhabitants.\";\n    }\n\n    public static string Describe(TravelMethod travelMethod)\n    {\n        if (travelMethod == TravelMethod.Walking)\n        {\n            return \"You're traveling to your destination by walking.\";\n        }\n\n        return \"You're traveling to your destination on horseback.\";\n    }\n\n    public static string Describe(Character character, Destination destination, TravelMethod travelMethod = TravelMethod.Walking)\n    {\n        return $\"{Describe(character)} {Describe(travelMethod)} {Describe(destination)}\";\n    }\n}\n\nclass Character\n{\n    public string Class { get; set; }\n    public int Level { get; set; }\n    public int HitPoints { get; set; }\n}\n\nclass Destination\n{\n    public string Name { get; set; }\n    public int Inhabitants { get; set; }\n}\n\nenum TravelMethod\n{\n    Walking,\n    Horseback\n}\n\n#pragma warning restore CS8618\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/wizards-and-warriors-2",
+   "sourceName": "wizards-and-warriors-2",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Describe warrior character",
+     "sample": false
+    },
+    {
+     "name": "Describe wizard character",
+     "sample": false
+    },
+    {
+     "name": "Describe small town destination",
+     "sample": false
+    },
+    {
+     "name": "Describe large town destination",
+     "sample": false
+    },
+    {
+     "name": "Describe walking travel method",
+     "sample": false
+    },
+    {
+     "name": "Describe horse travel method",
+     "sample": false
+    },
+    {
+     "name": "Describe character traveling to destination with explicit travel method",
+     "sample": false
+    },
+    {
+     "name": "Describe character traveling to destination without explicit travel method",
+     "sample": false
+    }
+   ]
+  },
+  {
    "id": "ex-word-count",
    "title": "Подсчет слов",
    "difficulty": 2,
@@ -2033,6 +2087,350 @@
     },
     {
      "name": "Invalid if exchange code starts with 1 on valid 11 digit number",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-tim-from-marketing",
+   "title": "Tim from Marketing: null",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m12"
+   ],
+   "statement": "Нужно печатать бейджи сотрудников фабрики. Метод `Badge.Print(int? id, string name, string? department)` возвращает строку.\n\n1. Обычный сотрудник: `\"[id] - name - DEPARTMENT\"`, отдел **заглавными** буквами:\n   `Badge.Print(734, \"Ernest Johnny Payne\", \"Strategic Communication\")` дает `\"[734] - Ernest Johnny Payne - STRATEGIC COMMUNICATION\"`.\n2. У нового сотрудника еще нет номера (`id` равен `null`): бейдж без префикса, `\"Jane Johnson - PROCUREMENT\"`.\n3. У владельца нет отдела (`department` равен `null`): вместо отдела пишется `OWNER`, `\"[254] - Charlotte Hale - OWNER\"`.\n   Владелец может быть и без номера: `\"Charlotte Hale - OWNER\"`.",
+   "hints": [
+    "`department?.ToUpper() ?? \"OWNER\"` решает третий пункт одной строкой.",
+    "Для номера пригодится `id.HasValue` или `id is null`."
+   ],
+   "starter": "static class Badge\n{\n    public static string Print(int? id, string name, string? department)\n    {\n        throw new NotImplementedException(\"Please implement the (static) Badge.Print() method\");\n    }\n}\n",
+   "testsSource": "public class TimFromMarketingTests\n{\n    [Fact]\n    public void Label_for_employee()\n    {\n        Assert.Equal(\"[17] - Ryder Herbert - MARKETING\", Badge.Print(17, \"Ryder Herbert\", \"Marketing\"));\n    }\n\n    [Fact]\n    public void Label_for_new_employee()\n    {\n        Assert.Equal(\"Bogdan Rosario - MARKETING\", Badge.Print(null, \"Bogdan Rosario\", \"Marketing\"));\n    }\n\n    [Fact]\n    public void Label_for_owner()\n    {\n        Assert.Equal(\"[59] - Julie Sokato - OWNER\", Badge.Print(59, \"Julie Sokato\", null));\n    }\n\n    [Fact]\n    public void Label_for_new_owner()\n    {\n        Assert.Equal(\"Amare Osei - OWNER\", Badge.Print(null, \"Amare Osei\", null));\n    }\n}\n",
+   "solution": "static class Badge\n{\n    public static string Print(int? id, string name, string? department)\n    {\n        var worksAt = department?.ToUpper() ?? \"OWNER\";\n\n        if (id == null)\n        {\n            return $\"{name} - {worksAt}\";\n        }\n\n        return $\"[{id}] - {name} - {worksAt}\";\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/tim-from-marketing",
+   "sourceName": "tim-from-marketing",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Label for employee",
+     "sample": false
+    },
+    {
+     "name": "Label for new employee",
+     "sample": false
+    },
+    {
+     "name": "Label for owner",
+     "sample": false
+    },
+    {
+     "name": "Label for new owner",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-land-grab-in-space",
+   "title": "Land Grab in Space: struct",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m12"
+   ],
+   "statement": "Компания продает участки на астероиде, и система заявок падала под нагрузкой. Делаем ее быстрее на значимых типах.\nЕдиница измерения не важна.\n\n1. Допиши `struct Plot`: он состоит из четырех `Coord` (координат углов) и принимает их в конструкторе. `Coord` уже готов.\n2. `ClaimsHandler.StakeClaim(Plot plot)` регистрирует заявку, `IsClaimStaked(Plot plot)` проверяет, зарегистрирована ли такая.\n3. `IsLastClaim(Plot plot)`: совпадает ли участок с **последней** заявкой.\n4. `GetClaimWithLongestSide()`: участок с самой длинной стороной среди всех заявок. Углы всегда образуют прямоугольник.\n\n```csharp\nvar ch = new ClaimsHandler();\nch.StakeClaim(new Plot(new Coord(1,1), new Coord(2,1), new Coord(1,2), new Coord(2,2)));\nch.IsClaimStaked(new Plot(new Coord(1,1), new Coord(2,1), new Coord(1,2), new Coord(2,2)));   // true\n```\n\nОбрати внимание: тесты проверяют через рефлексию, что `Plot` это именно `struct`, и сравнивают участки по значению.\nУ struct сравнение по значению есть \"из коробки\" (через `Equals`).",
+   "hints": [
+    "Сохрани углы в свойства `Coord`, тогда `HashSet<Plot>` или `List<Plot>.Contains` будет сравнивать участки по значению.",
+    "Длина стороны это разница координат `X` или `Y` двух соседних углов. Тип `ushort`, поэтому для разницы удобнее привести к `int`."
+   ],
+   "starter": "public struct Coord\n{\n    public Coord(ushort x, ushort y)\n    {\n        X = x;\n        Y = y;\n    }\n\n    public ushort X { get; }\n    public ushort Y { get; }\n}\n\npublic struct Plot\n{\n    // TODO: Complete implementation of the Plot struct\n}\n\n\npublic class ClaimsHandler\n{\n    public void StakeClaim(Plot plot)\n    {\n        throw new NotImplementedException(\"Please implement the ClaimsHandler.StakeClaim() method\");\n    }\n\n    public bool IsClaimStaked(Plot plot)\n    {\n        throw new NotImplementedException(\"Please implement the ClaimsHandler.IsClaimStaked() method\");\n    }\n\n    public bool IsLastClaim(Plot plot)\n    {\n        throw new NotImplementedException(\"Please implement the ClaimsHandler.IsLastClaim() method\");\n    }\n\n    public Plot GetClaimWithLongestSide()\n    {\n        throw new NotImplementedException(\"Please implement the ClaimsHandler.GetClaimWithLongestSide() method\");\n    }\n}\n",
+   "testsSource": "using System.Reflection;\npublic class LandGrabInSpaceTests\n{\n    [Fact]\n    public void IsClaimed_yes()\n    {\n        var ch = new ClaimsHandler();\n        ch.StakeClaim(CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2)));\n        var claimed = ch.IsClaimStaked(CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2)));\n        Assert.True(claimed);\n    }\n\n    [Fact]\n    public void IsClaimed_no()\n    {\n        var ch = new ClaimsHandler();\n        ch.StakeClaim(CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2)));\n        var claimed = ch.IsClaimStaked(CreatePlot(new Coord(1, 0), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2)));\n        Assert.False(claimed);\n    }\n\n    [Fact]\n    public void IsLastClaim_yes()\n    {\n        var ch = new ClaimsHandler();\n        ch.StakeClaim(CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2)));\n        ch.StakeClaim(CreatePlot(new Coord(10, 1), new Coord(20, 1), new Coord(10, 2), new Coord(20, 2)));\n        var lastClaim = ch.IsLastClaim(CreatePlot(new Coord(10, 1), new Coord(20, 1), new Coord(10, 2), new Coord(20, 2)));\n        Assert.True(lastClaim);\n    }\n\n    [Fact]\n    public void IsLastClaim_no()\n    {\n        var ch = new ClaimsHandler();\n        ch.StakeClaim(CreatePlot(new Coord(10, 1), new Coord(20, 1), new Coord(10, 2), new Coord(20, 2)));\n        ch.StakeClaim(CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2)));\n        var lastClaim = ch.IsLastClaim(CreatePlot(new Coord(10, 1), new Coord(20, 1), new Coord(10, 2), new Coord(20, 2)));\n        Assert.False(lastClaim);\n    }\n\n    [Fact]\n    public void GetLongestSide()\n    {\n        var ch = new ClaimsHandler();\n        var longer = CreatePlot(new Coord(10, 1), new Coord(20, 1), new Coord(10, 2), new Coord(20, 2));\n        var shorter = CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2));\n        ch.StakeClaim(longer);\n        ch.StakeClaim(shorter);\n        Assert.Equal(longer, ch.GetClaimWithLongestSide());\n    }\n\n    [Fact]\n    public void GetLongestSideReverseInsertionOrder()\n    {\n        var ch = new ClaimsHandler();\n        var longer = CreatePlot(new Coord(10, 1), new Coord(20, 1), new Coord(10, 2), new Coord(20, 2));\n        var shorter = CreatePlot(new Coord(1, 1), new Coord(2, 1), new Coord(1, 2), new Coord(2, 2));\n        ch.StakeClaim(shorter);\n        ch.StakeClaim(longer);\n        Assert.Equal(longer, ch.GetClaimWithLongestSide());\n    }\n\n    private Plot CreatePlot(Coord coord1, Coord coord2, Coord coord3, Coord coord4)\n    {\n        Type plotType = typeof(Plot);\n        Type[] types = [typeof(Coord), typeof(Coord), typeof(Coord), typeof(Coord)];\n        ConstructorInfo? constructorInfoObj = plotType.GetConstructor(types);\n        if (constructorInfoObj != null)\n        {\n            return (Plot)constructorInfoObj.Invoke([coord1, coord2, coord3, coord4]);\n        }\n\n        throw new InvalidOperationException(\"You need to implement a constructor for the struct Plot.  The constructor must take 4 co-ordinates.  No such constructor can be found.\");\n    }\n}\n",
+   "solution": "public struct Coord\n{\n    public Coord(ushort x, ushort y)\n    {\n        X = x;\n        Y = y;\n    }\n\n    public ushort X { get; }\n    public ushort Y { get; }\n}\n\npublic struct Plot\n{\n    public Plot(Coord topLeft, Coord topRight, Coord bottomLeft, Coord bottomRight)\n    {\n        TopLeft = topLeft;\n        TopRight = topRight;\n        BottomLeft = bottomLeft;\n        BottomRight = bottomRight;\n    }\n\n    public Coord TopLeft { get; }\n    public Coord TopRight { get; }\n    public Coord BottomLeft { get; }\n    public Coord BottomRight { get; }\n\n    public ushort GetLongestSide()\n    {\n        return (ushort)Math.Max(\n            TopRight.X - TopLeft.X,\n            Math.Max(BottomRight.X - BottomLeft.X,\n                Math.Max(BottomRight.Y - TopRight.Y\n                                    , BottomLeft.Y - TopLeft.Y)));\n    }\n}\n\npublic class ClaimsHandler\n{\n    private ISet<Plot> plots = new HashSet<Plot>();\n    private Plot lastClaim;\n\n    public void StakeClaim(Plot plot)\n    {\n        lastClaim = plot;\n        plots.Add(plot);\n    }\n\n    public bool IsClaimStaked(Plot plot)\n    {\n        return plots.Contains(plot);\n    }\n\n    public bool IsLastClaim(Plot plot)\n    {\n        return lastClaim.Equals(plot);\n    }\n\n    public Plot GetClaimWithLongestSide()\n    {\n        Plot longest = new Plot();\n        foreach (Plot plot in plots)\n        {\n            if (plot.GetLongestSide() > longest.GetLongestSide())\n            {\n                longest = plot;\n            }\n        }\n\n        return longest;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/land-grab-in-space",
+   "sourceName": "land-grab-in-space",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "IsClaimed yes",
+     "sample": false
+    },
+    {
+     "name": "IsClaimed no",
+     "sample": false
+    },
+    {
+     "name": "IsLastClaim yes",
+     "sample": false
+    },
+    {
+     "name": "IsLastClaim no",
+     "sample": false
+    },
+    {
+     "name": "GetLongestSide",
+     "sample": false
+    },
+    {
+     "name": "GetLongestSideReverseInsertionOrder",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-faceid-2",
+   "title": "FaceId 2: равенство объектов",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m12"
+   ],
+   "statement": "Система входа по распознаванию лица. Цвет глаз никогда не `null`. Тренируем свое сравнение объектов: `Equals` и `GetHashCode`.\n\n1. `Authenticator.AreSameFace(FacialFeatures a, FacialFeatures b)`: лица совпадают, если совпадают цвет глаз и ширина\n   фильтрума. Для этого добавь в `FacialFeatures` переопределение `Equals` и `GetHashCode`.\n2. Встроенный администратор: email `admin@exerc.ism`, зеленые глаза (`green`), ширина `0.9`. Добавь сравнение в `Identity`\n   (совпадают email и лицо) и реализуй `IsAdmin(Identity identity)`.\n3. `Register(Identity identity)` запоминает личность и возвращает `true`, а если такая уже зарегистрирована, `false`.\n4. `IsRegistered(Identity identity)`: зарегистрирована ли личность (без регистраций всегда `false`).\n5. `Authenticator.AreSameObject(Identity a, Identity b)`: это **один и тот же объект** в памяти, а не просто равные.\n\n```csharp\nvar a = new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m));\nvar b = new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m));\na.Equals(b);                          // true после твоих изменений\nAuthenticator.AreSameObject(a, b);    // false\n```",
+   "hints": [
+    "`public override bool Equals(object? obj) => obj is FacialFeatures f && f.EyeColor == EyeColor && f.PhiltrumWidth == PhiltrumWidth;`",
+    "`GetHashCode` должен давать одинаковое число для равных объектов: `HashCode.Combine(EyeColor, PhiltrumWidth)`.",
+    "Для `AreSameObject` есть `ReferenceEquals(a, b)`.",
+    "Короткий путь, который тоже пройдет: заменить классы на `record`. Но в задаче полезно один раз написать равенство руками."
+   ],
+   "starter": "public class FacialFeatures\n{\n    public string EyeColor { get; }\n    public decimal PhiltrumWidth { get; }\n\n    public FacialFeatures(string eyeColor, decimal philtrumWidth)\n    {\n        EyeColor = eyeColor;\n        PhiltrumWidth = philtrumWidth;\n    }\n    // TODO: implement equality and GetHashCode() methods\n}\n\npublic class Identity\n{\n    public string Email { get; }\n    public FacialFeatures FacialFeatures { get; }\n\n    public Identity(string email, FacialFeatures facialFeatures)\n    {\n        Email = email;\n        FacialFeatures = facialFeatures;\n    }\n    // TODO: implement equality and GetHashCode() methods\n}\n\npublic class Authenticator\n{\n    public static bool AreSameFace(FacialFeatures faceA, FacialFeatures faceB)\n    {\n        throw new NotImplementedException(\"Please implement the (static) Authenticator.AreSameFace() method\");\n    }\n\n    public bool IsAdmin(Identity identity)\n    {\n        throw new NotImplementedException(\"Please implement the Authenticator.IsAdmin() method\");\n    }\n\n    public bool Register(Identity identity)\n    {\n        throw new NotImplementedException(\"Please implement the Authenticator.Register() method\");\n    }\n\n    public bool IsRegistered(Identity identity)\n    {\n        throw new NotImplementedException(\"Please implement the Authenticator.IsRegistered() method\");\n    }\n\n    public static bool AreSameObject(Identity identityA, Identity identityB)\n    {\n        throw new NotImplementedException(\"Please implement the Authenticator.AreSameObject() method\");\n    }\n}\n",
+   "testsSource": "public class Faceid2Tests\n{\n    [Fact]\n    public void AreSameFace_yes()\n    {\n        Assert.True(Authenticator.AreSameFace(new FacialFeatures(\"green\", 0.9m),\n            new FacialFeatures(\"green\", 0.9m)));\n    }\n\n    [Fact]\n    public void AreSameFace_no()\n    {\n        Assert.False(Authenticator.AreSameFace(new FacialFeatures(\"green\", 0.9m),\n            new FacialFeatures(\"blue\", 0.9m)));\n    }\n\n    [Fact]\n    public void IsAdmin_with_admin()\n    {\n        var authenticator = new Authenticator();\n        Assert.True(authenticator.IsAdmin(new Identity(\"admin@exerc.ism\", new FacialFeatures(\"green\", 0.9m))));\n    }\n\n    [Fact]\n    public void IsAdmin_with_wrong_email()\n    {\n        var authenticator = new Authenticator();\n        Assert.False(authenticator.IsAdmin(new Identity(\"admin@thecompetition.com\", new FacialFeatures(\"green\", 0.9m))));\n    }\n\n    [Fact]\n    public void IsAdmin_with_wrong_face()\n    {\n        var authenticator = new Authenticator();\n        Assert.False(authenticator.IsAdmin(new Identity(\"admin@exerc.ism\", new FacialFeatures(\"blue\", 0.9m))));\n    }\n\n    [Fact]\n    public void Register_new_identity()\n    {\n        var authenticator = new Authenticator();\n        Assert.True(authenticator.Register(new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m))));\n    }\n\n    [Fact]\n    public void Register_existing_identity()\n    {\n        var authenticator = new Authenticator();\n        authenticator.Register(new Identity(\"tunde@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m)));\n        Assert.False(authenticator.Register(new Identity(\"tunde@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m))));\n    }\n\n    [Fact]\n    public void IsRegistered_existing_identity()\n    {\n        var authenticator = new Authenticator();\n        authenticator.Register(new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m)));\n        Assert.True(authenticator.IsRegistered(new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m))));\n    }\n\n    [Fact]\n    public void IsRegistered_non_existent_identity()\n    {\n        var authenticator = new Authenticator();\n        authenticator.Register(new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m)));\n        Assert.False(authenticator.IsRegistered(new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.8m))));\n    }\n\n    [Fact]\n    public void AreSameObject_same_objects()\n    {\n        var identityA = new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m));\n        Assert.True(Authenticator.AreSameObject(identityA, identityA));\n    }\n\n    [Fact]\n    public void AreSameObject_different_objects()\n    {\n        var identityA = new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m));\n        var identityB = new Identity(\"alice@thecompetition.com\", new FacialFeatures(\"blue\", 0.9m));\n        Assert.False(Authenticator.AreSameObject(identityA, identityB));\n    }\n\n}\n",
+   "solution": "public class FacialFeatures\n{\n    public string EyeColor { get; }\n    public decimal PhiltrumWidth { get; }\n\n    public FacialFeatures(string eyeColor, decimal philtrumWidth)\n    {\n        EyeColor = eyeColor;\n        PhiltrumWidth = philtrumWidth;\n    }\n\n    protected bool Equals(FacialFeatures other)\n    {\n        return EyeColor == other.EyeColor && PhiltrumWidth.Equals(other.PhiltrumWidth);\n    }\n\n    public override bool Equals(object? obj)\n    {\n        if (ReferenceEquals(null, obj)) return false;\n        if (ReferenceEquals(this, obj)) return true;\n        if (obj.GetType() != this.GetType()) return false;\n        return Equals((FacialFeatures)obj);\n    }\n\n    public override int GetHashCode()\n    {\n        return HashCode.Combine(EyeColor, PhiltrumWidth);\n    }\n}\n\npublic class Identity\n{\n    public string Email { get; }\n    public FacialFeatures FacialFeatures { get; }\n\n    public Identity(string email, FacialFeatures facialFeatures)\n    {\n        Email = email;\n        FacialFeatures = facialFeatures;\n    }\n\n    protected bool Equals(Identity other)\n    {\n        return Email == other.Email && Equals(FacialFeatures, other.FacialFeatures);\n    }\n\n    public override bool Equals(object? obj)\n    {\n        if (ReferenceEquals(null, obj)) return false;\n        if (ReferenceEquals(this, obj)) return true;\n        if (obj.GetType() != this.GetType()) return false;\n        return Equals((Identity)obj);\n    }\n\n    public override int GetHashCode()\n    {\n        return HashCode.Combine(Email, FacialFeatures);\n    }\n}\n\npublic class Authenticator\n{\n    private Identity admin = new Identity(\"admin@exerc.ism\", new FacialFeatures(\"green\", 0.9m));\n    private HashSet<Identity> identities = new HashSet<Identity>();\n\n    public static bool AreSameFace(FacialFeatures faceA, FacialFeatures faceB)\n    {\n        return faceA.Equals(faceB);\n    }\n\n    public bool IsAdmin(Identity identity)\n    {\n        return identity.Equals(admin);\n    }\n\n    public bool Register(Identity identity)\n    {\n        return identities.Add(identity);\n    }\n\n    public bool IsRegistered(Identity identity)\n    {\n        return identities.Contains(identity);\n    }\n\n    public static bool AreSameObject(Identity identityA, Identity identityB)\n    {\n        return ReferenceEquals(identityA, identityB);\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/faceid-2",
+   "sourceName": "faceid-2",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "AreSameFace yes",
+     "sample": false
+    },
+    {
+     "name": "AreSameFace no",
+     "sample": false
+    },
+    {
+     "name": "IsAdmin with admin",
+     "sample": false
+    },
+    {
+     "name": "IsAdmin with wrong email",
+     "sample": false
+    },
+    {
+     "name": "IsAdmin with wrong face",
+     "sample": false
+    },
+    {
+     "name": "Register new identity",
+     "sample": false
+    },
+    {
+     "name": "Register existing identity",
+     "sample": false
+    },
+    {
+     "name": "IsRegistered existing identity",
+     "sample": false
+    },
+    {
+     "name": "IsRegistered non existent identity",
+     "sample": false
+    },
+    {
+     "name": "AreSameObject same objects",
+     "sample": false
+    },
+    {
+     "name": "AreSameObject different objects",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-wizards-and-warriors",
+   "title": "Wizards and Warriors: наследование",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m14"
+   ],
+   "statement": "Ролевая игра, где можно играть магом или воином. Урон считается по-разному:\n\n* **воин** наносит 6 урона, если цель не уязвима, и 10, если уязвима;\n* **маг** наносит 12 урона, если заранее подготовил заклинание, и 3, если нет.\n\nОбычно персонажи не уязвимы, но маг **уязвим**, если не подготовил заклинание.\n\n1. Переопредели `ToString()` в абстрактном классе `Character`: `\"Character is a <ТИП>\"`, например `\"Character is a Warrior\"`.\n   Тип передается наследником в конструктор базового класса.\n2. `Character.Vulnerable()` по умолчанию возвращает `false`.\n3. `Wizard.PrepareSpell()` готовит заклинание.\n4. `Wizard.Vulnerable()` возвращает `true`, если заклинание не подготовлено.\n5. `Wizard.DamagePoints(Character target)`: 12 или 3.\n6. `Warrior.DamagePoints(Character target)`: 10, если цель уязвима, иначе 6.",
+   "hints": [
+    "В конструкторе наследника: `public Warrior() : base(\"Warrior\") { }`.",
+    "`Vulnerable` объявлен `virtual`: маг переопределяет его через `override`."
+   ],
+   "starter": "abstract class Character\n{\n    protected Character(string characterType)\n    {\n        throw new NotImplementedException(\"Please implement the Character() constructor\");\n    }\n\n    public abstract int DamagePoints(Character target);\n\n    public virtual bool Vulnerable()\n    {\n        throw new NotImplementedException(\"Please implement the Character.Vulnerable() method\");\n    }\n\n    public override string ToString()\n    {\n        throw new NotImplementedException(\"Please implement the Character.ToString() method\");\n    }\n}\n\nclass Warrior : Character\n{\n    public Warrior() : base(\"TODO\")\n    {\n    }\n\n    public override int DamagePoints(Character target)\n    {\n        throw new NotImplementedException(\"Please implement the Warrior.DamagePoints() method\");\n    }\n}\n\nclass Wizard : Character\n{\n    public Wizard() : base(\"TODO\")\n    {\n    }\n\n    public override int DamagePoints(Character target)\n    {\n        throw new NotImplementedException(\"Please implement the Wizard.DamagePoints() method\");\n    }\n\n    public void PrepareSpell()\n    {\n        throw new NotImplementedException(\"Please implement the Wizard.PrepareSpell() method\");\n    }\n}\n",
+   "testsSource": "public class WizardsAndWarriorsTests\n{\n    [Fact]\n    public void Describe_wizard()\n    {\n        var wizard = new Wizard();\n        Assert.Equal(\"Character is a Wizard\", wizard.ToString());\n    }\n\n    [Fact]\n    public void Describe_warrior()\n    {\n        var warrior = new Warrior();\n        Assert.Equal(\"Character is a Warrior\", warrior.ToString());\n    }\n\n    [Fact]\n    public void Warrior_is_not_vulnerable()\n    {\n        var warrior = new Warrior();\n        Assert.False(warrior.Vulnerable());\n    }\n\n    [Fact]\n    public void Wizard_is_vulnerable()\n    {\n        var wizard = new Wizard();\n        Assert.True(wizard.Vulnerable());\n    }\n\n    [Fact]\n    public void Wizard_with_prepared_spell_is_not_vulnerable()\n    {\n        var wizard = new Wizard();\n        wizard.PrepareSpell();\n        Assert.False(wizard.Vulnerable());\n    }\n\n    [Fact]\n    public void Wizard_with_no_prepared_spell_is_vulnerable()\n    {\n        var wizard = new Wizard();\n        Assert.True(wizard.Vulnerable());\n    }\n\n    [Fact]\n    public void Attack_points_for_wizard_with_prepared_spell()\n    {\n        var wizard = new Wizard();\n        var warrior = new Warrior();\n\n        wizard.PrepareSpell();\n\n        Assert.Equal(12, wizard.DamagePoints(warrior));\n    }\n\n    [Fact]\n    public void Attack_points_for_wizard_with_no_prepared_spell()\n    {\n        var wizard = new Wizard();\n        var otherWizard = new Wizard();\n\n        Assert.Equal(3, wizard.DamagePoints(otherWizard));\n    }\n\n    [Fact]\n    public void Attack_points_for_warrior_with_vulnerable_target()\n    {\n        var warrior = new Warrior();\n        var wizard = new Wizard();\n\n        Assert.Equal(10, warrior.DamagePoints(wizard));\n    }\n\n    [Fact]\n    public void Attack_points_for_warrior_with_non_vulnerable_target()\n    {\n        var warrior = new Warrior();\n        var wizard = new Wizard();\n        wizard.PrepareSpell();\n\n        Assert.Equal(6, warrior.DamagePoints(wizard));\n    }\n}\n",
+   "solution": "abstract class Character\n{\n    private string characterType;\n\n    protected Character(string characterType)\n    {\n        this.characterType = characterType;\n    }\n\n    public abstract int DamagePoints(Character target);\n\n    public virtual bool Vulnerable()\n    {\n        return false;\n    }\n\n    public override string ToString()\n    {\n        return $\"Character is a {characterType}\";\n    }\n}\n\nclass Warrior : Character\n{\n    public Warrior() : base(\"Warrior\")\n    {\n    }\n\n    public override int DamagePoints(Character target)\n    {\n        if (target.Vulnerable())\n        {\n            return 10;\n        }\n\n        return 6;\n    }\n}\n\nclass Wizard : Character\n{\n    private bool spellPrepared;\n\n    public Wizard() : base(\"Wizard\")\n    {\n    }\n\n    public override int DamagePoints(Character target)\n    {\n        if (spellPrepared)\n        {\n            return 12;\n        }\n\n        return 3;\n    }\n\n    public void PrepareSpell()\n    {\n        spellPrepared = true;\n    }\n\n    public override bool Vulnerable()\n    {\n        return !spellPrepared;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/wizards-and-warriors",
+   "sourceName": "wizards-and-warriors",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Describe wizard",
+     "sample": false
+    },
+    {
+     "name": "Describe warrior",
+     "sample": false
+    },
+    {
+     "name": "Warrior is not vulnerable",
+     "sample": false
+    },
+    {
+     "name": "Wizard is vulnerable",
+     "sample": false
+    },
+    {
+     "name": "Wizard with prepared spell is not vulnerable",
+     "sample": false
+    },
+    {
+     "name": "Wizard with no prepared spell is vulnerable",
+     "sample": false
+    },
+    {
+     "name": "Attack points for wizard with prepared spell",
+     "sample": false
+    },
+    {
+     "name": "Attack points for wizard with no prepared spell",
+     "sample": false
+    },
+    {
+     "name": "Attack points for warrior with vulnerable target",
+     "sample": false
+    },
+    {
+     "name": "Attack points for warrior with non vulnerable target",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-remote-control-competition",
+   "title": "Remote Control Competition: интерфейсы",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m14"
+   ],
+   "statement": "Команда разрабатывает радиоуправляемые машинки: серийную (`ProductionRemoteControlCar`) и экспериментальную\n(`ExperimentalRemoteControlCar`). На тестовой трассе должны ездить обе.\n\n1. Опиши интерфейс `IRemoteControlCar` с методом `Drive()`, реализуй его в обеих машинках и сделай `TestTrack.Race(IRemoteControlCar car)`,\n   который просто вызывает `Drive()`.\n2. Добавь в интерфейс свойство `DistanceTravelled` (после одного заезда у серийной 10, у экспериментальной 20).\n3. Серийные машинки надо ранжировать: реализуй в `ProductionRemoteControlCar` интерфейс `IComparable<ProductionRemoteControlCar>`\n   (по возрастанию числа побед `NumberOfVictories`) и метод `TestTrack.GetRankedCars(prc1, prc2)`, который возвращает список\n   двух машинок, отсортированный по победам.",
+   "hints": [
+    "В интерфейсе свойство только для чтения: `int DistanceTravelled { get; }`. Приватный сеттер в классе этому не мешает.",
+    "`CompareTo(other)` можно написать как `NumberOfVictories.CompareTo(other.NumberOfVictories)`, а потом просто вызвать `list.Sort()`."
+   ],
+   "starter": "// TODO implement the IRemoteControlCar interface\n\npublic class ProductionRemoteControlCar\n{\n    public int DistanceTravelled { get; private set; }\n    public int NumberOfVictories { get; set; }\n\n    public void Drive()\n    {\n        DistanceTravelled += 10;\n    }\n}\n\npublic class ExperimentalRemoteControlCar\n{\n    public int DistanceTravelled { get; private set; }\n\n    public void Drive()\n    {\n        DistanceTravelled += 20;\n    }\n}\n\npublic static class TestTrack\n{\n    public static void Race(IRemoteControlCar car)\n    {\n        throw new NotImplementedException($\"Please implement the (static) TestTrack.Race() method\");\n    }\n\n    public static List<ProductionRemoteControlCar> GetRankedCars(ProductionRemoteControlCar prc1,\n        ProductionRemoteControlCar prc2)\n    {\n        throw new NotImplementedException($\"Please implement the (static) TestTrack.GetRankedCars() method\");\n    }\n}\n",
+   "testsSource": "public class RemoteControlCompetitionTests\n{\n    [Fact]\n    public void Race()\n    {\n        var productionCar = new ProductionRemoteControlCar();\n        var experimentalCar = new ExperimentalRemoteControlCar();\n        TestTrack.Race((IRemoteControlCar)productionCar);\n        TestTrack.Race((IRemoteControlCar)productionCar);\n        TestTrack.Race((IRemoteControlCar)experimentalCar);\n        TestTrack.Race((IRemoteControlCar)experimentalCar);\n        Assert.Equal(20, experimentalCar.DistanceTravelled - productionCar.DistanceTravelled);\n    }\n    \n    [Fact]\n    public void EnsureInterfaceExposesDistanceTravelled()\n    {\n        var car = Assert.IsAssignableFrom<IRemoteControlCar>(new ProductionRemoteControlCar());\n        car.Drive();\n        Assert.Equal(10, car.DistanceTravelled);\n    }\n\n    [Fact]\n    public void EnsureCarsAreComparable()\n    {\n        var fast = new ProductionRemoteControlCar();\n        var medium = new ProductionRemoteControlCar();\n        var slow = new ProductionRemoteControlCar();\n        fast.NumberOfVictories = 3;\n        medium.NumberOfVictories = 2;\n        slow.NumberOfVictories = 1;\n        var cars = new List<ProductionRemoteControlCar> { fast, slow, medium };\n        cars.Sort();\n        Assert.Equal(new ProductionRemoteControlCar[] { slow, medium, fast }, cars);\n    }\n\n    [Fact]\n    public void RankCars()\n    {\n        var prc1 = new ProductionRemoteControlCar();\n        var prc2 = new ProductionRemoteControlCar();\n        prc1.NumberOfVictories = 3;\n        prc2.NumberOfVictories = 2;\n        var rankings = TestTrack.GetRankedCars(prc1, prc2);\n        Assert.Same(prc1, rankings[1]);\n    }\n}\n",
+   "solution": "public interface IRemoteControlCar\n{\n    void Drive();\n    int DistanceTravelled { get; }\n}\n\npublic class ProductionRemoteControlCar : IRemoteControlCar, IComparable<ProductionRemoteControlCar>\n{\n    public int DistanceTravelled { get; private set; }\n    public int NumberOfVictories { get; set; }\n\n    public void Drive()\n    {\n        DistanceTravelled += 10;\n    }\n\n    public int CompareTo(ProductionRemoteControlCar? other)\n    {\n        if (ReferenceEquals(this, other)) return 0;\n        if (ReferenceEquals(null, other)) return 1;\n        return NumberOfVictories.CompareTo(other.NumberOfVictories);\n    }\n}\n\npublic class ExperimentalRemoteControlCar : IRemoteControlCar\n{\n    public int DistanceTravelled { get; private set; }\n\n    public void Drive()\n    {\n        DistanceTravelled += 20;\n    }\n}\n\npublic static class TestTrack\n{\n    public static void Race(IRemoteControlCar car)\n    {\n        car.Drive();\n    }\n\n    public static List<ProductionRemoteControlCar> GetRankedCars(ProductionRemoteControlCar prc1,\n        ProductionRemoteControlCar prc2)\n    {\n        var rankings = new List<ProductionRemoteControlCar> { prc1, prc2 };\n        rankings.Sort();\n        return rankings;\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/remote-control-competition",
+   "sourceName": "remote-control-competition",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Race",
+     "sample": false
+    },
+    {
+     "name": "EnsureInterfaceExposesDistanceTravelled",
+     "sample": false
+    },
+    {
+     "name": "EnsureCarsAreComparable",
+     "sample": false
+    },
+    {
+     "name": "RankCars",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-object-relational-mapping",
+   "title": "Object Relational Mapping: IDisposable",
+   "difficulty": 2,
+   "kind": "xunit",
+   "lessons": [
+    "m15"
+   ],
+   "statement": "Пишем ORM поверх базы данных другой команды. База умеет только одну транзакцию за раз и проходит состояния\n`Closed`, `TransactionStarted`, `DataWritten`, `Invalid`. Код класса `Database` лежит в конце файла с тестами.\n\nМетоды базы:\n\n* `BeginTransaction()` начинает транзакцию (если база не `Closed`, бросает исключение);\n* `Write(string data)` пишет данные; на плохих данных бросает исключение, а база переходит в `Invalid`;\n* `EndTransaction()` подтверждает транзакцию, может бросить исключение;\n* `Dispose()` \"чистит\" базу после ошибки и переводит ее в `Closed`.\n\nЗадачи для класса `Orm`:\n\n1. `Begin()` начинает транзакцию.\n2. `Write(string data)` пишет данные. Если запись упала, нужно почистить базу (`Dispose`), чтобы она вернулась в `Closed`.\n3. `Commit()` подтверждает. Если подтверждение упало, тоже почистить базу.\n4. Реализуй в `Orm` интерфейс `IDisposable`: `Dispose()` чистит базу (вызывает ее `Dispose`).\n\n```csharp\nvar orm = new Orm(new Database());\norm.Begin();\norm.Write(\"some data\");    // DataWritten\norm.Commit();              // Closed\n```\n\nСтроки `\"bad write\"` и `\"bad commit\"` в тестах вызывают ошибки базы.",
+   "hints": [
+    "Шаблон для `Write` и `Commit`: `try { ... } catch (InvalidOperationException) { database.Dispose(); }`.",
+    "`public class Orm : IDisposable` и метод `public void Dispose() => database.Dispose();`."
+   ],
+   "starter": "public class Orm\n{\n    private Database database;\n\n    public Orm(Database database)\n    {\n        this.database = database;\n    }\n\n    public void Begin()\n    {\n        throw new NotImplementedException($\"Please implement the Orm.Begin() method\");\n    }\n\n    public void Write(string data)\n    {\n        throw new NotImplementedException($\"Please implement the Orm.Write() method\");\n    }\n\n    public void Commit()\n    {\n        throw new NotImplementedException($\"Please implement the Orm.Commit() method\");\n    }\n}\n",
+   "testsSource": "public class ObjectRelationalMappingTests\n{\n    [Fact]\n    public void Write_good()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Begin();\n        orm.Write(\"good write\");\n        object[] actual = { db.DbState, db.lastData };\n        Assert.Equal(new object[] { Database.State.DataWritten, \"good write\" }, actual);\n    }\n\n    [Fact]\n    public void Write_bad()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Begin();\n        orm.Write(\"bad write\");\n        object[] actual = { db.DbState, db.lastData };\n        Assert.Equal(new object[] { Database.State.Closed, \"bad write\" }, actual);\n    }\n\n    [Fact]\n    public void Commit_good()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Begin();\n        orm.Write(\"good commit\");\n        orm.Commit();\n        object[] actual = { db.DbState, db.lastData };\n        Assert.Equal(new object[] { Database.State.Closed, \"good commit\" }, actual);\n    }\n\n    [Fact]\n    public void Commit_bad()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Begin();\n        orm.Write(\"bad commit\");\n        orm.Commit();\n        object[] actual = { db.DbState, db.lastData };\n        Assert.Equal(new object[] { Database.State.Closed, \"bad commit\" }, actual);\n    }\n\n    [Fact]\n    public void Out_of_order()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Write(\"bad commit\");\n        orm.Commit();\n        object[] actual = { db.DbState, db.lastData };\n        Assert.Equal(new object[] { Database.State.Closed, string.Empty }, actual);\n    }\n\n    [Fact]\n    public void Disposable()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Begin();\n        orm.Write(\"good data\");\n        var disposable = Assert.IsAssignableFrom<IDisposable>(orm);\n        disposable.Dispose();\n        object[] actual = { db.DbState, db.lastData };\n        Assert.Equal(new object[] { Database.State.Closed, \"good data\" }, actual);\n    }\n}\n\npublic class Database : IDisposable\n{\n    public enum State { TransactionStarted, DataWritten, Invalid, Closed }\n\n    public State DbState { get; private set; } = State.Closed;\n    public string lastData = string.Empty;\n\n    public void BeginTransaction()\n    {\n        if (DbState != State.Closed)\n        {\n            throw new InvalidOperationException();\n        }\n        DbState = State.TransactionStarted;\n    }\n\n    public void Write(string data)\n    {\n        if (DbState != State.TransactionStarted)\n        {\n            throw new InvalidOperationException();\n        }\n        // this does something significant with the db transaction object\n        lastData = data;\n        if (data == \"bad write\")\n        {\n            DbState = State.Invalid;\n            throw new InvalidOperationException();\n        }\n\n        DbState = State.DataWritten;\n    }\n\n    public void EndTransaction()\n    {\n        if (DbState != State.DataWritten && DbState != State.TransactionStarted)\n        {\n            throw new InvalidOperationException();\n        }\n        // this does something significant to end the db transaction object\n        if (lastData == \"bad commit\")\n        {\n            DbState = State.Invalid;\n            throw new InvalidOperationException();\n        }\n\n        DbState = State.Closed;\n    }\n\n    public void Dispose()\n    {\n        DbState = State.Closed;\n    }\n}\n",
+   "solution": "public class Orm : IDisposable\n{\n    private Database database;\n\n    public Orm(Database database)\n    {\n        this.database = database;\n    }\n\n    public void Begin()\n    {\n        try\n        {\n            database.BeginTransaction();\n        }\n        catch (Exception)\n        {\n            database.Dispose();\n        }\n    }\n\n    public void Write(string data)\n    {\n        try\n        {\n            database.Write(data);\n        }\n        catch (Exception)\n        {\n            database.Dispose();\n        }\n    }\n\n    public void Commit()\n    {\n        try\n        {\n            database.EndTransaction();\n        }\n        catch (Exception)\n        {\n            database.Dispose();\n        }\n    }\n\n    public void Dispose()\n    {\n        if (database != null)\n        {\n            database.Dispose();\n        }\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/object-relational-mapping",
+   "sourceName": "object-relational-mapping",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Write good",
+     "sample": false
+    },
+    {
+     "name": "Write bad",
+     "sample": false
+    },
+    {
+     "name": "Commit good",
+     "sample": false
+    },
+    {
+     "name": "Commit bad",
+     "sample": false
+    },
+    {
+     "name": "Out of order",
+     "sample": false
+    },
+    {
+     "name": "Disposable",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "ex-orm-in-one-go",
+   "title": "ORM in One Go: using",
+   "difficulty": 1,
+   "kind": "xunit",
+   "lessons": [
+    "m15"
+   ],
+   "statement": "Продолжение задачи про ORM. Анализ показал, что почти все транзакции делаются в одном методе, поэтому нужен метод,\nкоторый сам открывает транзакцию, пишет и подтверждает. Тестовая база объявлена в конце файла с тестами,\nее `Dispose()` возвращает базу в `Closed`.\n\n1. `Orm.Write(string data)`: начать транзакцию, записать, подтвердить. Любые исключения **пропускаются** к вызывающему,\n   но база в любом случае должна остаться в состоянии `Closed`.\n2. `Orm.WriteSafely(string data)`: то же самое, но исключения не выпускаются наружу, а метод возвращает `true` при успехе\n   и `false` при ошибке. База тоже должна остаться `Closed`.\n\n```csharp\nvar orm = new Orm(new Database());\norm.Write(\"good write\");        // все хорошо\norm.Write(\"bad write\");         // исключение, но база Closed\norm.WriteSafely(\"bad commit\");  // false\n```",
+   "hints": [
+    "`using var db = database;` перед началом транзакции гарантирует `Dispose()` даже при исключении.",
+    "В `WriteSafely` оберни вызов `Write` в `try/catch` и верни `true` или `false`."
+   ],
+   "starter": "public class Orm\n{\n    private Database database;\n\n    public Orm(Database database)\n    {\n        this.database = database;\n    }\n\n    public void Write(string data)\n    {\n        throw new NotImplementedException($\"Please implement the Orm.Write() method\");\n    }\n\n    public bool WriteSafely(string data)\n    {\n        throw new NotImplementedException($\"Please implement the Orm.WriteSafely() method\");\n    }\n}\n",
+   "testsSource": "public class OrmInOneGoTests\n{\n    enum Exception\n    {\n        InvalidOperationExceptionThrown,\n        NoInvalidOperationExceptionThrown\n    }\n    [Fact]\n    public void Write_good()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        orm.Write(\"good write\");\n        Assert.Equal((Database.State.Closed, \"good write\"),\n            (Database.DbState, Database.lastData));\n    }\n\n    [Fact]\n    public void Write_bad()\n    {\n        Exception result = Exception.NoInvalidOperationExceptionThrown;\n        try\n        {\n            var db = new Database();\n            var orm = new Orm(db);\n            orm.Write(\"bad write\");\n        }\n        catch (InvalidOperationException)\n        {\n            result = Exception.InvalidOperationExceptionThrown;\n        }\n        Assert.Equal((Exception.InvalidOperationExceptionThrown, Database.State.Closed, \"bad write\"),\n            (result, Database.DbState, Database.lastData));\n    }\n\n    [Fact]\n    public void Commit_bad()\n    {\n        Exception result = Exception.NoInvalidOperationExceptionThrown;\n        try\n        {\n            var db = new Database();\n            var orm = new Orm(db);\n            orm.Write(\"bad commit\");\n        }\n        catch (InvalidOperationException)\n        {\n            result = Exception.InvalidOperationExceptionThrown;\n        }\n        Assert.Equal((Exception.InvalidOperationExceptionThrown, Database.State.Closed, \"bad commit\"),\n            (result, Database.DbState, Database.lastData));\n    }\n\n    [Fact]\n    public void CommitSafely_good()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        Assert.True(orm.WriteSafely(\"good write\"));\n    }\n\n    [Fact]\n    public void CommitSafely_bad_write()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        Assert.False(orm.WriteSafely(\"bad write\"));\n    }\n\n    [Fact]\n    public void CommitSafely_bad_commit()\n    {\n        var db = new Database();\n        var orm = new Orm(db);\n        Assert.False(orm.WriteSafely(\"bad commit\"));\n    }\n}\n\n// **** please do not modify the Database class ****\npublic class Database : IDisposable\n{\n    public enum State { TransactionStarted, DataWritten, Invalid, Closed }\n\n    public static State DbState { get; private set; } = State.Closed;\n    public static string lastData = string.Empty;\n\n    public void BeginTransaction()\n    {\n        if (DbState != State.Closed)\n        {\n            throw new InvalidOperationException();\n        }\n        DbState = State.TransactionStarted;\n    }\n\n    public void Write(string data)\n    {\n        if (DbState != State.TransactionStarted)\n        {\n            throw new InvalidOperationException();\n        }\n        // this does something significant with the db transaction object\n        lastData = data;\n        if (data == \"bad write\")\n        {\n            DbState = State.Invalid;\n            throw new InvalidOperationException();\n        }\n\n        DbState = State.DataWritten;\n    }\n\n    public void EndTransaction()\n    {\n        if (DbState != State.DataWritten && DbState != State.TransactionStarted)\n        {\n            throw new InvalidOperationException();\n        }\n        // this does something significant to end the db transaction object\n        if (lastData == \"bad commit\")\n        {\n            DbState = State.Invalid;\n            throw new InvalidOperationException();\n        }\n\n        DbState = State.Closed;\n    }\n\n    public void Dispose()\n    {\n        DbState = State.Closed;\n    }\n}\n\n",
+   "solution": "public class Orm\n{\n    private Database database;\n\n    public Orm(Database database)\n    {\n        this.database = database;\n    }\n\n    public void Write(string data)\n    {\n        using (database)\n        {\n            database.BeginTransaction();\n            database.Write(data);\n            database.EndTransaction();\n        }\n    }\n\n    public bool WriteSafely(string data)\n    {\n        using var db = database;\n        try\n        {\n            db.BeginTransaction();\n            db.Write(data);\n            db.EndTransaction();\n\n            return true;\n        }\n        catch (InvalidOperationException)\n        {\n            return false;\n        }\n    }\n}\n",
+   "sourceUrl": "https://exercism.org/tracks/csharp/exercises/orm-in-one-go",
+   "sourceName": "orm-in-one-go",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Write good",
+     "sample": false
+    },
+    {
+     "name": "Write bad",
+     "sample": false
+    },
+    {
+     "name": "Commit bad",
+     "sample": false
+    },
+    {
+     "name": "CommitSafely good",
+     "sample": false
+    },
+    {
+     "name": "CommitSafely bad write",
+     "sample": false
+    },
+    {
+     "name": "CommitSafely bad commit",
      "sample": false
     }
    ]

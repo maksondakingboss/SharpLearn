@@ -1,0 +1,227 @@
+{
+ "id": "s02",
+ "title": "Агрегаты и GROUP BY",
+ "description": "COUNT, SUM, AVG, MIN, MAX, группировка, HAVING",
+ "lessons": [
+  {
+   "id": "s02-l1",
+   "title": "Агрегатные функции",
+   "md": "Директор спрашивает не \"покажи все заказы\", а \"сколько у нас заказов\", \"на какую сумму\", \"какой средний чек\".\nОтвет это **одно число по многим строкам**. Для этого есть агрегатные функции.\n\n| Функция | Что считает |\n|---|---|\n| `COUNT(*)` | количество строк |\n| `COUNT(столбец)` | количество строк, где столбец **не NULL** |\n| `COUNT(DISTINCT столбец)` | количество разных значений |\n| `SUM(x)`, `AVG(x)` | сумма, среднее |\n| `MIN(x)`, `MAX(x)` | минимум, максимум (работают и для строк, и для дат) |\n\n```sql\nSELECT COUNT(*) AS Products,\n       COUNT(SupplierId) AS WithSupplier,\n       MIN(Price) AS MinPrice,\n       MAX(Price) AS MaxPrice,\n       AVG(Price) AS AvgPrice\nFROM Products\nWHERE IsActive = 1;\n```\n\n## NULL и агрегаты\n\nВсе агрегаты, кроме `COUNT(*)`, **пропускают NULL**. `AVG(Rating)` считает среднее только по поставщикам,\nу которых рейтинг есть. Если нужно считать пустой рейтинг нулем, пиши `AVG(COALESCE(Rating, 0))`, это другой ответ.\n\n## Целочисленное среднее\n\n`AVG` от целого столбца возвращает **целое**: среднее от 1 и 2 будет 1, а не 1.5.\n\n```sql\nSELECT AVG(Quantity) FROM Stock;                         -- целое, дробь отброшена\nSELECT AVG(CAST(Quantity AS DECIMAL(10,2))) FROM Stock;  -- правильно\nSELECT AVG(Quantity * 1.0) FROM Stock;                   -- тоже работает\n```\n\n## Сумма выражения\n\nАгрегат принимает любое выражение:\n\n```sql\nSELECT SUM(Quantity * UnitPrice) AS Revenue\nFROM OrderItems;\n```\n\n> **Частая ошибка новичка.** Смешивать агрегат и обычный столбец: `SELECT Name, MAX(Price) FROM Products`\n> выдаст ошибку. База не знает, какое `Name` показать рядом с одним числом. Для этого нужна группировка (следующий урок)\n> или подзапрос (модуль 4).\n\n## Проверь себя\n\nЧем отличаются `COUNT(*)` и `COUNT(Email)` в таблице `Customers`?\n\n<details><summary>Ответ</summary>\n\n`COUNT(*)` считает всех клиентов, `COUNT(Email)` только тех, у кого почта указана (не `NULL`).\n\n</details>",
+   "starter": "SELECT COUNT(*) AS Customers,\n       COUNT(Email) AS WithEmail,\n       COUNT(DISTINCT City) AS Cities\nFROM Customers;",
+   "links": [
+    {
+     "title": "Microsoft Learn: агрегатные функции",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/functions/aggregate-functions-transact-sql"
+    },
+    {
+     "title": "METANIT: агрегатные функции",
+     "url": "https://metanit.com/sql/sqlserver/4.7.php"
+    }
+   ]
+  },
+  {
+   "id": "s02-l2",
+   "title": "GROUP BY и HAVING",
+   "md": "Теперь директор хочет не одно число, а таблицу: \"сколько заказов в каждом статусе\". Нужно разложить заказы\nпо стопкам (по статусу) и посчитать каждую стопку. Стопки это **группы**.\n\n```sql\nSELECT Status, COUNT(*) AS Orders\nFROM Orders\nGROUP BY Status;\n```\n\nПравило: в `SELECT` при группировке можно писать только **столбцы из `GROUP BY`** и **агрегаты**.\n\n## Группировка по нескольким столбцам\n\n```sql\nSELECT WarehouseId, Status, COUNT(*) AS Orders\nFROM Orders\nGROUP BY WarehouseId, Status\nORDER BY WarehouseId, Status;\n```\n\nМожно группировать и по выражению, например по году и месяцу:\n\n```sql\nSELECT YEAR(OrderDate) AS Y, MONTH(OrderDate) AS M, COUNT(*) AS Orders\nFROM Orders\nGROUP BY YEAR(OrderDate), MONTH(OrderDate)\nORDER BY Y, M;\n```\n\n## WHERE или HAVING\n\n* `WHERE` фильтрует **строки до** группировки;\n* `HAVING` фильтрует **группы после** группировки, в нем можно использовать агрегаты.\n\n```sql\nSELECT ProductId, SUM(Quantity) AS Total\nFROM Stock\nWHERE WarehouseId <> 3            -- не учитываем южный склад\nGROUP BY ProductId\nHAVING SUM(Quantity) >= 100       -- оставляем только товары, которых много\nORDER BY Total DESC;\n```\n\n## Полный порядок выполнения\n\n`FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY`. Отсюда два правила:\nагрегат нельзя писать в `WHERE`, а псевдоним из `SELECT` нельзя использовать в `HAVING` (в T-SQL), но можно в `ORDER BY`.\n\n> **Если помнишь PostgreSQL.** В PostgreSQL можно `GROUP BY 1` (номер столбца) и иногда ссылаться на псевдоним в `GROUP BY`.\n> В T-SQL так нельзя: повторяй выражение целиком.\n\n> **Частая ошибка новичка.** Писать `WHERE COUNT(*) > 5`. Агрегаты фильтруются только в `HAVING`.\n\n## Проверь себя\n\nКакая часть запроса отбросит отмененные заказы до подсчета, а какая уберет статусы, где меньше 3 заказов?\n\n<details><summary>Ответ</summary>\n\nОтмененные отбрасывает `WHERE Status <> N'cancelled'` (до группировки), а маленькие группы убирает `HAVING COUNT(*) >= 3`.\n\n</details>",
+   "starter": "SELECT Status, COUNT(*) AS Orders\nFROM Orders\nGROUP BY Status\nORDER BY Orders DESC;",
+   "links": [
+    {
+     "title": "Microsoft Learn: GROUP BY",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/select-group-by-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: HAVING",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/select-having-transact-sql"
+    },
+    {
+     "title": "METANIT: GROUP BY и HAVING",
+     "url": "https://metanit.com/sql/sqlserver/4.8.php"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s02-orders-by-status",
+   "title": "Заказы по статусам",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Посчитай, сколько заказов в каждом статусе. Столбцы: `Status` и `Orders`.",
+   "starter": "SELECT Status\nFROM Orders;\n",
+   "solution": "SELECT Status, COUNT(*) AS Orders\nFROM Orders\nGROUP BY Status;\n",
+   "alt": "SELECT DISTINCT o.Status, (SELECT COUNT(*) FROM Orders x WHERE x.Status = o.Status) AS Orders\nFROM Orders o;\n",
+   "ordered": false,
+   "hints": [
+    "Группировка по статусу: `GROUP BY Status`, а в `SELECT` статус и `COUNT(*)`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Новый оплаченный заказ",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s02-category-prices",
+   "title": "Цены по категориям",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Для каждой категории (по `CategoryId`) среди товаров **в продаже** выведи количество товаров и среднюю цену, округленную до двух знаков. Столбцы: `CategoryId`, `Products`, `AvgPrice`.",
+   "starter": "SELECT CategoryId, COUNT(*) AS Products\nFROM Products\nGROUP BY CategoryId;\n",
+   "solution": "SELECT CategoryId, COUNT(*) AS Products, ROUND(AVG(Price), 2) AS AvgPrice\nFROM Products\nWHERE IsActive = 1\nGROUP BY CategoryId;\n",
+   "alt": "SELECT CategoryId, COUNT(Id) AS Products, CAST(ROUND(SUM(Price) / COUNT(*), 2) AS DECIMAL(12,2)) AS AvgPrice\nFROM Products\nWHERE IsActive <> 0\nGROUP BY CategoryId;\n",
+   "ordered": false,
+   "hints": [
+    "Неактивные товары отбрасываются в `WHERE` до группировки.",
+    "`ROUND(AVG(Price), 2)`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Дорогой неактивный товар",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'TST-500', N'Сыр выдержанный', 5, 1, 999.00, 0.300, 0, '2025-06-01'),\n       (N'TST-501', N'Сыр молодой', 5, 1, 99.99, 0.300, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s02-big-stock",
+   "title": "Много товара на складах",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Для каждого товара посчитай общий остаток на всех складах и выведи только те товары, у которых он **не меньше 200**. Столбцы `ProductId` и `Total`, сортировка по убыванию `Total`, при равенстве по `ProductId`.",
+   "starter": "SELECT ProductId, SUM(Quantity) AS Total\nFROM Stock\nGROUP BY ProductId\nORDER BY Total DESC, ProductId;\n",
+   "solution": "SELECT ProductId, SUM(Quantity) AS Total\nFROM Stock\nGROUP BY ProductId\nHAVING SUM(Quantity) >= 200\nORDER BY Total DESC, ProductId;\n",
+   "alt": "SELECT ProductId, Total\nFROM (SELECT ProductId, SUM(Quantity) AS Total FROM Stock GROUP BY ProductId) AS t\nWHERE Total >= 200\nORDER BY Total DESC, ProductId;\n",
+   "ordered": true,
+   "hints": [
+    "Фильтр по сумме это `HAVING SUM(Quantity) >= 200`, не `WHERE`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Ровно 200",
+     "setup": "DELETE FROM Stock WHERE ProductId = 5;\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (1, 5, 120), (2, 5, 80);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s02-emails",
+   "title": "Клиенты с почтой и без",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Одной строкой выведи общее число клиентов, число клиентов с указанной почтой и без нее. Столбцы: `Total`, `WithEmail`, `WithoutEmail`.",
+   "starter": "SELECT COUNT(*) AS Total\nFROM Customers;\n",
+   "solution": "SELECT COUNT(*) AS Total,\n       COUNT(Email) AS WithEmail,\n       COUNT(*) - COUNT(Email) AS WithoutEmail\nFROM Customers;\n",
+   "alt": "SELECT COUNT(*) AS Total,\n       SUM(CASE WHEN Email IS NOT NULL THEN 1 ELSE 0 END) AS WithEmail,\n       SUM(CASE WHEN Email IS NULL THEN 1 ELSE 0 END) AS WithoutEmail\nFROM Customers;\n",
+   "ordered": false,
+   "hints": [
+    "`COUNT(столбец)` не считает строки, где в столбце `NULL`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Еще клиенты",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES\n(N'Без почты', NULL, N'Киев', '2025-01-01'), (N'С почтой', N'x@y.ua', NULL, '2025-01-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s02-big-orders",
+   "title": "Крупные заказы",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Посчитай сумму каждого заказа по его строкам (количество × цена) и выведи заказы на сумму **больше 1000**. Столбцы `OrderId` и `Total`, сортировка по убыванию суммы, при равенстве по `OrderId`.",
+   "starter": "SELECT OrderId, Quantity * UnitPrice AS Total\nFROM OrderItems\nWHERE Quantity * UnitPrice > 1000;\n",
+   "solution": "SELECT OrderId, SUM(Quantity * UnitPrice) AS Total\nFROM OrderItems\nGROUP BY OrderId\nHAVING SUM(Quantity * UnitPrice) > 1000\nORDER BY Total DESC, OrderId;\n",
+   "alt": "WITH t AS (SELECT OrderId, SUM(Quantity * UnitPrice) AS Total FROM OrderItems GROUP BY OrderId)\nSELECT OrderId, Total FROM t WHERE Total > 1000 ORDER BY 2 DESC, 1;\n",
+   "ordered": true,
+   "hints": [
+    "Сумма строки это `Quantity * UnitPrice`, сумма заказа это `SUM(...)` по группе `OrderId`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Заказ из нескольких строк",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s02-orders-by-month",
+   "title": "Заказы по месяцам",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Посчитай **не отмененные** заказы по месяцам. Столбцы: `Y` (год), `M` (номер месяца), `Orders`. Сортировка по году и месяцу.",
+   "starter": "SELECT YEAR(OrderDate) AS Y, MONTH(OrderDate) AS M, COUNT(*) AS Orders\nFROM Orders\nGROUP BY YEAR(OrderDate), MONTH(OrderDate);\n",
+   "solution": "SELECT YEAR(OrderDate) AS Y, MONTH(OrderDate) AS M, COUNT(*) AS Orders\nFROM Orders\nWHERE Status <> N'cancelled'\nGROUP BY YEAR(OrderDate), MONTH(OrderDate)\nORDER BY Y, M;\n",
+   "alt": "SELECT DATEPART(YEAR, OrderDate) AS Y, DATEPART(MONTH, OrderDate) AS M, COUNT(Id) AS Orders\nFROM Orders\nWHERE Status IN (N'new', N'paid', N'shipped')\nGROUP BY DATEPART(YEAR, OrderDate), DATEPART(MONTH, OrderDate)\nORDER BY 1, 2;\n",
+   "ordered": true,
+   "hints": [
+    "Группируй по двум выражениям: `YEAR(OrderDate), MONTH(OrderDate)`.",
+    "Отмененные убираются в `WHERE`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Заказ в новом году",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (1, 1, '2026-01-02', N'new'), (2, 1, '2026-01-05', N'cancelled');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,276 @@
+{
+ "schema": "CREATE TABLE Categories (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    Name NVARCHAR(50) NOT NULL UNIQUE,\n    ParentId INT NULL REFERENCES Categories(Id)\n);\n\nCREATE TABLE Suppliers (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    Name NVARCHAR(100) NOT NULL,\n    City NVARCHAR(50) NOT NULL,\n    Phone NVARCHAR(20) NULL,\n    Rating TINYINT NULL CHECK (Rating BETWEEN 1 AND 5)\n);\n\nCREATE TABLE Products (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    Sku NVARCHAR(20) NOT NULL UNIQUE,\n    Name NVARCHAR(100) NOT NULL,\n    CategoryId INT NOT NULL REFERENCES Categories(Id),\n    SupplierId INT NULL REFERENCES Suppliers(Id),\n    Price DECIMAL(10,2) NOT NULL CHECK (Price >= 0),\n    WeightKg DECIMAL(8,3) NULL,\n    IsActive BIT NOT NULL DEFAULT 1,\n    CreatedAt DATE NOT NULL\n);\n\nCREATE TABLE Warehouses (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    Name NVARCHAR(50) NOT NULL,\n    City NVARCHAR(50) NOT NULL\n);\n\nCREATE TABLE Stock (\n    WarehouseId INT NOT NULL REFERENCES Warehouses(Id),\n    ProductId INT NOT NULL REFERENCES Products(Id),\n    Quantity INT NOT NULL CHECK (Quantity >= 0),\n    PRIMARY KEY (WarehouseId, ProductId)\n);\n\nCREATE TABLE Customers (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    Name NVARCHAR(100) NOT NULL,\n    Email NVARCHAR(100) NULL,\n    City NVARCHAR(50) NULL,\n    RegisteredAt DATE NOT NULL\n);\n\nCREATE TABLE Orders (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    CustomerId INT NOT NULL REFERENCES Customers(Id),\n    WarehouseId INT NOT NULL REFERENCES Warehouses(Id),\n    OrderDate DATE NOT NULL,\n    Status NVARCHAR(20) NOT NULL CHECK (Status IN (N'new', N'paid', N'shipped', N'cancelled'))\n);\n\nCREATE TABLE OrderItems (\n    OrderId INT NOT NULL REFERENCES Orders(Id),\n    ProductId INT NOT NULL REFERENCES Products(Id),\n    Quantity INT NOT NULL CHECK (Quantity > 0),\n    UnitPrice DECIMAL(10,2) NOT NULL,\n    PRIMARY KEY (OrderId, ProductId)\n);\n\nCREATE TABLE StockMovements (\n    Id INT IDENTITY(1,1) PRIMARY KEY,\n    WarehouseId INT NOT NULL,\n    ProductId INT NOT NULL,\n    Delta INT NOT NULL,\n    Reason NVARCHAR(30) NOT NULL,\n    MovedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()\n);",
+ "seed": "INSERT INTO Categories (Name, ParentId) VALUES\n(N'Продукты', NULL),\n(N'Напитки', NULL),\n(N'Бытовая химия', NULL),\n(N'Инструменты', NULL),\n(N'Молочные', 1),\n(N'Хлеб и выпечка', 1),\n(N'Бакалея', 1),\n(N'Соки', 2),\n(N'Ручной инструмент', 4);\n\nINSERT INTO Suppliers (Name, City, Phone, Rating) VALUES\n(N'Молочный край', N'Киев', N'+380441112233', 5),\n(N'Хлебодар', N'Львов', N'+380322223344', 4),\n(N'ЗерноТрейд', N'Днепр', NULL, 3),\n(N'Чистый дом', N'Одесса', N'+380487776655', 4),\n(N'МастерТул', N'Харьков', N'+380573334455', NULL),\n(N'Сады Юга', N'Одесса', NULL, 2);\n\nINSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt) VALUES\n(N'MLK-001', N'Молоко 2.5%', 5, 1, 42.50, 1.030, 1, N'2025-03-11'),\n(N'MLK-002', N'Кефир 1%', 5, 1, 38.90, 1.020, 1, N'2025-06-22'),\n(N'MLK-003', N'Сыр твердый', 5, 1, 310.00, 0.300, 1, N'2025-09-24'),\n(N'MLK-004', N'Сметана 20%', 5, 1, 54.00, 0.400, 1, N'2025-09-29'),\n(N'MLK-005', N'Йогурт клубничный', 5, NULL, 29.90, 0.250, 0, N'2025-12-07'),\n(N'BRD-001', N'Хлеб белый', 6, 2, 24.00, 0.500, 1, N'2025-03-03'),\n(N'BRD-002', N'Батон нарезной', 6, 2, 27.50, 0.400, 1, N'2025-05-04'),\n(N'BRD-003', N'Круассан', 6, 2, 35.00, 0.080, 1, N'2025-11-13'),\n(N'GRC-001', N'Гречка', 7, 3, 64.00, 1.000, 1, N'2025-11-24'),\n(N'GRC-002', N'Рис длиннозерный', 7, 3, 72.00, 1.000, 1, N'2025-10-21'),\n(N'GRC-003', N'Мука пшеничная', 7, 3, 31.00, 2.000, 1, N'2025-08-13'),\n(N'GRC-004', N'Сахар', 7, 3, 36.50, 1.000, 1, N'2025-10-30'),\n(N'GRC-005', N'Соль', 7, NULL, 12.00, 1.000, 1, N'2025-10-17'),\n(N'GRC-006', N'Макароны', 7, 3, 45.00, 0.500, 0, N'2026-01-19'),\n(N'JUC-001', N'Сок яблочный', 8, 6, 58.00, 1.050, 1, N'2026-02-11'),\n(N'JUC-002', N'Сок апельсиновый', 8, 6, 76.00, 1.050, 1, N'2026-02-07'),\n(N'JUC-003', N'Нектар персиковый', 8, 6, 49.50, 1.050, 1, N'2025-09-18'),\n(N'DRK-001', N'Вода минеральная', 2, NULL, 18.00, 1.500, 1, N'2026-01-29'),\n(N'DRK-002', N'Чай черный', 2, 3, 89.00, 0.100, 1, N'2026-02-09'),\n(N'DRK-003', N'Кофе молотый', 2, NULL, 215.00, 0.250, 1, N'2025-11-06'),\n(N'CHM-001', N'Средство для посуды', 3, 4, 67.00, 0.500, 1, N'2025-08-23'),\n(N'CHM-002', N'Стиральный порошок', 3, 4, 189.00, 3.000, 1, N'2025-05-12'),\n(N'CHM-003', N'Мыло хозяйственное', 3, 4, 22.00, 0.200, 1, N'2025-01-11'),\n(N'CHM-004', N'Отбеливатель', 3, NULL, 41.00, 1.000, 0, N'2025-11-20'),\n(N'TLS-001', N'Молоток', 9, 5, 245.00, 0.600, 1, N'2025-02-20'),\n(N'TLS-002', N'Отвертка крестовая', 9, 5, 98.00, 0.150, 1, N'2025-03-07'),\n(N'TLS-003', N'Рулетка 5 м', 9, 5, 159.00, 0.200, 1, N'2025-06-06'),\n(N'TLS-004', N'Плоскогубцы', 9, 5, 187.00, 0.300, 1, N'2025-03-01'),\n(N'TLS-005', N'Дрель', 4, 5, 1890.00, 1.800, 1, N'2025-08-28'),\n(N'TLS-006', N'Набор бит', 4, NULL, 310.00, NULL, 1, N'2025-01-15');\n\nINSERT INTO Warehouses (Name, City) VALUES\n(N'Центральный', N'Киев'),\n(N'Западный', N'Львов'),\n(N'Южный', N'Одесса');\n\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES\n(1, 1, 126),\n(3, 1, 92),\n(1, 2, 132),\n(1, 3, 138),\n(2, 3, 148),\n(3, 3, 95),\n(1, 4, 109),\n(2, 4, 142),\n(3, 4, 130),\n(1, 5, 126),\n(2, 5, 108),\n(3, 5, 132),\n(1, 6, 7),\n(2, 6, 13),\n(1, 7, 27),\n(3, 7, 59),\n(1, 8, 32),\n(3, 8, 140),\n(1, 9, 103),\n(3, 9, 129),\n(1, 10, 103),\n(2, 10, 69),\n(3, 10, 118),\n(1, 11, 126),\n(2, 11, 125),\n(3, 11, 128),\n(1, 12, 143),\n(3, 12, 118),\n(1, 13, 26),\n(2, 13, 132),\n(3, 13, 47),\n(1, 14, 123),\n(1, 15, 95),\n(2, 15, 106),\n(3, 15, 24),\n(1, 16, 0),\n(2, 16, 22),\n(1, 17, 31),\n(1, 18, 92),\n(2, 18, 150),\n(3, 18, 126),\n(1, 19, 35),\n(2, 19, 34),\n(1, 20, 130),\n(2, 20, 41),\n(1, 21, 79),\n(2, 21, 39),\n(3, 21, 4),\n(1, 22, 100),\n(3, 22, 91),\n(1, 23, 7),\n(2, 23, 78),\n(3, 23, 128),\n(1, 24, 147),\n(3, 24, 53),\n(1, 25, 87),\n(2, 25, 18),\n(3, 25, 0),\n(1, 26, 45),\n(2, 26, 13),\n(3, 26, 49),\n(1, 27, 6),\n(2, 27, 133),\n(1, 28, 48),\n(2, 28, 107),\n(1, 29, 48),\n(2, 29, 128),\n(1, 30, 74),\n(2, 30, 124),\n(3, 30, 135);\n\nINSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES\n(N'Иван Петренко', N'client1@mail.ua', N'Киев', N'2025-07-13'),\n(N'Ольга Коваль', N'client2@mail.ua', N'Львов', N'2024-10-19'),\n(N'Андрей Шевчук', N'client3@mail.ua', N'Одесса', N'2025-07-23'),\n(N'Марина Бондаренко', N'client4@mail.ua', N'Днепр', N'2024-07-19'),\n(N'Сергей Ткаченко', NULL, N'Харьков', N'2025-08-09'),\n(N'Анна Кравец', N'client6@mail.ua', NULL, N'2024-09-18'),\n(N'Дмитрий Олейник', N'client7@mail.ua', N'Киев', N'2024-09-27'),\n(N'Наталья Мельник', N'client8@mail.ua', N'Львов', N'2024-06-03'),\n(N'Павел Лысенко', N'client9@mail.ua', N'Одесса', N'2025-10-02'),\n(N'Ирина Савченко', NULL, N'Днепр', N'2024-07-18'),\n(N'Олег Руденко', N'client11@mail.ua', N'Харьков', N'2025-08-24'),\n(N'Юлия Марченко', N'client12@mail.ua', NULL, N'2025-01-19'),\n(N'Виктор Гончар', N'client13@mail.ua', N'Киев', N'2025-04-27'),\n(N'Елена Пономаренко', NULL, N'Львов', N'2024-11-17'),\n(N'Максим Захарченко', N'client15@mail.ua', N'Одесса', N'2024-12-26');\n\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES\n(9, 1, N'2025-12-10', N'new'),\n(13, 1, N'2025-11-08', N'new'),\n(5, 2, N'2025-11-12', N'cancelled'),\n(7, 1, N'2025-09-22', N'cancelled'),\n(12, 1, N'2025-12-12', N'cancelled'),\n(5, 1, N'2025-11-15', N'shipped'),\n(7, 1, N'2025-09-02', N'new'),\n(11, 2, N'2025-11-11', N'shipped'),\n(10, 3, N'2025-10-30', N'cancelled'),\n(9, 2, N'2025-11-27', N'shipped'),\n(1, 2, N'2025-10-07', N'shipped'),\n(6, 1, N'2025-11-14', N'shipped'),\n(10, 1, N'2025-09-16', N'new'),\n(11, 1, N'2025-10-09', N'shipped'),\n(4, 3, N'2025-12-09', N'cancelled'),\n(1, 3, N'2025-11-24', N'shipped'),\n(9, 3, N'2025-11-01', N'shipped'),\n(1, 2, N'2025-11-23', N'shipped'),\n(8, 1, N'2025-09-08', N'cancelled'),\n(6, 1, N'2025-12-11', N'shipped'),\n(11, 3, N'2025-10-29', N'cancelled'),\n(1, 3, N'2025-10-16', N'new'),\n(12, 1, N'2025-10-04', N'cancelled'),\n(9, 2, N'2025-09-28', N'shipped'),\n(9, 1, N'2025-11-06', N'shipped'),\n(12, 2, N'2025-10-20', N'shipped'),\n(3, 2, N'2025-12-25', N'shipped'),\n(1, 3, N'2025-12-18', N'shipped'),\n(9, 1, N'2025-09-04', N'shipped'),\n(11, 1, N'2025-12-22', N'shipped'),\n(4, 1, N'2025-11-08', N'shipped'),\n(2, 1, N'2025-12-21', N'shipped'),\n(8, 1, N'2025-09-16', N'shipped'),\n(5, 1, N'2025-12-06', N'paid'),\n(11, 3, N'2025-12-19', N'shipped'),\n(6, 2, N'2025-12-07', N'shipped'),\n(7, 2, N'2025-10-05', N'new'),\n(9, 2, N'2025-11-20', N'paid'),\n(10, 3, N'2025-10-29', N'shipped'),\n(6, 3, N'2025-11-26', N'shipped');\n\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES\n(1, 28, 5, 187.00),\n(1, 6, 6, 24.00),\n(1, 12, 5, 36.50),\n(2, 18, 6, 18.00),\n(2, 25, 2, 245.00),\n(2, 19, 5, 89.00),\n(3, 4, 3, 54.00),\n(3, 26, 1, 98.00),\n(4, 25, 3, 245.00),\n(5, 17, 3, 49.50),\n(6, 6, 1, 24.00),\n(6, 9, 4, 64.00),\n(6, 3, 3, 310.00),\n(7, 1, 1, 42.50),\n(7, 10, 1, 72.00),\n(8, 20, 4, 215.00),\n(8, 21, 3, 67.00),\n(8, 23, 5, 22.00),\n(8, 2, 2, 38.90),\n(9, 22, 3, 189.00),\n(10, 27, 6, 159.00),\n(10, 12, 6, 36.50),\n(10, 2, 4, 38.90),\n(11, 10, 4, 72.00),\n(12, 7, 6, 27.50),\n(12, 18, 1, 18.00),\n(12, 2, 2, 38.90),\n(13, 17, 5, 49.50),\n(13, 12, 6, 36.50),\n(14, 12, 4, 36.50),\n(14, 14, 4, 45.00),\n(15, 25, 2, 245.00),\n(15, 5, 5, 29.90),\n(16, 8, 1, 35.00),\n(16, 1, 3, 42.50),\n(17, 5, 1, 29.90),\n(17, 21, 2, 67.00),\n(17, 19, 5, 89.00),\n(18, 2, 1, 38.90),\n(18, 22, 6, 189.00),\n(18, 27, 2, 159.00),\n(19, 30, 4, 310.00),\n(19, 24, 6, 41.00),\n(20, 11, 3, 31.00),\n(20, 28, 3, 187.00),\n(20, 7, 4, 27.50),\n(21, 7, 4, 27.50),\n(21, 6, 2, 24.00),\n(21, 21, 4, 67.00),\n(22, 3, 3, 310.00),\n(22, 10, 5, 72.00),\n(23, 29, 1, 1890.00),\n(24, 13, 4, 12.00),\n(25, 3, 2, 310.00),\n(26, 10, 5, 72.00),\n(26, 2, 6, 38.90),\n(26, 24, 2, 41.00),\n(27, 12, 2, 36.50),\n(27, 5, 6, 29.90),\n(27, 13, 6, 12.00),\n(28, 26, 5, 98.00),\n(28, 25, 2, 245.00),\n(28, 29, 6, 1890.00),\n(29, 6, 1, 24.00),\n(29, 1, 5, 42.50),\n(30, 12, 3, 36.50),\n(31, 5, 3, 29.90),\n(31, 4, 4, 54.00),\n(32, 20, 1, 215.00),\n(32, 10, 3, 72.00),\n(32, 21, 4, 67.00),\n(33, 30, 1, 310.00),\n(33, 19, 1, 89.00),\n(33, 12, 4, 36.50),\n(33, 3, 3, 310.00),\n(34, 14, 3, 45.00),\n(34, 17, 3, 49.50),\n(34, 18, 6, 18.00),\n(35, 6, 4, 24.00),\n(35, 7, 2, 27.50),\n(35, 26, 6, 98.00),\n(36, 7, 5, 27.50),\n(36, 5, 6, 29.90),\n(36, 15, 6, 58.00),\n(36, 24, 2, 41.00),\n(37, 9, 4, 64.00),\n(37, 27, 3, 159.00),\n(37, 28, 2, 187.00),\n(38, 5, 1, 29.90),\n(38, 18, 3, 18.00),\n(38, 25, 3, 245.00),\n(39, 18, 6, 18.00),\n(40, 22, 4, 189.00);",
+ "diagram": "Учебная база это склад интернет-магазина. Связи между таблицами:\n\n```text\nCategories (Id) <── Products.CategoryId          Categories.ParentId ──> Categories.Id\nSuppliers  (Id) <── Products.SupplierId (может быть NULL)\nProducts   (Id) <── Stock.ProductId ──> Warehouses (Id)        остаток товара на складе\nCustomers  (Id) <── Orders.CustomerId\nWarehouses (Id) <── Orders.WarehouseId\nOrders     (Id) <── OrderItems.OrderId ──> Products (Id)       строки заказа\n```\n\nКаждый запуск запроса и каждый тест получают **свежую копию** базы: можно смело делать `INSERT`, `DELETE` и даже `DROP TABLE`,\nна следующий запуск ничего не повлияет.",
+ "tables": [
+  {
+   "name": "Categories",
+   "note": "Категории товаров, могут быть вложенными",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "Name",
+     "type": "NVARCHAR(50)",
+     "note": "название, уникальное"
+    },
+    {
+     "name": "ParentId",
+     "type": "INT NULL",
+     "note": "родительская категория (Categories.Id) или NULL"
+    }
+   ]
+  },
+  {
+   "name": "Suppliers",
+   "note": "Поставщики",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "Name",
+     "type": "NVARCHAR(100)",
+     "note": "название"
+    },
+    {
+     "name": "City",
+     "type": "NVARCHAR(50)",
+     "note": "город"
+    },
+    {
+     "name": "Phone",
+     "type": "NVARCHAR(20) NULL",
+     "note": "телефон, может отсутствовать"
+    },
+    {
+     "name": "Rating",
+     "type": "TINYINT NULL",
+     "note": "оценка 1-5 или NULL"
+    }
+   ]
+  },
+  {
+   "name": "Products",
+   "note": "Товары",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "Sku",
+     "type": "NVARCHAR(20)",
+     "note": "артикул, уникальный"
+    },
+    {
+     "name": "Name",
+     "type": "NVARCHAR(100)",
+     "note": "название"
+    },
+    {
+     "name": "CategoryId",
+     "type": "INT",
+     "note": "категория (Categories.Id)"
+    },
+    {
+     "name": "SupplierId",
+     "type": "INT NULL",
+     "note": "поставщик (Suppliers.Id) или NULL"
+    },
+    {
+     "name": "Price",
+     "type": "DECIMAL(10,2)",
+     "note": "цена за штуку, грн"
+    },
+    {
+     "name": "WeightKg",
+     "type": "DECIMAL(8,3) NULL",
+     "note": "вес одной штуки"
+    },
+    {
+     "name": "IsActive",
+     "type": "BIT",
+     "note": "1 продается, 0 снят с продажи"
+    },
+    {
+     "name": "CreatedAt",
+     "type": "DATE",
+     "note": "дата добавления"
+    }
+   ]
+  },
+  {
+   "name": "Warehouses",
+   "note": "Склады",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "Name",
+     "type": "NVARCHAR(50)",
+     "note": "название"
+    },
+    {
+     "name": "City",
+     "type": "NVARCHAR(50)",
+     "note": "город"
+    }
+   ]
+  },
+  {
+   "name": "Stock",
+   "note": "Остатки: сколько штук товара лежит на складе",
+   "columns": [
+    {
+     "name": "WarehouseId",
+     "type": "INT",
+     "note": "склад (Warehouses.Id)"
+    },
+    {
+     "name": "ProductId",
+     "type": "INT",
+     "note": "товар (Products.Id)"
+    },
+    {
+     "name": "Quantity",
+     "type": "INT",
+     "note": "количество, не меньше 0"
+    }
+   ]
+  },
+  {
+   "name": "Customers",
+   "note": "Клиенты",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "Name",
+     "type": "NVARCHAR(100)",
+     "note": "имя"
+    },
+    {
+     "name": "Email",
+     "type": "NVARCHAR(100) NULL",
+     "note": "почта или NULL"
+    },
+    {
+     "name": "City",
+     "type": "NVARCHAR(50) NULL",
+     "note": "город или NULL"
+    },
+    {
+     "name": "RegisteredAt",
+     "type": "DATE",
+     "note": "дата регистрации"
+    }
+   ]
+  },
+  {
+   "name": "Orders",
+   "note": "Заказы",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "CustomerId",
+     "type": "INT",
+     "note": "клиент (Customers.Id)"
+    },
+    {
+     "name": "WarehouseId",
+     "type": "INT",
+     "note": "склад отгрузки"
+    },
+    {
+     "name": "OrderDate",
+     "type": "DATE",
+     "note": "дата заказа"
+    },
+    {
+     "name": "Status",
+     "type": "NVARCHAR(20)",
+     "note": "new, paid, shipped или cancelled"
+    }
+   ]
+  },
+  {
+   "name": "OrderItems",
+   "note": "Строки заказов",
+   "columns": [
+    {
+     "name": "OrderId",
+     "type": "INT",
+     "note": "заказ (Orders.Id)"
+    },
+    {
+     "name": "ProductId",
+     "type": "INT",
+     "note": "товар (Products.Id)"
+    },
+    {
+     "name": "Quantity",
+     "type": "INT",
+     "note": "количество, больше 0"
+    },
+    {
+     "name": "UnitPrice",
+     "type": "DECIMAL(10,2)",
+     "note": "цена за штуку на момент заказа"
+    }
+   ]
+  },
+  {
+   "name": "StockMovements",
+   "note": "Журнал движения товара (заполняется в задачах про триггеры и процедуры)",
+   "columns": [
+    {
+     "name": "Id",
+     "type": "INT",
+     "note": "первичный ключ"
+    },
+    {
+     "name": "WarehouseId",
+     "type": "INT",
+     "note": "склад"
+    },
+    {
+     "name": "ProductId",
+     "type": "INT",
+     "note": "товар"
+    },
+    {
+     "name": "Delta",
+     "type": "INT",
+     "note": "изменение остатка: + приход, - расход"
+    },
+    {
+     "name": "Reason",
+     "type": "NVARCHAR(30)",
+     "note": "причина"
+    },
+    {
+     "name": "MovedAt",
+     "type": "DATETIME2",
+     "note": "когда"
+    }
+   ]
+  }
+ ]
+}

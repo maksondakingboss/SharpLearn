@@ -1,0 +1,268 @@
+{
+ "id": "s01",
+ "title": "SELECT: выборка данных",
+ "description": "SELECT, WHERE, ORDER BY, TOP, NULL, выражения и CASE",
+ "lessons": [
+  {
+   "id": "s01-l1",
+   "title": "SELECT, WHERE и ORDER BY",
+   "md": "Представь склад с картотекой: тысячи карточек товаров. Ты просишь кладовщика: \"дай мне артикулы и цены всех молочных\nтоваров дешевле 50 гривен, от дешевых к дорогим\". Кладовщик не меняет картотеку, он только **выбирает** нужные\nкарточки и выписывает нужные поля. Это и есть `SELECT`.\n\nБаза данных хранит данные в **таблицах**: строки это записи (один товар), столбцы это поля (артикул, цена).\nЯзык запросов называется **SQL**, а у Microsoft SQL Server свой диалект **T-SQL**.\n\n## Самый простой запрос\n\n```sql\nSELECT Sku, Name, Price\nFROM Products;\n```\n\n* `SELECT` перечисляет **столбцы**, которые нужны (`*` значит все, но в рабочем коде так не делают);\n* `FROM` говорит, из какой таблицы;\n* точка с запятой в конце не обязательна, но это хорошая привычка.\n\n## WHERE: фильтр строк\n\n```sql\nSELECT Sku, Name, Price\nFROM Products\nWHERE IsActive = 1 AND Price < 50;\n```\n\n| Условие | Пример |\n|---|---|\n| сравнение | `Price >= 100`, `Status <> N'cancelled'` |\n| и / или / не | `A AND B`, `A OR B`, `NOT A` |\n| диапазон (включительно) | `Price BETWEEN 30 AND 60` |\n| список | `CategoryId IN (5, 6, 7)` |\n| шаблон | `Name LIKE N'Сок%'` (`%` любые символы, `_` один символ) |\n| пусто | `SupplierId IS NULL`, `Email IS NOT NULL` |\n\nСтроки пишут в одинарных кавычках. Для русских букв перед кавычкой ставят `N`: `N'Киев'`, так строка будет в Unicode.\n\n## NULL: значения нет\n\n`NULL` значит \"неизвестно\". С ним нельзя сравнивать через `=`: результат сравнения с `NULL` тоже неизвестен,\nи строка не попадет в выборку.\n\n```sql\nSELECT Name FROM Products WHERE SupplierId = NULL;    -- всегда пусто!\nSELECT Name FROM Products WHERE SupplierId IS NULL;   -- правильно\n```\n\n## ORDER BY: сортировка\n\n```sql\nSELECT Name, Price\nFROM Products\nORDER BY Price DESC, Name;     -- по убыванию цены, при равной цене по названию\n```\n\n**Без `ORDER BY` порядок строк не гарантирован.** Сегодня строки пришли по порядку, завтра после добавления индекса\nпо-другому. Если порядок важен, пиши `ORDER BY` всегда. Хорошая привычка: добавлять второй столбец сортировки\n(\"при равной цене по артикулу\"), чтобы порядок был однозначным.\n\n## TOP и DISTINCT\n\n```sql\nSELECT TOP 5 Name, Price FROM Products ORDER BY Price DESC;   -- 5 самых дорогих\nSELECT DISTINCT City FROM Suppliers;                          -- города без повторов\n```\n\n## Псевдонимы\n\n`AS` дает столбцу или таблице другое имя в результате:\n\n```sql\nSELECT Sku AS Артикул, Price AS Цена FROM Products AS p;\n```\n\n## Порядок выполнения\n\nПишем `SELECT ... FROM ... WHERE ... ORDER BY`, но база выполняет в другом порядке: сначала `FROM`, потом `WHERE`,\nпотом `SELECT`, и в конце `ORDER BY`. Поэтому псевдоним из `SELECT` можно использовать в `ORDER BY`, но **нельзя в `WHERE`**.\n\n> **Если помнишь PostgreSQL.** В T-SQL нет `LIMIT`: вместо `LIMIT 5` пишут `TOP 5` после `SELECT` или `OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY`\n> после `ORDER BY`. Нет `ILIKE`: сравнение строк обычно и так без учета регистра (это настройка базы, collation).\n> Логический тип называется `BIT` и хранит `1` и `0`, а не `true` и `false`.\n\n> **Частая ошибка новичка.** Писать `WHERE Email = NULL` и удивляться пустому результату. Только `IS NULL`.\n\n## Проверь себя\n\nПочему запрос `SELECT Name AS N FROM Products WHERE N LIKE N'М%'` не сработает?\n\n<details><summary>Ответ</summary>\n\n`WHERE` выполняется раньше `SELECT`, и псевдонима `N` в этот момент еще нет. Нужно писать `WHERE Name LIKE N'М%'`.\n\n</details>",
+   "starter": "-- Учебная база склада. Ctrl+Enter выполняет запрос.\nSELECT Sku, Name, Price\nFROM Products\nWHERE IsActive = 1 AND Price < 50\nORDER BY Price, Sku;",
+   "links": [
+    {
+     "title": "Microsoft Learn: SELECT",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/select-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: WHERE",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/where-transact-sql"
+    },
+    {
+     "title": "METANIT: выборка данных",
+     "url": "https://metanit.com/sql/sqlserver/4.1.php"
+    }
+   ]
+  },
+  {
+   "id": "s01-l2",
+   "title": "Выражения, функции и CASE",
+   "md": "В `SELECT` можно не только брать столбцы, но и **вычислять**: как в Excel, где в ячейке формула от других ячеек.\n\n## Арифметика и округление\n\n```sql\nSELECT Sku, Price, Price * 1.2 AS PriceWithVat, ROUND(Price * 1.2, 2) AS Rounded\nFROM Products;\n```\n\nТип результата зависит от типов операндов. Деление двух целых чисел целочисленное: `7 / 2` это `3`.\nЧтобы получить `3.5`, хотя бы одно число должно быть дробным: `7 / 2.0` или `CAST(7 AS DECIMAL(10,2)) / 2`.\n\n## Строки\n\n| Функция | Что делает | Пример |\n|---|---|---|\n| `LEN(s)` | длина | `LEN(Name)` |\n| `UPPER`, `LOWER` | регистр | `UPPER(Sku)` |\n| `LEFT(s, n)`, `RIGHT(s, n)` | первые / последние n символов | `LEFT(Sku, 3)` |\n| `SUBSTRING(s, start, len)` | часть строки (нумерация с 1) | `SUBSTRING(Sku, 5, 3)` |\n| `CONCAT(a, b, ...)` или `a + b` | склейка | `CONCAT(Name, N' (', Sku, N')')` |\n| `REPLACE(s, a, b)` | замена | `REPLACE(Phone, N'+380', N'0')` |\n| `TRIM(s)` | убрать пробелы по краям | `TRIM(Name)` |\n\n`CONCAT` превращает `NULL` в пустую строку, а `+` с `NULL` дает `NULL`.\n\n## Даты\n\n```sql\nSELECT OrderDate,\n       YEAR(OrderDate) AS Y, MONTH(OrderDate) AS M,\n       DATEADD(DAY, 7, OrderDate) AS PlusWeek,\n       DATEDIFF(DAY, OrderDate, '2026-01-01') AS DaysToNewYear\nFROM Orders;\n```\n\n`GETDATE()` возвращает текущие дату и время. Даты в тексте пиши в формате `'2025-12-31'`: он понимается одинаково на любом сервере.\n\n## NULL в выражениях\n\nЛюбая арифметика с `NULL` дает `NULL`. Подставить значение по умолчанию помогает `COALESCE` (первое не `NULL`\nзначение из списка) или `ISNULL` (только T-SQL, два аргумента):\n\n```sql\nSELECT Name, COALESCE(Phone, N'нет телефона') AS Phone FROM Suppliers;\n```\n\n## CASE: если-то в запросе\n\n```sql\nSELECT ProductId, Quantity,\n       CASE\n           WHEN Quantity = 0 THEN N'нет'\n           WHEN Quantity < 20 THEN N'мало'\n           ELSE N'достаточно'\n       END AS Status\nFROM Stock;\n```\n\nУсловия проверяются сверху вниз, срабатывает первое подходящее. Без `ELSE` для остальных строк будет `NULL`.\n\n## Постраничный вывод: OFFSET и FETCH\n\n```sql\nSELECT Name FROM Products\nORDER BY Name, Id\nOFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY;    -- вторая страница по 10\n```\n\n`OFFSET` работает только вместе с `ORDER BY`. Так делают пагинацию в веб-приложениях, и именно такой SQL\nгенерирует EF Core для `.Skip(10).Take(10)`.\n\n> **Если помнишь PostgreSQL.** Склейка строк в PostgreSQL это `||`, в T-SQL `+` или `CONCAT`. Вместо `EXTRACT(YEAR FROM d)`\n> есть `YEAR(d)` и `DATEPART(YEAR, d)`, а вместо `d + INTERVAL '7 days'` пишут `DATEADD(DAY, 7, d)`.\n\n> **Частая ошибка новичка.** `AVG` и деление целых: `SUM(Quantity) / COUNT(*)` для целых столбцов отбросит дробную часть.\n\n## Проверь себя\n\nЧто вернет `SELECT CONCAT(N'Тел: ', NULL), N'Тел: ' + NULL`?\n\n<details><summary>Ответ</summary>\n\n`Тел: ` и `NULL`: `CONCAT` считает `NULL` пустой строкой, а `+` с `NULL` дает `NULL`.\n\n</details>",
+   "starter": "SELECT Name,\n       Price,\n       ROUND(Price * 1.2, 2) AS PriceWithVat,\n       CASE WHEN Price >= 100 THEN N'дорого' ELSE N'недорого' END AS Segment\nFROM Products\nORDER BY Price DESC;",
+   "links": [
+    {
+     "title": "Microsoft Learn: CASE",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/language-elements/case-transact-sql"
+    },
+    {
+     "title": "Microsoft Learn: функции даты",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/functions/date-and-time-data-types-and-functions-transact-sql"
+    },
+    {
+     "title": "METANIT: функции для работы со строками",
+     "url": "https://metanit.com/sql/sqlserver/5.1.php"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s01-cheap-active",
+   "title": "Недорогие товары в продаже",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Выведи артикул (`Sku`), название (`Name`) и цену (`Price`) товаров, которые **в продаже** (`IsActive = 1`) и стоят **меньше 50** гривен. Отсортируй по цене, при равной цене по артикулу.",
+   "starter": "-- Выведи Sku, Name, Price дешевых товаров в продаже\nSELECT Sku, Name, Price\nFROM Products;\n",
+   "solution": "SELECT Sku, Name, Price\nFROM Products\nWHERE IsActive = 1 AND Price < 50\nORDER BY Price, Sku;\n",
+   "alt": "SELECT TOP 100 PERCENT Sku, Name, Price\nFROM Products\nWHERE NOT (IsActive = 0 OR Price >= 50)\nORDER BY Price ASC, Sku ASC;\n",
+   "ordered": true,
+   "hints": [
+    "Два условия соединяются через `AND`.",
+    "Сортировка по двум столбцам: `ORDER BY Price, Sku`.",
+    "Товар ровно за 50 не подходит: нужно строгое `<`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Граничные цены и снятые с продажи",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt) VALUES\n(N'TST-001', N'Тестовый товар дешевый', 7, NULL, 10.00, NULL, 1, '2025-06-01'),\n(N'TST-002', N'Снятый с продажи дешевый', 7, 3, 5.00, 0.100, 0, '2025-06-01'),\n(N'TST-003', N'Сок томатный', 8, 6, 49.99, 1.000, 1, '2025-06-01'),\n(N'TST-004', N'Граница цены', 7, 3, 50.00, 1.000, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s01-no-supplier",
+   "title": "Товары без поставщика",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "У некоторых товаров поставщик не указан (`SupplierId` пустой). Выведи их артикулы и названия.",
+   "starter": "SELECT Sku, Name\nFROM Products\nWHERE SupplierId = NULL;\n",
+   "solution": "SELECT Sku, Name\nFROM Products\nWHERE SupplierId IS NULL;\n",
+   "alt": "SELECT Sku, Name\nFROM Products\nWHERE ISNULL(SupplierId, -1) = -1;\n",
+   "ordered": false,
+   "hints": [
+    "Заготовка \"работает\", но всегда возвращает пустой результат. Почему?",
+    "Проверка на пустое значение: `IS NULL`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Новые товары без поставщика",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt) VALUES\n(N'TST-001', N'Тестовый товар дешевый', 7, NULL, 10.00, NULL, 1, '2025-06-01'),\n(N'TST-002', N'Снятый с продажи дешевый', 7, 3, 5.00, 0.100, 0, '2025-06-01'),\n(N'TST-003', N'Сок томатный', 8, 6, 49.99, 1.000, 1, '2025-06-01'),\n(N'TST-004', N'Граница цены', 7, 3, 50.00, 1.000, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s01-top-expensive",
+   "title": "Пять самых дорогих",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Выведи название и цену **пяти самых дорогих товаров, которые в продаже**. Сортировка по убыванию цены, при равной цене по названию.",
+   "starter": "SELECT Name, Price\nFROM Products\nORDER BY Price;\n",
+   "solution": "SELECT TOP 5 Name, Price\nFROM Products\nWHERE IsActive = 1\nORDER BY Price DESC, Name;\n",
+   "alt": "SELECT Name, Price\nFROM Products\nWHERE IsActive = 1\nORDER BY Price DESC, Name\nOFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY;\n",
+   "ordered": true,
+   "hints": [
+    "`TOP 5` ставится сразу после `SELECT`.",
+    "Без `ORDER BY ... DESC` \"первые пять\" будут случайными."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Дорогой товар снят с продажи",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'TST-900', N'Генератор', 4, 5, 25000.00, 30.000, 0, '2025-06-01'),\n       (N'TST-901', N'Бензопила', 4, 5, 6100.00, 5.000, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s01-juices",
+   "title": "Поиск по шаблону",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Найди товары, в названии которых встречается слово **«сок»** в любом месте и в любом регистре («Сок яблочный» подходит). Выведи `Sku` и `Name`, отсортируй по артикулу.",
+   "starter": "SELECT Sku, Name\nFROM Products\nWHERE Name = N'сок'\nORDER BY Sku;\n",
+   "solution": "SELECT Sku, Name\nFROM Products\nWHERE Name LIKE N'%сок%'\nORDER BY Sku;\n",
+   "alt": "SELECT Sku, Name\nFROM Products\nWHERE CHARINDEX(N'сок', LOWER(Name)) > 0\nORDER BY Sku;\n",
+   "ordered": true,
+   "hints": [
+    "`%` в шаблоне `LIKE` означает \"любые символы, в том числе ни одного\".",
+    "Регистр в этой базе при сравнении не учитывается, `LOWER` не обязателен.",
+    "Русская строка пишется с префиксом: `N'%сок%'`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Слово в середине названия",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt) VALUES\n(N'TST-001', N'Тестовый товар дешевый', 7, NULL, 10.00, NULL, 1, '2025-06-01'),\n(N'TST-002', N'Снятый с продажи дешевый', 7, 3, 5.00, 0.100, 0, '2025-06-01'),\n(N'TST-003', N'Сок томатный', 8, 6, 49.99, 1.000, 1, '2025-06-01'),\n(N'TST-004', N'Граница цены', 7, 3, 50.00, 1.000, 1, '2025-06-01');\nINSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'TST-010', N'Березовый СОК', 8, 6, 40.00, 1.000, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s01-price-with-vat",
+   "title": "Цена с НДС",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Для **молочных** товаров (`CategoryId = 5`) выведи артикул, цену и цену с НДС 20%, округленную до копеек. Назови столбцы `Sku`, `Price`, `PriceWithVat`. Сортировка по артикулу.",
+   "starter": "SELECT Sku, Price\nFROM Products\nWHERE CategoryId = 5\nORDER BY Sku;\n",
+   "solution": "SELECT Sku, Price, ROUND(Price * 1.2, 2) AS PriceWithVat\nFROM Products\nWHERE CategoryId = 5\nORDER BY Sku;\n",
+   "alt": "SELECT Sku, Price, CAST(Price * 1.2 AS DECIMAL(12,2)) AS PriceWithVat\nFROM Products\nWHERE CategoryId IN (5)\nORDER BY Sku;\n",
+   "ordered": true,
+   "hints": [
+    "Вычисляемый столбец получает имя через `AS`.",
+    "`ROUND(x, 2)` округляет до двух знаков после точки."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Цена с половиной копейки",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'MLK-777', N'Ряженка', 5, 1, 33.33, 0.500, 1, '2025-06-01'),\n       (N'MLK-778', N'Творог', 5, 1, 41.27, 0.300, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s01-stock-status",
+   "title": "Статус остатка через CASE",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Для центрального склада (`WarehouseId = 1`) выведи `ProductId`, `Quantity` и столбец `Status`: `нет`, если количество 0; `мало`, если меньше 20; иначе `достаточно`. Сортировка по `ProductId`.",
+   "starter": "SELECT ProductId, Quantity\nFROM Stock\nWHERE WarehouseId = 1\nORDER BY ProductId;\n",
+   "solution": "SELECT ProductId, Quantity,\n       CASE\n           WHEN Quantity = 0 THEN N'нет'\n           WHEN Quantity < 20 THEN N'мало'\n           ELSE N'достаточно'\n       END AS Status\nFROM Stock\nWHERE WarehouseId = 1\nORDER BY ProductId;\n",
+   "alt": "SELECT ProductId, Quantity,\n       IIF(Quantity = 0, N'нет', IIF(Quantity < 20, N'мало', N'достаточно')) AS Status\nFROM Stock\nWHERE WarehouseId = 1\nORDER BY ProductId;\n",
+   "ordered": true,
+   "hints": [
+    "`CASE WHEN условие THEN значение ... ELSE значение END AS Имя`.",
+    "Условия проверяются по порядку: сначала 0, потом \"меньше 20\"."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Границы 0, 19 и 20",
+     "setup": "UPDATE Stock SET Quantity = 19 WHERE WarehouseId = 1 AND ProductId = 1;\nUPDATE Stock SET Quantity = 20 WHERE WarehouseId = 1 AND ProductId = 2;\nUPDATE Stock SET Quantity = 0 WHERE WarehouseId = 1 AND ProductId = 3;",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s01-second-page",
+   "title": "Вторая страница каталога",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Каталог показывает товары по 10 на страницу, отсортированные по названию (при равных названиях по `Id`). Выведи `Id` и `Name` товаров **второй** страницы.",
+   "starter": "SELECT TOP 10 Id, Name\nFROM Products\nORDER BY Name, Id;\n",
+   "solution": "SELECT Id, Name\nFROM Products\nORDER BY Name, Id\nOFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY;\n",
+   "alt": "SELECT TOP 10 Id, Name\nFROM Products\nWHERE Id NOT IN (SELECT TOP 10 Id FROM Products ORDER BY Name, Id)\nORDER BY Name, Id;\n",
+   "ordered": true,
+   "hints": [
+    "Пропустить 10 строк и взять 10: `OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY`.",
+    "`OFFSET` работает только после `ORDER BY`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Одинаковые названия",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'TST-201', N'Гречка', 7, 3, 60.00, 1.000, 1, '2025-06-01'),\n       (N'TST-202', N'Батон нарезной', 6, 2, 26.00, 0.400, 1, '2025-06-01'),\n       (N'TST-203', N'Вода минеральная', 2, NULL, 17.00, 1.500, 1, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

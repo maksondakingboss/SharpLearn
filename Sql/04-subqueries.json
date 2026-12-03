@@ -1,0 +1,228 @@
+{
+ "id": "s04",
+ "title": "Подзапросы и CTE",
+ "description": "Подзапросы в WHERE и FROM, EXISTS, WITH и рекурсивные CTE",
+ "lessons": [
+  {
+   "id": "s04-l1",
+   "title": "Подзапросы",
+   "md": "Вопрос \"какие товары дороже среднего?\" состоит из двух вопросов: сначала \"какая средняя цена?\", потом \"какие товары\nдороже этого числа?\". В SQL так и пишут: запрос внутри запроса, **подзапрос**.\n\n## Скалярный подзапрос\n\nВозвращает одно значение и может стоять там, где стоит число:\n\n```sql\nSELECT Sku, Name, Price\nFROM Products\nWHERE Price > (SELECT AVG(Price) FROM Products);\n```\n\n## Подзапрос со списком: IN\n\n```sql\n-- клиенты, у которых есть хоть один отмененный заказ\nSELECT Name FROM Customers\nWHERE Id IN (SELECT CustomerId FROM Orders WHERE Status = N'cancelled');\n```\n\n## EXISTS: есть ли хоть одна строка\n\n```sql\nSELECT Name FROM Customers AS c\nWHERE EXISTS (SELECT 1 FROM Orders AS o WHERE o.CustomerId = c.Id AND o.Status = N'cancelled');\n```\n\nВнутренний запрос ссылается на `c.Id` из внешнего. Такой подзапрос называется **коррелированным**: он как бы\nвыполняется для каждой строки внешнего запроса (на деле оптимизатор часто превращает его в соединение).\n\n## Подзапрос в FROM\n\nРезультат подзапроса можно использовать как таблицу, у него обязательно должен быть псевдоним:\n\n```sql\nSELECT t.CustomerId, t.Orders\nFROM (SELECT CustomerId, COUNT(*) AS Orders FROM Orders GROUP BY CustomerId) AS t\nWHERE t.Orders >= 3;\n```\n\n## Ловушка NOT IN и NULL\n\n```sql\nSELECT Name FROM Products WHERE SupplierId NOT IN (SELECT Id FROM Suppliers WHERE City = N'Одесса');\n```\n\nЕсли в списке подзапроса окажется хоть один `NULL`, `NOT IN` вернет **пустой результат**: сравнение с `NULL`\nнеизвестно. `NOT EXISTS` такой проблемы не имеет, поэтому для \"нет пары\" его используют чаще.\n\n> **Частая ошибка новичка.** Скалярный подзапрос, который вернул несколько строк: `WHERE Price = (SELECT Price FROM ...)`\n> упадет с ошибкой \"Subquery returned more than 1 value\". Используй `IN` или агрегат.\n\n## Проверь себя\n\nЧем `WHERE Id IN (SELECT ...)` отличается от `WHERE EXISTS (SELECT ...)` по смыслу?\n\n<details><summary>Ответ</summary>\n\nПо результату часто ничем: оба оставляют строки, для которых нашлась пара. `IN` сравнивает значение со списком,\n`EXISTS` проверяет, что подзапрос вернул хоть одну строку. Разница проявляется с `NOT` и `NULL`: `NOT EXISTS` надежнее.\n\n</details>",
+   "starter": "SELECT Sku, Name, Price\nFROM Products\nWHERE Price > (SELECT AVG(Price) FROM Products)\nORDER BY Price DESC;",
+   "links": [
+    {
+     "title": "Microsoft Learn: вложенные запросы",
+     "url": "https://learn.microsoft.com/ru-ru/sql/relational-databases/performance/subqueries"
+    },
+    {
+     "title": "METANIT: подзапросы",
+     "url": "https://metanit.com/sql/sqlserver/4.14.php"
+    }
+   ]
+  },
+  {
+   "id": "s04-l2",
+   "title": "CTE и рекурсивные запросы",
+   "md": "Сложный запрос с подзапросами внутри подзапросов читать тяжело. **CTE** (common table expression, обобщенное\nтабличное выражение) позволяет дать промежуточному результату имя и написать запрос по шагам, сверху вниз.\n\n```sql\nWITH revenue AS (\n    SELECT o.CustomerId, SUM(i.Quantity * i.UnitPrice) AS Spent\n    FROM Orders o JOIN OrderItems i ON i.OrderId = o.Id\n    WHERE o.Status <> N'cancelled'\n    GROUP BY o.CustomerId\n)\nSELECT c.Name, r.Spent\nFROM revenue r\nJOIN Customers c ON c.Id = r.CustomerId\nWHERE r.Spent > (SELECT AVG(Spent) FROM revenue)     -- CTE можно использовать несколько раз\nORDER BY r.Spent DESC;\n```\n\nНесколько CTE пишутся через запятую: `WITH a AS (...), b AS (... FROM a ...) SELECT ...`. CTE живет только\nв пределах одного запроса.\n\n## Рекурсивный CTE: обход дерева\n\nКатегории вложены друг в друга. Чтобы найти все подкатегории \"Продуктов\" на любой глубине, нужен запрос, который\nссылается сам на себя:\n\n```sql\nWITH tree AS (\n    SELECT Id, Name, 0 AS Level            -- 1) начальная строка (якорь)\n    FROM Categories WHERE Id = 1\n    UNION ALL\n    SELECT c.Id, c.Name, t.Level + 1       -- 2) дети уже найденных строк\n    FROM Categories c\n    JOIN tree t ON c.ParentId = t.Id\n)\nSELECT Name, Level FROM tree ORDER BY Level, Name;\n```\n\nБаза выполняет якорь, потом повторяет вторую часть для новых строк, пока они появляются. Так же обходят\nоргструктуру (сотрудник и руководитель), маршруты и комментарии с ответами.\n\n## Деление множеств: \"во всех\"\n\n\"Товары, которые есть на **всех** складах\" решаются подсчетом: у товара столько складов с остатком, сколько складов всего.\n\n```sql\nSELECT ProductId\nFROM Stock\nWHERE Quantity > 0\nGROUP BY ProductId\nHAVING COUNT(DISTINCT WarehouseId) = (SELECT COUNT(*) FROM Warehouses);\n```\n\n> **Если помнишь PostgreSQL.** В PostgreSQL пишут `WITH RECURSIVE`, в T-SQL слово `RECURSIVE` не нужно (и не допускается).\n> Перед `WITH` в T-SQL должна стоять точка с запятой, если это не первая команда в пакете: поэтому иногда пишут `;WITH`.\n\n> **Частая ошибка новичка.** Рекурсия без условия остановки. Если в данных цикл (категория сама себе родитель), запрос\n> упадет после 100 повторов. Это ограничение можно изменить через `OPTION (MAXRECURSION n)`.\n\n## Проверь себя\n\nСколько раз выполнится якорная часть рекурсивного CTE?\n\n<details><summary>Ответ</summary>\n\nОдин раз. Повторяется только рекурсивная часть, пока она находит новые строки.\n\n</details>",
+   "starter": "WITH tree AS (\n    SELECT Id, Name, 0 AS Level FROM Categories WHERE ParentId IS NULL\n    UNION ALL\n    SELECT c.Id, c.Name, t.Level + 1 FROM Categories c JOIN tree t ON c.ParentId = t.Id\n)\nSELECT REPLICATE(N'    ', Level) + Name AS Tree, Level\nFROM tree\nORDER BY Level, Name;",
+   "links": [
+    {
+     "title": "Microsoft Learn: WITH (CTE)",
+     "url": "https://learn.microsoft.com/ru-ru/sql/t-sql/queries/with-common-table-expression-transact-sql"
+    },
+    {
+     "title": "METANIT: CTE",
+     "url": "https://metanit.com/sql/sqlserver/4.17.php"
+    }
+   ]
+  }
+ ],
+ "problems": [
+  {
+   "id": "s04-above-average",
+   "title": "Дороже среднего",
+   "difficulty": 1,
+   "kind": "sql",
+   "statement": "Выведи товары **в продаже**, цена которых выше средней цены товаров **в продаже**. Столбцы `Sku`, `Name`, `Price`. Сортировка по убыванию цены, при равенстве по артикулу.",
+   "starter": "SELECT Sku, Name, Price\nFROM Products\nWHERE Price > 100\nORDER BY Price DESC, Sku;\n",
+   "solution": "SELECT Sku, Name, Price\nFROM Products\nWHERE IsActive = 1\n  AND Price > (SELECT AVG(Price) FROM Products WHERE IsActive = 1)\nORDER BY Price DESC, Sku;\n",
+   "alt": "WITH a AS (SELECT AVG(Price) AS AvgPrice FROM Products WHERE IsActive = 1)\nSELECT p.Sku, p.Name, p.Price\nFROM Products p CROSS JOIN a\nWHERE p.IsActive = 1 AND p.Price > a.AvgPrice\nORDER BY p.Price DESC, p.Sku;\n",
+   "ordered": true,
+   "hints": [
+    "Среднее считается подзапросом: `(SELECT AVG(Price) FROM Products WHERE IsActive = 1)`.",
+    "Условие \"в продаже\" нужно и во внешнем запросе, и в подзапросе."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Очень дорогой неактивный товар",
+     "setup": "INSERT INTO Products (Sku, Name, CategoryId, SupplierId, Price, WeightKg, IsActive, CreatedAt)\nVALUES (N'TST-990', N'Станок', 4, 5, 90000.00, 200.000, 0, '2025-06-01');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s04-tools-buyers",
+   "title": "Кто покупал инструменты",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Найди клиентов, которые хоть раз заказывали товары поставщика **«МастерТул»** (учитывай любые статусы заказов). Выведи `Id` и `Name` клиента без повторов.",
+   "starter": "SELECT c.Id, c.Name\nFROM Customers AS c\nJOIN Orders o ON o.CustomerId = c.Id\nJOIN OrderItems i ON i.OrderId = o.Id\nJOIN Products p ON p.Id = i.ProductId\nWHERE p.SupplierId = 5;\n",
+   "solution": "SELECT c.Id, c.Name\nFROM Customers AS c\nWHERE EXISTS (\n    SELECT 1\n    FROM Orders o\n    JOIN OrderItems i ON i.OrderId = o.Id\n    JOIN Products p ON p.Id = i.ProductId\n    JOIN Suppliers s ON s.Id = p.SupplierId\n    WHERE o.CustomerId = c.Id AND s.Name = N'МастерТул');\n",
+   "alt": "SELECT DISTINCT c.Id, c.Name\nFROM Customers c\nJOIN Orders o ON o.CustomerId = c.Id\nJOIN OrderItems i ON i.OrderId = o.Id\nWHERE i.ProductId IN (SELECT p.Id FROM Products p JOIN Suppliers s ON s.Id = p.SupplierId WHERE s.Name = N'МастерТул');\n",
+   "ordered": false,
+   "hints": [
+    "Если соединять все таблицы напрямую, клиент повторится столько раз, сколько у него таких строк. Нужен `DISTINCT` или `EXISTS`.",
+    "Поставщика ищи по имени через таблицу `Suppliers`, а не по номеру."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Два инструмента в одном заказе",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 25, 1, 245.00);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s04-last-order",
+   "title": "Последний заказ каждого клиента",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Для каждого клиента с заказами выведи его **последний** заказ: `CustomerId`, `OrderId`, `OrderDate`. Последний значит с самой поздней датой, а если таких несколько, с большим `Id`.",
+   "starter": "SELECT CustomerId, MAX(Id) AS OrderId, MAX(OrderDate) AS OrderDate\nFROM Orders\nGROUP BY CustomerId;\n",
+   "solution": "SELECT o.CustomerId, o.Id AS OrderId, o.OrderDate\nFROM Orders AS o\nWHERE o.Id = (\n    SELECT TOP 1 x.Id\n    FROM Orders x\n    WHERE x.CustomerId = o.CustomerId\n    ORDER BY x.OrderDate DESC, x.Id DESC);\n",
+   "alt": "WITH r AS (\n    SELECT CustomerId, Id, OrderDate, ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate DESC, Id DESC) AS rn\n    FROM Orders)\nSELECT CustomerId, Id AS OrderId, OrderDate FROM r WHERE rn = 1;\n",
+   "ordered": false,
+   "hints": [
+    "`MAX(Id)` и `MAX(OrderDate)` по отдельности могут взять значения из разных заказов.",
+    "Коррелированный подзапрос: для каждой строки найди `TOP 1 Id` заказов этого же клиента с нужной сортировкой."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Два заказа в один день и старый заказ с большим Id",
+     "setup": "INSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES\n(1, 1, '2026-02-01', N'new'), (1, 2, '2026-02-01', N'paid'), (2, 1, '2020-01-01', N'shipped');",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s04-category-tree",
+   "title": "Все подкатегории",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Выведи категорию **«Продукты»** и все ее подкатегории на любой глубине с уровнем вложенности (у самих «Продуктов» уровень 0). Столбцы `Name` и `Level`, сортировка по уровню, потом по названию.",
+   "starter": "SELECT Name, 0 AS Level\nFROM Categories\nWHERE Name = N'Продукты' OR ParentId = 1\nORDER BY Level, Name;\n",
+   "solution": "WITH tree AS (\n    SELECT Id, Name, 0 AS Level FROM Categories WHERE Name = N'Продукты'\n    UNION ALL\n    SELECT c.Id, c.Name, t.Level + 1\n    FROM Categories c\n    JOIN tree t ON c.ParentId = t.Id\n)\nSELECT Name, Level\nFROM tree\nORDER BY Level, Name;\n",
+   "alt": "WITH tree (Id, Name, Level) AS (\n    SELECT c.Id, c.Name, 0 FROM Categories c WHERE c.ParentId IS NULL AND c.Name = N'Продукты'\n    UNION ALL\n    SELECT c.Id, c.Name, tree.Level + 1 FROM tree JOIN Categories c ON c.ParentId = tree.Id\n)\nSELECT Name, Level FROM tree ORDER BY 2, 1;\n",
+   "ordered": true,
+   "hints": [
+    "Нужен рекурсивный CTE: якорь это сами «Продукты», рекурсивная часть добавляет детей найденных категорий.",
+    "Уровень ребенка на 1 больше уровня родителя: `t.Level + 1`."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Глубокое дерево",
+     "setup": "INSERT INTO Categories (Name, ParentId) VALUES (N'Сыры', 5);\nINSERT INTO Categories (Name, ParentId) VALUES (N'Твердые сыры', SCOPE_IDENTITY());\nINSERT INTO Categories (Name, ParentId) VALUES (N'Пармезан', SCOPE_IDENTITY());",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s04-category-share",
+   "title": "Доля категорий в выручке",
+   "difficulty": 3,
+   "kind": "sql",
+   "statement": "Посчитай выручку по **корневым** категориям (выручка товара относится к корню его категории) по не отмененным заказам и долю каждой в общей выручке в процентах, округленную до двух знаков. Столбцы `Category`, `Revenue`, `SharePct`. Сортировка по убыванию выручки. Категории без продаж не выводи.",
+   "starter": "SELECT c.Name AS Category, SUM(i.Quantity * i.UnitPrice) AS Revenue\nFROM OrderItems i\nJOIN Products p ON p.Id = i.ProductId\nJOIN Categories c ON c.Id = p.CategoryId\nGROUP BY c.Name\nORDER BY Revenue DESC;\n",
+   "solution": "WITH roots AS (\n    SELECT Id, Id AS RootId FROM Categories WHERE ParentId IS NULL\n    UNION ALL\n    SELECT c.Id, r.RootId FROM Categories c JOIN roots r ON c.ParentId = r.Id\n), revenue AS (\n    SELECT r.RootId, SUM(i.Quantity * i.UnitPrice) AS Revenue\n    FROM OrderItems i\n    JOIN Orders o ON o.Id = i.OrderId\n    JOIN Products p ON p.Id = i.ProductId\n    JOIN roots r ON r.Id = p.CategoryId\n    WHERE o.Status <> N'cancelled'\n    GROUP BY r.RootId\n)\nSELECT c.Name AS Category, v.Revenue,\n       ROUND(v.Revenue * 100.0 / (SELECT SUM(Revenue) FROM revenue), 2) AS SharePct\nFROM revenue v\nJOIN Categories c ON c.Id = v.RootId\nORDER BY v.Revenue DESC;\n",
+   "alt": "WITH roots AS (\n    SELECT Id, Id AS RootId FROM Categories WHERE ParentId IS NULL\n    UNION ALL\n    SELECT c.Id, r.RootId FROM Categories c JOIN roots r ON c.ParentId = r.Id\n), sales AS (\n    SELECT r.RootId, i.Quantity * i.UnitPrice AS Amount\n    FROM OrderItems i JOIN Orders o ON o.Id = i.OrderId JOIN Products p ON p.Id = i.ProductId JOIN roots r ON r.Id = p.CategoryId\n    WHERE o.Status IN (N'new', N'paid', N'shipped')\n), total AS (SELECT SUM(Amount) AS T FROM sales)\nSELECT c.Name AS Category, SUM(s.Amount) AS Revenue, ROUND(SUM(s.Amount) * 100.0 / MAX(t.T), 2) AS SharePct\nFROM sales s JOIN Categories c ON c.Id = s.RootId CROSS JOIN total t\nGROUP BY c.Name\nORDER BY 2 DESC;\n",
+   "ordered": true,
+   "hints": [
+    "Сначала рекурсивным CTE сопоставь каждой категории ее корень: пары `(Id, RootId)`.",
+    "Второй CTE считает выручку по корню, третий шаг делит на общую сумму.",
+    "Умножай на `100.0`, а не на `100`, чтобы не получить целочисленное деление."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Большой заказ инструментов",
+     "setup": "INSERT INTO Customers (Name, Email, City, RegisteredAt) VALUES (N'Тест Клиент', NULL, NULL, '2025-01-01');\nDECLARE @c INT = SCOPE_IDENTITY();\nINSERT INTO Orders (CustomerId, WarehouseId, OrderDate, Status) VALUES (@c, 2, '2025-12-31', N'paid');\nDECLARE @o INT = SCOPE_IDENTITY();\nINSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@o, 29, 2, 1890.00), (@o, 1, 3, 42.50);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "s04-everywhere",
+   "title": "Есть на всех складах",
+   "difficulty": 2,
+   "kind": "sql",
+   "statement": "Найди товары, которые есть **на всех складах** в количестве больше нуля. Выведи `Sku`, сортировка по артикулу.",
+   "starter": "SELECT DISTINCT p.Sku\nFROM Products p\nJOIN Stock s ON s.ProductId = p.Id\nWHERE s.Quantity > 0\nORDER BY p.Sku;\n",
+   "solution": "SELECT p.Sku\nFROM Products p\nJOIN Stock s ON s.ProductId = p.Id\nWHERE s.Quantity > 0\nGROUP BY p.Id, p.Sku\nHAVING COUNT(DISTINCT s.WarehouseId) = (SELECT COUNT(*) FROM Warehouses)\nORDER BY p.Sku;\n",
+   "alt": "SELECT p.Sku\nFROM Products p\nWHERE NOT EXISTS (\n    SELECT 1 FROM Warehouses w\n    WHERE NOT EXISTS (SELECT 1 FROM Stock s WHERE s.WarehouseId = w.Id AND s.ProductId = p.Id AND s.Quantity > 0))\nORDER BY p.Sku;\n",
+   "ordered": true,
+   "hints": [
+    "Посчитай для каждого товара, на скольких складах он есть, и сравни с числом складов.",
+    "Число складов берется подзапросом, а не числом 3: склады могут добавиться."
+   ],
+   "timeLimitMs": 10000,
+   "forbid": [],
+   "tests": [
+    {
+     "name": "Учебные данные",
+     "setup": null,
+     "check": null,
+     "sample": false
+    },
+    {
+     "name": "Новый склад",
+     "setup": "INSERT INTO Warehouses (Name, City) VALUES (N'Северный', N'Харьков');\nINSERT INTO Stock (WarehouseId, ProductId, Quantity) VALUES (SCOPE_IDENTITY(), 1, 5), (SCOPE_IDENTITY(), 2, 0);",
+     "check": null,
+     "sample": false
+    }
+   ]
+  }
+ ]
+}
