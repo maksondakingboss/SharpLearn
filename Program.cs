@@ -14,6 +14,7 @@ builder.Services.AddSingleton<CompilerService>();
 builder.Services.AddSingleton<RunnerService>();
 builder.Services.AddSingleton<JudgeService>();
 builder.Services.AddSingleton<FunctionJudge>();
+builder.Services.AddSingleton<VideoCheckService>();
 builder.Services.AddSingleton<IntelliService>();
 builder.Services.AddSingleton<ContentService>();
 builder.Services.AddSingleton<ProgressService>();
@@ -267,6 +268,10 @@ static CodeProfile ProfileOf(string mode) => mode switch
     "xunit" => CodeProfile.Xunit,
     _ => CodeProfile.Program,
 };
+
+// Проверка видео на компьютере ученика: существует ли и разрешено ли встраивание
+api.MapGet("/videos/status", async (string ids, VideoCheckService videos) =>
+    Results.Ok(await videos.CheckAsync((ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Take(20))));
 
 api.MapGet("/info", (CompilerService compiler) => Results.Ok(new
 {

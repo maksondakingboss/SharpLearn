@@ -56,6 +56,7 @@ async function loadAll() {
     for (const l of m.lessons) state.order.push({ type: 'lesson', id: l.id, title: l.title, moduleId: m.id });
     for (const p of m.problems) state.order.push({ type: 'problem', id: p.id, title: p.title, moduleId: m.id });
   }
+  renderSidebar();
 }
 
 async function refreshSummaries() {
@@ -189,7 +190,10 @@ function markActiveItem() {
     a.classList.toggle('active', a.dataset.id === id);
   });
   const act = $('.item.active, .side-link.active');
-  if (act) act.scrollIntoView({ block: 'nearest' });
+  if (act) {
+    act.closest('.module')?.classList.add('open');
+    act.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 // ===================================================================== Редактор
@@ -605,6 +609,7 @@ async function openLesson(id) {
   const links = (l.links || []).length ? `<div class="box"><h3>Почитать подробнее</h3><ul class="links">${l.links.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></div>` : '';
   const lcBlock = (l.leetcode || []).length ? `<div class="box lc-box"><h3>&#128275; Теперь тебе по силам на LeetCode</h3>
       <p class="muted">Эти задачи решаются тем, что ты узнал в уроке. Решай на LeetCode и отмечай галочкой.</p>
+      ${LC_HOWTO}
       ${l.leetcode.map(lcRowHtml).join('')}</div>` : '';
   $('#content').innerHTML = `<h1>${esc(l.title)}</h1>
     <div class="meta"><span>&#128214; Урок</span><span>Код из примеров открывается в редакторе кнопкой &laquo;В редактор&raquo;</span></div>
@@ -614,10 +619,21 @@ async function openLesson(id) {
     ${navRowHtml(id)}`;
   decorateCode($('#content'));
   bindLcChecks($('#content'));
+  checkVideos($('#content'));
   if (!findLessonMeta(id)?.read) {
     api(`/lesson/${id}/read`, {}).then(async () => { await refreshSummaries(); markActiveItem(); });
   }
 }
+
+const LC_HOWTO = `<details class="lc-howto"><summary>Как сдавать на LeetCode, если методы еще не проходили?</summary>
+  <p>На LeetCode пишешь не всю программу, а только <b>тело метода</b> в готовом классе <code>Solution</code>.
+  Входные данные приходят в параметры метода, а ответ нужно вернуть через <code>return</code> вместо <code>Console.WriteLine</code>:</p>
+  <pre><code class="language-csharp">public class Solution {
+    public int Sum(int num1, int num2) {
+        return num1 + num2;   // вместо чтения ввода и вывода
+    }
+}</code></pre>
+  <p>Подробно методы разбираются в модуле 7, а потренироваться в таком формате можно в разделе <a href="#/tasks">Задачи</a>.</p></details>`;
 
 function lcRowHtml(x) {
   return `<div class="lc-row">
@@ -653,10 +669,11 @@ function renderMd(md) {
 function renderLessonMd(md, leetcode) {
   const byNum = new Map(leetcode.map(x => [x.num, x]));
   const prepared = (md || '')
-    .replace(/^\[\[lc:(\d+)\]\]\s*$/gm, (_, n) => {
-      const x = byNum.get(+n);
-      if (!x) return '';
-      return `\n<div class="lc-marker">&#128275; <span>Теперь по силам на LeetCode:</span> ${lcRowHtml(x)}</div>\n`;
+    // подряд идущие метки собираем в один блок
+    .replace(/^\[\[lc:\d+\]\](?:\s*\n\s*\[\[lc:\d+\]\])*\s*$/gm, block => {
+      const items = [...block.matchAll(/\[\[lc:(\d+)\]\]/g)].map(m => byNum.get(+m[1])).filter(Boolean);
+      if (!items.length) return '';
+      return `\n<div class="lc-marker"><div class="lc-marker-title">&#128275; Теперь по силам на LeetCode:</div>${items.map(lcRowHtml).join('')}</div>\n`;
     })
     .replace(/^\[\[video:([\w-]{6,20})\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\]\]\s*$/gm, (_, id, title, author, dur) => videoHtml(id, title, author, dur));
   return renderMd(prepared);
@@ -664,8 +681,8 @@ function renderLessonMd(md, leetcode) {
 
 function videoHtml(id, title, author, dur) {
   const params = 'cc_load_policy=1&cc_lang_pref=ru&hl=ru&rel=0&modestbranding=1';
-  return `\n<div class="video">
-  <div class="video-head">&#9654; <b>${esc(title)}</b> <span class="muted">${esc(author)} &middot; ${esc(dur)}</span>
+  return `\n<div class="video" data-video="${id}">
+  <div class="video-head">&#9654; <b>${esc(title)}</b> <span class="muted">${esc(author)}${dur ? ' &middot; ' + esc(dur) : ''}</span>
     <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">открыть на YouTube &#8599;</a></div>
   ${navigator.onLine
     ? `<div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${esc(title)}" loading="lazy"
@@ -673,6 +690,22 @@ function videoHtml(id, title, author, dur) {
         allowfullscreen></iframe></div>`
     : `<div class="placeholder">Нет интернета: видео откроется, когда появится связь.</div>`}
 </div>\n`;
+}
+
+/** Если ролик удален или автор запретил встраивание, вместо пустого плеера показываем ссылку. */
+async function checkVideos(root) {
+  const boxes = $$('.video[data-video]', root);
+  if (!boxes.length || !navigator.onLine) return;
+  let st;
+  try { st = await api('/videos/status?ids=' + boxes.map(b => b.dataset.video).join(',')); } catch { return; }
+  for (const b of boxes) {
+    const s = st[b.dataset.video];
+    if (s !== 'noembed' && s !== 'missing') continue;
+    const frame = $('.video-frame', b);
+    if (frame) frame.outerHTML = `<div class="placeholder" style="padding:10px 12px">${s === 'missing'
+      ? 'Ролик больше недоступен на YouTube.'
+      : 'Автор запретил показ этого ролика на других сайтах: открой его на YouTube по ссылке выше.'}</div>`;
+  }
 }
 
 // Подсветка кода в теории тем же движком, что и редактор + кнопка "В редактор"
@@ -715,18 +748,20 @@ async function openLeetcodeMap() {
         const label = { solved: '&#10003; решено', open: '&#128275; открыто', locked: '&#128274; после урока' }[st];
         return `<div class="lc-map-row ${st}">
           <span class="lc-state">${label}</span>
-          <a href="${esc(x.url)}" target="_blank" rel="noopener"><b>#${x.num}</b> ${esc(x.title)} &#8599;</a>
+          <div class="lc-main"><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>#${x.num}</b> ${esc(x.title)} &#8599;</a>
+            <div class="lc-lesson">урок: <a href="#/lesson/${l.id}">${esc(l.title)}</a></div></div>
           <span class="lc-diff ${esc(x.difficulty)}">${esc(x.difficulty)}</span>
-          <a class="muted lc-lesson" href="#/lesson/${l.id}">${esc(l.title)}</a>
           <label class="lc-check"><input type="checkbox" data-lc="${x.num}" ${x.solved ? 'checked' : ''}> решил</label></div>`;
       }).join('');
     }).join('')}`).join('');
   $('#content').innerHTML = `<h1>&#128506; Карта LeetCode</h1>
     <p>Задачи LeetCode уровня Easy, которые решаются тем, что есть в уроках. Задача <b>открывается</b>, когда ты прочитал урок,
     а <b>решенной</b> становится, когда ты сдал ее на LeetCode и поставил галочку (синхронизации с аккаунтом нет: правила LeetCode ее запрещают).</p>
+    ${LC_HOWTO}
     <div class="lc-stats"><span>&#10003; Решено: <b>${solved}</b></span><span>&#128275; Открыто: <b>${open}</b></span><span>Всего: <b>${total}</b></span></div>
     <div class="mini-bar" style="margin:6px 0 10px"><div style="width:${total ? 100 * solved / total : 0}%"></div></div>
     ${html}`;
+  decorateCode($('#content'), false);
   bindLcChecks($('#content'));
 }
 
