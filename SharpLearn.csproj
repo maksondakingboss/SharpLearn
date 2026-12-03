@@ -28,6 +28,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Harness/*.cs компилируются не в сервер, а вместе с кодом ученика -->
+    <Compile Remove="Harness/**" />
+    <None Include="Harness/**" />
     <None Remove="data/**" />
     <Content Remove="data/**" />
   </ItemGroup>

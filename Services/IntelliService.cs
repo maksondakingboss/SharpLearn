@@ -81,25 +81,25 @@ public sealed class IntelliService(CompilerService compiler)
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes |
                               SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
 
-    (SyntaxTree tree, SemanticModel model) Analyze(string code)
+    (SyntaxTree tree, SemanticModel model) Analyze(string code, CodeProfile profile)
     {
-        var tree = compiler.Parse(code);
-        var comp = compiler.ForAnalysis(tree);
+        var tree = compiler.Parse(code, profile);
+        var comp = compiler.ForAnalysis(tree, profile);
         return (tree, comp.GetSemanticModel(tree));
     }
 
     // ---------------------------------------------------------------- Diagnostics
 
-    public List<DiagnosticDto> Diagnostics(string code)
+    public List<DiagnosticDto> Diagnostics(string code, CodeProfile profile = CodeProfile.Program)
     {
-        var tree = compiler.Parse(code);
-        var comp = compiler.ForAnalysis(tree);
+        var tree = compiler.Parse(code, profile);
+        var comp = compiler.ForAnalysis(tree, profile);
         return CompilerService.ToDtos(comp.GetDiagnostics(), tree);
     }
 
     // ---------------------------------------------------------------- Completion
 
-    public CompletionListDto Complete(string code, int position)
+    public CompletionListDto Complete(string code, int position, CodeProfile profile = CodeProfile.Program)
     {
         code ??= "";
         position = Math.Clamp(position, 0, code.Length);
@@ -107,7 +107,7 @@ public sealed class IntelliService(CompilerService compiler)
         while (wordStart > 0 && IsIdent(code[wordStart - 1])) wordStart--;
         var empty = new CompletionListDto(wordStart, position, new());
 
-        var (tree, model) = Analyze(code);
+        var (tree, model) = Analyze(code, profile);
         var root = tree.GetRoot();
         if (InCommentOrString(root, position)) return empty;
 
@@ -118,7 +118,7 @@ public sealed class IntelliService(CompilerService compiler)
         if (wordStart == position)
         {
             var patched = code[..position] + "__ph" + code[position..];
-            lookupModel = Analyze(patched).model;
+            lookupModel = Analyze(patched, profile).model;
         }
 
         var items = new Dictionary<string, (ISymbol sym, int count, string kind, string sort)>();
@@ -377,11 +377,11 @@ public sealed class IntelliService(CompilerService compiler)
 
     // ---------------------------------------------------------------- Hover
 
-    public HoverDto Hover(string code, int position)
+    public HoverDto Hover(string code, int position, CodeProfile profile = CodeProfile.Program)
     {
         code ??= "";
         if (position < 0 || position > code.Length) return null;
-        var (tree, model) = Analyze(code);
+        var (tree, model) = Analyze(code, profile);
         var root = tree.GetRoot();
         var token = root.FindToken(position);
         if (!token.Span.Contains(position) && position > 0)
@@ -475,11 +475,11 @@ public sealed class IntelliService(CompilerService compiler)
 
     // ---------------------------------------------------------------- Signature help
 
-    public SignatureHelpDto Signature(string code, int position)
+    public SignatureHelpDto Signature(string code, int position, CodeProfile profile = CodeProfile.Program)
     {
         code ??= "";
         position = Math.Clamp(position, 0, code.Length);
-        var (tree, model) = Analyze(code);
+        var (tree, model) = Analyze(code, profile);
         var root = tree.GetRoot();
         var token = root.FindToken(Math.Max(0, position - 1));
 

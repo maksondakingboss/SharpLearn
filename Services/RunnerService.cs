@@ -180,6 +180,16 @@ public sealed class RunnerService
         ["System.OutOfMemoryException"] = "Не хватило памяти (лимит 512 МБ). Возможно, слишком большой массив или бесконечное добавление в список.",
     };
 
+    /// <summary>Подсказка по тексту исключения вида "System.FormatException: ...".</summary>
+    public static string ExplainErrorText(string error)
+    {
+        if (string.IsNullOrWhiteSpace(error)) return null;
+        if (error.StartsWith("Assert.")) return null;
+        var type = error.Split(':', 2)[0].Trim();
+        if (type == "System.NotImplementedException") return "Метод еще не реализован: замени throw new NotImplementedException() своим кодом.";
+        return Hints.TryGetValue(type, out var h) ? h : null;
+    }
+
     static string ExplainError(string stderr)
     {
         if (string.IsNullOrWhiteSpace(stderr)) return "Программа завершилась с ошибкой.";

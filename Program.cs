@@ -13,6 +13,7 @@ builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
 builder.Services.AddSingleton<CompilerService>();
 builder.Services.AddSingleton<RunnerService>();
 builder.Services.AddSingleton<JudgeService>();
+builder.Services.AddSingleton<FunctionJudge>();
 builder.Services.AddSingleton<IntelliService>();
 builder.Services.AddSingleton<ContentService>();
 builder.Services.AddSingleton<ProgressService>();
@@ -36,7 +37,7 @@ api.MapGet("/course", (ContentService content, ProgressService progress) =>
         modules = content.Modules.Select(m => new
         {
             m.Id, m.Title, m.Description,
-            lessons = m.Lessons.Select(l => new { l.Id, l.Title, read = pd.LessonsRead.Contains(l.Id) }),
+            lessons = m.Lessons.Select(l => new { l.Id, l.Title, read = pd.LessonsRead.Contains(l.Id), leetcode = l.Leetcode.Count }),
             problems = m.Problems.Select(p => new
             {
                 p.Id, p.Title, p.Difficulty,
@@ -45,9 +46,66 @@ api.MapGet("/course", (ContentService content, ProgressService progress) =>
             })
         }),
         totalProblems = content.Modules.Sum(m => m.Problems.Count),
-        solved = pd.Problems.Values.Count(p => p.Status == "solved"),
+        solved = content.Modules.SelectMany(m => m.Problems).Count(p => pd.Problems.TryGetValue(p.Id, out var x) && x.Status == "solved"),
+        tasks = new { total = content.Tasks.Problems.Count, solved = content.Tasks.Problems.Count(p => pd.Problems.TryGetValue(p.Id, out var x) && x.Status == "solved") },
+        exercism = new { total = content.Exercism.Problems.Count, solved = content.Exercism.Problems.Count(p => pd.Problems.TryGetValue(p.Id, out var x) && x.Status == "solved") },
+        leetcode = new
+        {
+            total = content.Modules.SelectMany(m => m.Lessons).Sum(l => l.Leetcode.Count),
+            solved = content.Modules.SelectMany(m => m.Lessons).SelectMany(l => l.Leetcode).Count(x => pd.LeetcodeSolved.Contains(x.Num)),
+        },
+        leetcodeSolved = pd.LeetcodeSolved.ToList(),
         settings = pd.Settings,
     });
+});
+
+// Список задач раздела (Задачи или Exercism) для каталога
+object SetSummary(ProblemSet set, ProgressData pd, ContentService content) => new
+{
+    set.Title, set.Intro,
+    topics = set.Topics.Select(t => new
+    {
+        t.Id, t.Title, t.Intro, t.Lessons,
+        lessonsDone = t.Lessons.All(mid => content.Modules.FirstOrDefault(m => m.Id == mid)?.Lessons.All(l => pd.LessonsRead.Contains(l.Id)) ?? true),
+    }),
+    problems = set.Problems.Select(p => new
+    {
+        p.Id, p.Title, p.Difficulty, p.Topic, p.Lessons, p.Leetcode,
+        status = pd.Problems.TryGetValue(p.Id, out var pp) ? pp.Status : null,
+        score = pd.Problems.TryGetValue(p.Id, out var pp2) ? pp2.BestScore : 0,
+    }),
+    modules = content.Modules.Select(m => new { m.Id, m.Title }),
+};
+
+api.MapGet("/tasks", (ContentService content, ProgressService progress) =>
+    progress.Read(pd => Results.Ok(SetSummary(content.Tasks, pd, content))));
+
+api.MapGet("/exercism", (ContentService content, ProgressService progress) =>
+    progress.Read(pd => Results.Ok(SetSummary(content.Exercism, pd, content))));
+
+// Карта LeetCode: задачи из уроков со статусами закрыто / открыто / решено
+api.MapGet("/leetcode", (ContentService content, ProgressService progress) => progress.Read(pd => Results.Ok(new
+{
+    modules = content.Modules.Where(m => m.Lessons.Any(l => l.Leetcode.Count > 0)).Select(m => new
+    {
+        m.Id, m.Title,
+        lessons = m.Lessons.Where(l => l.Leetcode.Count > 0).Select(l => new
+        {
+            l.Id, l.Title,
+            read = pd.LessonsRead.Contains(l.Id),
+            items = l.Leetcode.Select(x => new { x.Num, x.Title, x.Slug, x.Difficulty, x.Url, solved = pd.LeetcodeSolved.Contains(x.Num) }),
+        }),
+    }),
+})));
+
+api.MapPost("/leetcode/{num:int}", (int num, LeetcodeMark req, ProgressService progress) =>
+{
+    progress.Update(pd =>
+    {
+        if (req.Solved) pd.LeetcodeSolved.Add(num);
+        else pd.LeetcodeSolved.Remove(num);
+    });
+    return Results.Ok();
 });
 
 api.MapGet("/lesson/{id}", (string id, ContentService content, ProgressService progress) =>
@@ -55,7 +113,12 @@ api.MapGet("/lesson/{id}", (string id, ContentService content, ProgressService p
     var l = content.GetLesson(id);
     if (l == null) return Results.NotFound();
     var draft = progress.Read(pd => pd.Drafts.GetValueOrDefault("l:" + id));
-    return Results.Ok(new { l.Id, l.Title, l.Md, l.Links, starter = l.Starter, draft, module = content.ModuleOf(id) });
+    var solvedLc = progress.Read(pd => pd.LeetcodeSolved.ToHashSet());
+    return Results.Ok(new
+    {
+        l.Id, l.Title, l.Md, l.Links, starter = l.Starter, draft, module = content.ModuleOf(id),
+        leetcode = l.Leetcode.Select(x => new { x.Num, x.Title, x.Slug, x.Difficulty, x.Url, solved = solvedLc.Contains(x.Num) }),
+    });
 });
 
 api.MapPost("/lesson/{id}/read", (string id, ProgressService progress) =>
@@ -71,12 +134,17 @@ api.MapGet("/problem/{id}", (string id, ContentService content, ProgressService 
     return progress.Read(pd =>
     {
         pd.Problems.TryGetValue(id, out var pp);
+        var samples = p.Tests.Where(t => t.Sample).ToList();
         return Results.Ok(new
         {
             p.Id, p.Title, p.Difficulty, p.Statement, p.InputFormat, p.OutputFormat, p.Notes,
-            p.Starter, p.TimeLimitMs, p.Checker,
+            p.Starter, p.TimeLimitMs, p.Checker, p.Kind, p.Section, p.Topic, p.Lessons, p.Leetcode, p.Constraints,
+            p.Params, p.Method, p.ClassName, p.TestsSource, p.SourceUrl, p.SourceName,
+            mode = p.Profile.ToString().ToLowerInvariant(),
             hintCount = p.Hints.Count,
-            samples = p.Tests.Where(t => t.Sample).Select(t => new { input = t.In, output = t.Out }),
+            samples = p.IsFunctionLike
+                ? samples.Select(t => (object)new { input = FunctionJudge.FormatArgs(p, t), output = FunctionJudge.Compact(t.Expected), raw = FunctionJudge.RawArgs(t) })
+                : samples.Select(t => (object)new { input = t.In, output = t.Out }),
             testCount = p.Tests.Count,
             draft = pd.Drafts.GetValueOrDefault("p:" + id),
             status = pp?.Status,
@@ -112,8 +180,13 @@ api.MapPost("/reload", (ContentService content) => { content.Reload(); return Re
 
 // ------------------------------------------------------------ Код
 
-api.MapPost("/run", async (RunRequest req, CompilerService compiler, RunnerService runner) =>
+api.MapPost("/run", async (RunRequest req, CompilerService compiler, RunnerService runner, ContentService content, FunctionJudge fj) =>
 {
+    var prob = content.GetProblem(req.ProblemId);
+    if (prob != null && prob.IsFunctionLike)
+        return Results.Ok(new { kind = "function", result = await fj.RunCustomAsync(prob, req.Code ?? "", req.Input) });
+    if (prob != null && prob.Kind == "xunit")
+        return Results.Ok(new { kind = "xunit", result = await fj.JudgeAsync(prob, req.Code ?? "") });
     var compiled = compiler.Compile(req.Code, debug: req.Full != true);
     if (!compiled.Success)
         return Results.Ok(new { status = "ce", diagnostics = compiled.Diagnostics, compileMs = compiled.TimeMs });
@@ -130,11 +203,13 @@ api.MapPost("/run", async (RunRequest req, CompilerService compiler, RunnerServi
     finally { runner.Cleanup(dll); }
 });
 
-api.MapPost("/submit", async (SubmitRequest req, ContentService content, JudgeService judge, ProgressService progress) =>
+api.MapPost("/submit", async (SubmitRequest req, ContentService content, JudgeService judge, FunctionJudge fj, ProgressService progress) =>
 {
     var p = content.GetProblem(req.ProblemId);
     if (p == null) return Results.NotFound();
-    var result = await judge.JudgeAsync(p, req.Code ?? "");
+    var result = p.Kind == "program"
+        ? await judge.JudgeAsync(p, req.Code ?? "")
+        : await fj.JudgeAsync(p, req.Code ?? "");
     progress.Update(pd =>
     {
         if (!pd.Problems.TryGetValue(p.Id, out var pp)) pd.Problems[p.Id] = pp = new ProblemProgress();
@@ -175,16 +250,23 @@ api.MapPost("/settings", (Dictionary<string, string> settings, ProgressService p
 // ------------------------------------------------------------ IntelliSense
 
 api.MapPost("/complete", (CodeAtRequest req, IntelliService intelli) =>
-    Results.Ok(intelli.Complete(req.Code, req.Position)));
+    Results.Ok(intelli.Complete(req.Code, req.Position, ProfileOf(req.Mode))));
 
 api.MapPost("/hover", (CodeAtRequest req, IntelliService intelli) =>
-    Results.Ok(intelli.Hover(req.Code, req.Position)));
+    Results.Ok(intelli.Hover(req.Code, req.Position, ProfileOf(req.Mode))));
 
 api.MapPost("/signature", (CodeAtRequest req, IntelliService intelli) =>
-    Results.Ok(intelli.Signature(req.Code, req.Position)));
+    Results.Ok(intelli.Signature(req.Code, req.Position, ProfileOf(req.Mode))));
 
 api.MapPost("/diagnostics", (CodeRequest req, IntelliService intelli) =>
-    Results.Ok(intelli.Diagnostics(req.Code)));
+    Results.Ok(intelli.Diagnostics(req.Code, ProfileOf(req.Mode))));
+
+static CodeProfile ProfileOf(string mode) => mode switch
+{
+    "function" => CodeProfile.Function,
+    "xunit" => CodeProfile.Xunit,
+    _ => CodeProfile.Program,
+};
 
 api.MapGet("/info", (CompilerService compiler) => Results.Ok(new
 {
@@ -208,8 +290,9 @@ app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<
 
 app.Run();
 
-record RunRequest(string Code, string Input, int? TimeLimitMs, bool? Full);
+record RunRequest(string Code, string Input, int? TimeLimitMs, bool? Full, string ProblemId);
 record SubmitRequest(string ProblemId, string Code);
 record DraftRequest(string Key, string Code);
-record CodeRequest(string Code);
-record CodeAtRequest(string Code, int Position);
+record CodeRequest(string Code, string Mode);
+record CodeAtRequest(string Code, int Position, string Mode);
+record LeetcodeMark(bool Solved);

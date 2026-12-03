@@ -11,6 +11,8 @@ public sealed record DiagnosticDto(
     string Severity, string Code, string Message,
     int Line, int Column, int EndLine, int EndColumn);
 
+public enum CodeProfile { Program, Function, Xunit }
+
 public sealed record CompileResult(bool Success, byte[] Assembly, List<DiagnosticDto> Diagnostics, long TimeMs);
 
 /// <summary>
@@ -71,23 +73,39 @@ public sealed class CompilerService
     public string ReferenceSource { get; }
     public string DotnetRoot { get; }
 
-    readonly CSharpCompilation _emitBase;
-    readonly CSharpCompilation _emitBaseDebug;
-    readonly CSharpCompilation _analysisBase;
+    // Базовые компиляции для каждого режима: ссылки на сборки .NET грузятся один раз
+    readonly Dictionary<CodeProfile, CSharpCompilation> _emit = new();
+    readonly Dictionary<CodeProfile, CSharpCompilation> _analysis = new();
 
-    public CompilerService(ILogger<CompilerService> log)
+    public CompilerService(ILogger<CompilerService> log, IWebHostEnvironment env)
     {
         DotnetRoot = FindDotnetRoot();
         (References, ReferenceSource) = LoadReferences(DotnetRoot);
         log.LogInformation("Roslyn references: {Count} from {Src}", References.Length, ReferenceSource);
 
-        var usings = CSharpSyntaxTree.ParseText(GlobalUsingsSource, ParseOptions, path: "GlobalUsings.g.cs", encoding: Encoding.UTF8);
-        var boot = CSharpSyntaxTree.ParseText(BootstrapSource, ParseOptions, path: "Bootstrap.g.cs", encoding: Encoding.UTF8);
+        var harnessDir = Path.Combine(env.ContentRootPath, "Harness");
+        string H(string f) => File.ReadAllText(Path.Combine(harnessDir, f));
+        SyntaxTree T(string code, string path, params string[] symbols) =>
+            CSharpSyntaxTree.ParseText(code, ParseOptions.WithPreprocessorSymbols(symbols), path: path, encoding: Encoding.UTF8);
 
-        _analysisBase = CSharpCompilation.Create("UserCode", new[] { usings }, References, Options);
-        _emitBase = CSharpCompilation.Create("UserCode", new[] { usings, boot }, References, Options);
-        // Debug: точные номера строк в ошибках при ручном запуске (проверка тестами идет в Release)
-        _emitBaseDebug = _emitBase.WithOptions(Options.WithOptimizationLevel(OptimizationLevel.Debug));
+        var usings = T(GlobalUsingsSource, "GlobalUsings.g.cs");
+        var boot = T(BootstrapSource, "Bootstrap.g.cs");
+        var prelude = T(H("Prelude.cs"), "Prelude.cs");
+        var shim = T(H("XunitShim.cs"), "XunitShim.cs");
+        var runnerSrc = H("Runner.cs");
+        var runnerFn = T(runnerSrc, "Runner.cs", "SL_LINKED");
+        var runnerXu = T(runnerSrc, "Runner.cs", "SL_XUNIT");
+
+        var lib = Options.WithOutputKind(OutputKind.DynamicallyLinkedLibrary);
+        var runnerOpts = Options.WithMainTypeName("__SharpLearnRunner");
+
+        _analysis[CodeProfile.Program] = CSharpCompilation.Create("UserCode", new[] { usings }, References, Options);
+        _analysis[CodeProfile.Function] = CSharpCompilation.Create("UserCode", new[] { usings, prelude }, References, lib);
+        _analysis[CodeProfile.Xunit] = CSharpCompilation.Create("UserCode", new[] { usings }, References, lib);
+
+        _emit[CodeProfile.Program] = CSharpCompilation.Create("UserCode", new[] { usings, boot }, References, Options);
+        _emit[CodeProfile.Function] = CSharpCompilation.Create("UserCode", new[] { usings, boot, prelude, runnerFn }, References, runnerOpts);
+        _emit[CodeProfile.Xunit] = CSharpCompilation.Create("UserCode", new[] { usings, boot, shim, runnerXu }, References, runnerOpts);
 
         // Прогрев, чтобы первый запуск не ждал загрузки метаданных
         Task.Run(() =>
@@ -96,16 +114,26 @@ public sealed class CompilerService
         });
     }
 
-    public SyntaxTree Parse(string code) =>
-        CSharpSyntaxTree.ParseText(code ?? "", ParseOptions, path: UserFile, encoding: Encoding.UTF8);
+    public static string UserFileFor(CodeProfile p) => p == CodeProfile.Program ? UserFile : "Solution.cs";
 
-    public CSharpCompilation ForAnalysis(SyntaxTree userTree) => _analysisBase.AddSyntaxTrees(userTree);
+    public SyntaxTree Parse(string code, CodeProfile profile = CodeProfile.Program) =>
+        CSharpSyntaxTree.ParseText(code ?? "", ParseOptions, path: UserFileFor(profile), encoding: Encoding.UTF8);
 
-    public CompileResult Compile(string code, bool debug = false)
+    public CSharpCompilation ForAnalysis(SyntaxTree userTree, CodeProfile profile = CodeProfile.Program) =>
+        _analysis[profile].AddSyntaxTrees(userTree);
+
+    public CompileResult Compile(string code, bool debug = false) => Compile(CodeProfile.Program, code, null, debug);
+
+    /// <param name="testsSource">Для Exercism: исходник тестов xUnit.</param>
+    public CompileResult Compile(CodeProfile profile, string code, string testsSource, bool debug = false)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var tree = Parse(code);
-        var comp = (debug ? _emitBaseDebug : _emitBase).AddSyntaxTrees(tree);
+        var tree = Parse(code, profile);
+        var comp = _emit[profile].AddSyntaxTrees(tree);
+        if (testsSource != null)
+            comp = comp.AddSyntaxTrees(CSharpSyntaxTree.ParseText(testsSource, ParseOptions, path: "Tests.cs", encoding: Encoding.UTF8));
+        if (debug)
+            comp = comp.WithOptions(comp.Options.WithOptimizationLevel(OptimizationLevel.Debug));
         using var ms = new MemoryStream();
         // Встроенный PDB: в тексте исключения будет номер строки (Program.cs:line 5)
         var emit = comp.Emit(ms, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(
@@ -128,6 +156,15 @@ public sealed class CompilerService
             if (!inUser && d.Severity != DiagnosticSeverity.Error) continue;
 
             int line = 1, col = 1, endLine = 1, endCol = 2;
+            string prefix = "";
+            if (!inUser && loc.IsInSource)
+            {
+                var ls = loc.GetLineSpan();
+                var file = Path.GetFileName(ls.Path);
+                prefix = file == "Tests.cs"
+                    ? $"[тесты, строка {ls.StartLinePosition.Line + 1}] "
+                    : $"[{file}, строка {ls.StartLinePosition.Line + 1}] ";
+            }
             if (inUser)
             {
                 var span = loc.GetLineSpan();
@@ -139,7 +176,7 @@ public sealed class CompilerService
             }
             list.Add(new DiagnosticDto(
                 d.Severity == DiagnosticSeverity.Error ? "error" : "warning",
-                d.Id, d.GetMessage(Ru), line, col, endLine, endCol));
+                d.Id, prefix + d.GetMessage(Ru), line, col, endLine, endCol));
         }
         return list
             .OrderBy(d => d.Severity == "error" ? 0 : 1)
