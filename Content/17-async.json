@@ -1,0 +1,363 @@
+{
+ "id": "m17",
+ "title": "async/await и Task",
+ "description": "Асинхронные методы, WhenAll и WhenAny, отмена, обработка ошибок",
+ "lessons": [
+  {
+   "id": "m17-l1",
+   "title": "Зачем async: Task и await",
+   "md": "Представь официанта в кафе. Синхронный официант принимает заказ, идет на кухню и **стоит там**, пока повар не\nприготовит блюдо. Остальные гости ждут. Асинхронный официант отдает заказ на кухню и идет к следующему столику,\nа когда блюдо готово, возвращается за ним. Официант один, а обслуживает многих.\n\nВ программах \"кухня\" это **ожидание ввода-вывода**: запрос к базе данных, HTTP-запрос к другому сервису, чтение файла.\nПока ждем ответа, поток ничего не делает. `async`/`await` позволяет не держать поток занятым в это время.\nЭто особенно важно в веб-сервере: один сервер на ASP.NET Core обслуживает тысячи запросов.\n\n> async/await это **не многопоточность**. Асинхронный код может работать и в одном потоке. Он про то, чтобы\n> **не ждать впустую**, а не про то, чтобы считать на нескольких ядрах одновременно.\n\n## Task и Task&lt;T&gt;\n\n`Task` это \"обещание, что работа когда-нибудь закончится\", а `Task<T>` \"обещание результата типа `T`\":\n\n```csharp\nTask<int> task = api.GetStockAsync(\"A1\");   // запрос ушел, результат еще не готов\nint qty = await task;                        // подождать результат, не блокируя поток\n```\n\n## async и await\n\n```csharp\npublic async Task<string> DescribeAsync(string sku)\n{\n    int qty = await _api.GetStockAsync(sku);     // метод \"приостанавливается\" здесь\n    return qty > 0 ? $\"{sku}: {qty} шт.\" : $\"{sku}: нет в наличии\";\n}\n```\n\n* `async` разрешает использовать `await` внутри метода;\n* `await` ждет задачу и достает из нее результат (или исключение);\n* метод возвращает `Task<T>`, хотя `return` пишет просто `T`: компилятор сам упакует результат в задачу;\n* асинхронные методы по соглашению называют с суффиксом `Async`.\n\n| Метод возвращает | Внутри пишем |\n|---|---|\n| `Task` | ничего или `return;` |\n| `Task<T>` | `return значениеТипаT;` |\n| `void` | только для обработчиков событий, см. урок 3 |\n\n[[video:CzRP0ZdWzRs|How the Async/Await keywords work in C#|Scott Steffes (англ.)|9:56]]\n\n## Ожидание без потока\n\nДля имитации долгой операции используют `Task.Delay`, а не `Thread.Sleep`:\n\n```csharp\nawait Task.Delay(500);     // поток свободен эти полсекунды\nThread.Sleep(500);         // поток заблокирован и ничего не делает\n```\n\n## async \"до самого верха\"\n\nЕсли метод вызывает асинхронный метод, он обычно и сам становится асинхронным: `async` \"поднимается\" по цепочке\nвызовов до точки входа. В программе с инструкциями верхнего уровня `await` можно писать прямо в коде:\n\n```csharp\nvar checker = new StockChecker(new FakeApi());\nConsole.WriteLine(await checker.DescribeAsync(\"A1\"));\n```\n\n> **Частая ошибка новичка.** Забыть `await`: `var qty = api.GetStockAsync(\"A1\");`. В `qty` окажется `Task<int>`, а не число,\n> и компилятор подскажет только если ты попробуешь использовать его как число. А вызов `DoWorkAsync();` без `await`\n> вообще запустит работу \"в фоне\", и ее ошибки потеряются.\n\n## Проверь себя\n\nКакой тип у выражения `api.GetStockAsync(\"A1\")` и какой у `await api.GetStockAsync(\"A1\")`, если метод объявлен\nкак `Task<int> GetStockAsync(string sku)`?\n\n<details><summary>Ответ</summary>\n\nПервое это `Task<int>` (задача), второе это `int` (результат задачи).\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: асинхронное программирование",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/"
+    },
+    {
+     "title": "Microsoft Learn: модель TAP",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/asynchronous-programming/task-asynchronous-programming-model"
+    },
+    {
+     "title": "METANIT: async и await",
+     "url": "https://metanit.com/sharp/tutorial/13.3.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m17-l2",
+   "title": "Несколько задач, ошибки и отмена",
+   "md": "## По очереди или одновременно\n\nЕсли запросы не зависят друг от друга, их не нужно ждать по одному. Сначала **запусти** все, потом **жди**:\n\n```csharp\n// по очереди: 5 запросов по 200 мс = 1 секунда\nforeach (var sku in skus) total += await api.GetStockAsync(sku);\n\n// одновременно: около 200 мс\nTask<int>[] tasks = skus.Select(sku => api.GetStockAsync(sku)).ToArray();   // все запросы уже ушли\nint[] results = await Task.WhenAll(tasks);                                    // ждем все сразу\nint total2 = results.Sum();\n```\n\n`Task.WhenAll` возвращает результаты **в том же порядке**, в каком были задачи, независимо от того, какая закончилась первой.\n\n## Кто первый: WhenAny\n\n`Task.WhenAny` завершается, когда закончилась **любая** задача, и возвращает ее саму:\n\n```csharp\nvar quotes = suppliers.Select(s => s.QuoteAsync(\"A1\")).ToList();\nTask<decimal> first = await Task.WhenAny(quotes);\ndecimal price = await first;    // достать результат (или исключение) первой задачи\n```\n\nКлассическое применение это таймаут: гонка между работой и `Task.Delay(timeout)`.\nВ новых версиях .NET для этого есть готовый метод `task.WaitAsync(TimeSpan)`.\n\n## Исключения\n\nИсключение внутри асинхронного метода \"сохраняется\" в задаче и выбрасывается в том месте, где ее ждут через `await`.\nПоэтому обычный `try/catch` вокруг `await` работает:\n\n```csharp\ntry\n{\n    int qty = await api.GetStockAsync(sku);\n}\ncatch (HttpRequestException ex)\n{\n    Console.WriteLine($\"Не удалось получить {sku}: {ex.Message}\");\n}\n```\n\nЕсли в `Task.WhenAll` упало несколько задач, `await` выбросит **первое** исключение, а все остальные лежат в\n`task.Exception.InnerExceptions`. Если нужно знать результат каждой задачи отдельно, оборачивай `try/catch` каждую.\n\n## Отмена: CancellationToken\n\nДолгую операцию должно быть можно отменить: пользователь закрыл страницу, сервер останавливается.\nВ .NET для этого есть пара `CancellationTokenSource` (кто отменяет) и `CancellationToken` (кого отменяют):\n\n```csharp\nusing var cts = new CancellationTokenSource();\ncts.CancelAfter(TimeSpan.FromSeconds(5));             // отменить через 5 секунд\n\nawait ProcessAllAsync(skus, cts.Token);\n\nasync Task ProcessAllAsync(IEnumerable<string> skus, CancellationToken ct)\n{\n    foreach (var sku in skus)\n    {\n        ct.ThrowIfCancellationRequested();            // если отменили, бросить OperationCanceledException\n        await api.UpdateAsync(sku, ct);               // токен передается дальше по цепочке\n    }\n}\n```\n\n* токен принимают последним параметром `CancellationToken ct = default`;\n* методы .NET (`Task.Delay`, HTTP, EF Core) сами умеют его слушать;\n* отмена это **просьба**: код должен проверять токен сам.\n\n> **Частая ошибка новичка.** Ловить `catch (Exception)` и \"проглатывать\" отмену. `OperationCanceledException` лучше\n> пропускать наверх: это не ошибка, а штатное завершение.\n\n## Проверь себя\n\nЧто быстрее при пяти независимых запросах по 200 мс, и почему?\n\n```csharp\nvar a = await api.GetAsync(1); var b = await api.GetAsync(2); // ...\n// или\nvar all = await Task.WhenAll(api.GetAsync(1), api.GetAsync(2) /* ... */);\n```\n\n<details><summary>Ответ</summary>\n\nВторой вариант, около 200 мс против 1 секунды: все запросы запускаются сразу и ждут ответа одновременно.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: Task.WhenAll",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/api/system.threading.tasks.task.whenall"
+    },
+    {
+     "title": "Microsoft Learn: отмена задач",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/standard/threading/cancellation-in-managed-threads"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m17-l3",
+   "title": "Ловушки async: async void, .Result, забытый await",
+   "md": "Эти вопросы очень любят на собеседованиях, потому что ошибки в них дают редкие и неприятные баги.\n\n## async void\n\n```csharp\npublic async void SaveAsync() { await db.SaveAsync(); throw new Exception(\"упс\"); }\n```\n\n* вызывающий **не может дождаться** окончания: возвращать нечего;\n* исключение **нельзя поймать** снаружи через `try/catch`, оно может уронить приложение;\n* в тестах такой метод \"заканчивается\" раньше, чем реально сделал работу.\n\nПравило: **всегда `async Task`**. `async void` допустим только в обработчиках событий UI (`button.Click += async (s, e) => ...`),\nпотому что там сигнатура задана событием.\n\n## .Result и .Wait()\n\n```csharp\nint qty = api.GetStockAsync(\"A1\").Result;   // блокирует поток до результата\n```\n\nЭто превращает асинхронный код обратно в синхронный, только хуже: поток заблокирован, а в некоторых средах\n(старый ASP.NET, WinForms, WPF) это приводит к **взаимной блокировке (deadlock)**: поток ждет задачу, а задача ждет\nосвобождения этого потока. Еще `.Result` заворачивает исключение в `AggregateException`.\n\nПравило: внутри асинхронного кода **только `await`**.\n\n## Забытый await\n\n```csharp\npublic async Task ShipAsync(string sku)\n{\n    _repo.SaveAsync(sku);          // без await: работа ушла \"в фон\"\n    _log.Add(\"отгружено\");          // а это выполнится раньше сохранения\n}\n```\n\nКомпилятор предупредит (CS4014), но предупреждения легко пропустить. Последствия: ошибки сохранения теряются,\nпорядок действий непредсказуем.\n\n## Асинхронность без async\n\nЕсли метод только возвращает чужую задачу или готовое значение, `async` не обязателен:\n\n```csharp\npublic Task<int> GetAsync(string sku) => _api.GetStockAsync(sku);     // просто вернуть задачу\npublic Task<int> ZeroAsync() => Task.FromResult(0);                    // готовый результат\n```\n\n## Шпаргалка\n\n| Плохо | Хорошо |\n|---|---|\n| `async void DoAsync()` | `async Task DoAsync()` |\n| `task.Result`, `task.Wait()` | `await task` |\n| `Thread.Sleep(1000)` | `await Task.Delay(1000)` |\n| вызов `DoAsync();` без `await` | `await DoAsync();` |\n| `foreach` с `await` для независимых запросов | `Task.WhenAll` |\n\n## Проверь себя\n\nПочему исключение из `async void` метода нельзя поймать в вызывающем коде?\n\n<details><summary>Ответ</summary>\n\nУ `async void` нет задачи, в которую можно было бы сохранить исключение, и вызывающему нечего ждать через `await`.\nИсключение выбрасывается \"в никуда\" (в контекст синхронизации) уже после того, как вызывающий код пошел дальше.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: рекомендации по async",
+     "url": "https://learn.microsoft.com/ru-ru/archive/msdn-magazine/2013/march/async-await-best-practices-in-asynchronous-programming"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  }
+ ],
+ "problems": [
+  {
+   "id": "m17-first-async",
+   "title": "Первые асинхронные методы",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Остатки товаров приходят из внешнего сервиса с интерфейсом\n\n```csharp\npublic interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n```\n\nСделай `StockChecker(IStockApi api)` с асинхронными методами:\n\n* `Task<int> GetAsync(string sku)` возвращает остаток;\n* `Task<bool> IsAvailableAsync(string sku, int qty)`: хватает ли товара на `qty` штук;\n* `Task<string> DescribeAsync(string sku)`: `<sku>: <q> шт.` или `<sku>: нет в наличии`.\n\nТесты тоже асинхронные: они подставляют фальшивый сервис с задержкой.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n\npublic class StockChecker\n{\n    public StockChecker(IStockApi api) { }\n\n    public Task<int> GetAsync(string sku) => throw new NotImplementedException();\n    public Task<bool> IsAvailableAsync(string sku, int qty) => throw new NotImplementedException();\n    public Task<string> DescribeAsync(string sku) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Метод с `await` внутри помечается `async`: `public async Task<bool> IsAvailableAsync(...)`.",
+    "`return` внутри `async Task<string>` возвращает просто `string`.",
+    "`GetAsync` может просто вернуть задачу сервиса без `async`/`await`."
+   ],
+   "solution": "public interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n\npublic class StockChecker\n{\n    private readonly IStockApi _api;\n\n    public StockChecker(IStockApi api) => _api = api;\n\n    public Task<int> GetAsync(string sku) => _api.GetStockAsync(sku);\n\n    public async Task<bool> IsAvailableAsync(string sku, int qty) => await _api.GetStockAsync(sku) >= qty;\n\n    public async Task<string> DescribeAsync(string sku)\n    {\n        int q = await _api.GetStockAsync(sku);\n        return q > 0 ? $\"{sku}: {q} шт.\" : $\"{sku}: нет в наличии\";\n    }\n}\n",
+   "testsSource": "public class FirstAsyncTests\n{\n    class FakeApi : IStockApi\n    {\n        public Dictionary<string, int> Data { get; } = new() { [\"A1\"] = 5, [\"B2\"] = 0, [\"C3\"] = 12, [\"D4\"] = 7, [\"E5\"] = 1 };\n        public int Calls, InFlight, MaxInFlight;\n        public int DelayMs = 20;\n        public async Task<int> GetStockAsync(string sku)\n        {\n            Calls++;\n            InFlight++;\n            MaxInFlight = Math.Max(MaxInFlight, InFlight);\n            await Task.Delay(DelayMs);\n            InFlight--;\n            if (!Data.TryGetValue(sku, out var q)) throw new KeyNotFoundException($\"нет товара {sku}\");\n            return q;\n        }\n    }\n\n    [Fact]\n    public async Task Остаток()\n    {\n        var c = new StockChecker(new FakeApi());\n        Assert.Equal(5, await c.GetAsync(\"A1\"));\n    }\n\n    [Fact]\n    public async Task Хватает_ли()\n    {\n        var c = new StockChecker(new FakeApi());\n        Assert.True(await c.IsAvailableAsync(\"A1\", 5));\n        Assert.False(await c.IsAvailableAsync(\"A1\", 6));\n        Assert.False(await c.IsAvailableAsync(\"B2\", 1));\n    }\n\n    [Fact]\n    public async Task Описание()\n    {\n        var c = new StockChecker(new FakeApi());\n        Assert.Equal(\"C3: 12 шт.\", await c.DescribeAsync(\"C3\"));\n        Assert.Equal(\"B2: нет в наличии\", await c.DescribeAsync(\"B2\"));\n    }\n\n    [Fact]\n    public void Методы_возвращают_Task()\n    {\n        Assert.Equal(typeof(Task<int>), typeof(StockChecker).GetMethod(\"GetAsync\")!.ReturnType);\n        Assert.Equal(typeof(Task<bool>), typeof(StockChecker).GetMethod(\"IsAvailableAsync\")!.ReturnType);\n        Assert.Equal(typeof(Task<string>), typeof(StockChecker).GetMethod(\"DescribeAsync\")!.ReturnType);\n    }\n\n    [Fact]\n    public async Task Ошибка_сервиса_доходит_до_вызывающего()\n    {\n        var c = new StockChecker(new FakeApi());\n        await Assert.ThrowsAsync<KeyNotFoundException>(() => c.DescribeAsync(\"ZZZ\"));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Остаток",
+     "sample": false
+    },
+    {
+     "name": "Хватает ли",
+     "sample": false
+    },
+    {
+     "name": "Описание",
+     "sample": false
+    },
+    {
+     "name": "Методы возвращают Task",
+     "sample": false
+    },
+    {
+     "name": "Ошибка сервиса доходит до вызывающего",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-when-all",
+   "title": "По очереди и одновременно",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сервис остатков тот же:\n\n```csharp\npublic interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n```\n\nСделай статический класс `StockReport` с методами:\n\n* `Task<int> TotalSequentialAsync(IStockApi api, IEnumerable<string> skus)`: запросы **строго по очереди**, сумма остатков;\n* `Task<int> TotalParallelAsync(IStockApi api, IEnumerable<string> skus)`: все запросы **одновременно** через `Task.WhenAll`;\n* `Task<int[]> GetAllAsync(IStockApi api, IReadOnlyList<string> skus)`: остатки в том же порядке, что артикулы, тоже одновременно.\n\nТестовый сервис считает, сколько запросов было \"в полете\" одновременно.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n\npublic static class StockReport\n{\n    public static Task<int> TotalSequentialAsync(IStockApi api, IEnumerable<string> skus) => throw new NotImplementedException();\n    public static Task<int> TotalParallelAsync(IStockApi api, IEnumerable<string> skus) => throw new NotImplementedException();\n    public static Task<int[]> GetAllAsync(IStockApi api, IReadOnlyList<string> skus) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "По очереди: `foreach` и `await` внутри цикла.",
+    "Одновременно: сначала создай все задачи (`skus.Select(sku => api.GetStockAsync(sku))`), потом `await Task.WhenAll(...)`.",
+    "`Task.WhenAll` для `Task<int>` возвращает `int[]` в порядке задач."
+   ],
+   "solution": "public interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n\npublic static class StockReport\n{\n    public static async Task<int> TotalSequentialAsync(IStockApi api, IEnumerable<string> skus)\n    {\n        int total = 0;\n        foreach (var sku in skus) total += await api.GetStockAsync(sku);\n        return total;\n    }\n\n    public static async Task<int> TotalParallelAsync(IStockApi api, IEnumerable<string> skus)\n    {\n        int[] results = await Task.WhenAll(skus.Select(api.GetStockAsync));\n        return results.Sum();\n    }\n\n    public static Task<int[]> GetAllAsync(IStockApi api, IReadOnlyList<string> skus) =>\n        Task.WhenAll(skus.Select(sku => api.GetStockAsync(sku)));\n}\n",
+   "testsSource": "public class WhenAllTests\n{\n    class FakeApi : IStockApi\n    {\n        public Dictionary<string, int> Data { get; } = new() { [\"A1\"] = 5, [\"B2\"] = 0, [\"C3\"] = 12, [\"D4\"] = 7, [\"E5\"] = 1 };\n        public int Calls, InFlight, MaxInFlight;\n        public int DelayMs = 20;\n        public async Task<int> GetStockAsync(string sku)\n        {\n            Calls++;\n            InFlight++;\n            MaxInFlight = Math.Max(MaxInFlight, InFlight);\n            await Task.Delay(DelayMs);\n            InFlight--;\n            if (!Data.TryGetValue(sku, out var q)) throw new KeyNotFoundException($\"нет товара {sku}\");\n            return q;\n        }\n    }\n\n    static readonly string[] Skus = { \"A1\", \"B2\", \"C3\", \"D4\", \"E5\" };\n\n    [Fact]\n    public async Task По_очереди()\n    {\n        var api = new FakeApi();\n        Assert.Equal(25, await StockReport.TotalSequentialAsync(api, Skus));\n        Assert.Equal(5, api.Calls);\n        Assert.Equal(1, api.MaxInFlight);\n    }\n\n    [Fact]\n    public async Task Одновременно()\n    {\n        var api = new FakeApi();\n        Assert.Equal(25, await StockReport.TotalParallelAsync(api, Skus));\n        Assert.Equal(5, api.Calls);\n        Assert.Equal(5, api.MaxInFlight);\n    }\n\n    [Fact]\n    public async Task Порядок_результатов()\n    {\n        var api = new FakeApi();\n        Assert.Equal(new[] { 12, 5, 0 }, await StockReport.GetAllAsync(api, new[] { \"C3\", \"A1\", \"B2\" }));\n        Assert.Equal(3, api.MaxInFlight);\n    }\n\n    [Fact]\n    public async Task Пустой_список()\n    {\n        Assert.Equal(0, await StockReport.TotalParallelAsync(new FakeApi(), Array.Empty<string>()));\n        Assert.Empty(await StockReport.GetAllAsync(new FakeApi(), Array.Empty<string>()));\n    }\n\n    [Fact]\n    public async Task Одновременно_быстрее()\n    {\n        var api = new FakeApi { DelayMs = 150 };\n        var sw = System.Diagnostics.Stopwatch.StartNew();\n        await StockReport.TotalParallelAsync(api, Skus);\n        Assert.True(sw.ElapsedMilliseconds < 600, $\"заняло {sw.ElapsedMilliseconds} мс, а по очереди было бы 750\");\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "По очереди",
+     "sample": false
+    },
+    {
+     "name": "Одновременно",
+     "sample": false
+    },
+    {
+     "name": "Порядок результатов",
+     "sample": false
+    },
+    {
+     "name": "Пустой список",
+     "sample": false
+    },
+    {
+     "name": "Одновременно быстрее",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-when-any",
+   "title": "Самый быстрый и самый дешевый поставщик",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Поставщики отвечают на запрос цены с разной скоростью:\n\n```csharp\npublic interface ISupplier\n{\n    string Name { get; }\n    Task<decimal> QuoteAsync(string sku);\n}\n```\n\nСделай статический класс `Quotes`:\n\n* `Task<string> FastestAsync(IReadOnlyList<ISupplier> suppliers, string sku)`: спрашивает всех одновременно и возвращает `<Name>: <цена F2>` того, кто ответил **первым** (используй `Task.WhenAny`);\n* `Task<string> CheapestAsync(IReadOnlyList<ISupplier> suppliers, string sku)`: ждет всех и возвращает в том же формате самого дешевого (при равной цене первого по списку).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface ISupplier\n{\n    string Name { get; }\n    Task<decimal> QuoteAsync(string sku);\n}\n\npublic static class Quotes\n{\n    public static Task<string> FastestAsync(IReadOnlyList<ISupplier> suppliers, string sku) => throw new NotImplementedException();\n    public static Task<string> CheapestAsync(IReadOnlyList<ISupplier> suppliers, string sku) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "`Task.WhenAny(tasks)` возвращает саму задачу-победителя. Ее индекс в списке подскажет, какой это поставщик.",
+    "Результат победителя достается через `await first`.",
+    "Для самого дешевого все равно запускай запросы одновременно, а потом выбирай минимум по `int[]`/`decimal[]` из `WhenAll`."
+   ],
+   "solution": "public interface ISupplier\n{\n    string Name { get; }\n    Task<decimal> QuoteAsync(string sku);\n}\n\npublic static class Quotes\n{\n    public static async Task<string> FastestAsync(IReadOnlyList<ISupplier> suppliers, string sku)\n    {\n        var tasks = suppliers.Select(s => s.QuoteAsync(sku)).ToList();\n        var first = await Task.WhenAny(tasks);\n        int i = tasks.IndexOf(first);\n        return $\"{suppliers[i].Name}: {await first:F2}\";\n    }\n\n    public static async Task<string> CheapestAsync(IReadOnlyList<ISupplier> suppliers, string sku)\n    {\n        decimal[] prices = await Task.WhenAll(suppliers.Select(s => s.QuoteAsync(sku)));\n        int best = 0;\n        for (int i = 1; i < prices.Length; i++)\n            if (prices[i] < prices[best]) best = i;\n        return $\"{suppliers[best].Name}: {prices[best]:F2}\";\n    }\n}\n",
+   "testsSource": "public class WhenAnyTests\n{\n    class Supplier : ISupplier\n    {\n        private readonly int _delay;\n        private readonly decimal _price;\n        public string Name { get; }\n        public bool Asked;\n        public Supplier(string name, int delayMs, decimal price) { Name = name; _delay = delayMs; _price = price; }\n        public async Task<decimal> QuoteAsync(string sku) { Asked = true; await Task.Delay(_delay); return _price; }\n    }\n\n    [Fact]\n    public async Task Самый_быстрый()\n    {\n        var list = new[] { new Supplier(\"Альфа\", 400, 100m), new Supplier(\"Бета\", 30, 120.5m), new Supplier(\"Гамма\", 200, 90m) };\n        Assert.Equal(\"Бета: 120.50\", await Quotes.FastestAsync(list, \"A1\"));\n        Assert.All(list, s => Assert.True(s.Asked));\n    }\n\n    [Fact]\n    public async Task Быстрый_не_ждет_медленных()\n    {\n        var list = new[] { new Supplier(\"Медленный\", 1500, 1m), new Supplier(\"Быстрый\", 20, 2m) };\n        var sw = System.Diagnostics.Stopwatch.StartNew();\n        await Quotes.FastestAsync(list, \"A1\");\n        Assert.True(sw.ElapsedMilliseconds < 1000, $\"заняло {sw.ElapsedMilliseconds} мс\");\n    }\n\n    [Fact]\n    public async Task Самый_дешевый()\n    {\n        var list = new[] { new Supplier(\"Альфа\", 100, 100m), new Supplier(\"Бета\", 10, 120m), new Supplier(\"Гамма\", 50, 90m) };\n        Assert.Equal(\"Гамма: 90.00\", await Quotes.CheapestAsync(list, \"A1\"));\n    }\n\n    [Fact]\n    public async Task Равная_цена()\n    {\n        var list = new[] { new Supplier(\"Первый\", 80, 50m), new Supplier(\"Второй\", 10, 50m) };\n        Assert.Equal(\"Первый: 50.00\", await Quotes.CheapestAsync(list, \"A1\"));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Самый быстрый",
+     "sample": false
+    },
+    {
+     "name": "Быстрый не ждет медленных",
+     "sample": false
+    },
+    {
+     "name": "Самый дешевый",
+     "sample": false
+    },
+    {
+     "name": "Равная цена",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-timeout",
+   "title": "Таймаут для задачи",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Напиши статический метод\n\n```csharp\npublic static async Task<T> TimeoutHelper.WithTimeout<T>(Task<T> task, TimeSpan timeout)\n```\n\nЕсли задача успела завершиться за `timeout`, вернуть ее результат (а если она упала, пробросить ее исключение). Иначе бросить `TimeoutException`. Сделай это через `Task.WhenAny` и `Task.Delay`, готовым `WaitAsync` не пользуйся.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public static class TimeoutHelper\n{\n    public static Task<T> WithTimeout<T>(Task<T> task, TimeSpan timeout) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Гонка: `await Task.WhenAny(task, Task.Delay(timeout))`. Если победил не `task`, время вышло.",
+    "Результат или исключение исходной задачи достается через `await task`.",
+    "Уже завершенную задачу стоит вернуть сразу, даже если таймаут нулевой."
+   ],
+   "solution": "public static class TimeoutHelper\n{\n    public static async Task<T> WithTimeout<T>(Task<T> task, TimeSpan timeout)\n    {\n        if (task.IsCompleted) return await task;\n        var winner = await Task.WhenAny(task, Task.Delay(timeout));\n        if (winner != task) throw new TimeoutException($\"Операция не завершилась за {timeout.TotalMilliseconds} мс\");\n        return await task;\n    }\n}\n",
+   "testsSource": "public class TimeoutTests\n{\n    static async Task<int> Slow(int ms, int value) { await Task.Delay(ms); return value; }\n    static async Task<int> Broken() { await Task.Delay(10); throw new InvalidOperationException(\"сломалось\"); }\n\n    [Fact]\n    public async Task Успела()\n    {\n        Assert.Equal(42, await TimeoutHelper.WithTimeout(Slow(20, 42), TimeSpan.FromMilliseconds(500)));\n    }\n\n    [Fact]\n    public async Task Не_успела()\n    {\n        var sw = System.Diagnostics.Stopwatch.StartNew();\n        await Assert.ThrowsAsync<TimeoutException>(() => TimeoutHelper.WithTimeout(Slow(2000, 1), TimeSpan.FromMilliseconds(50)));\n        Assert.True(sw.ElapsedMilliseconds < 1500, \"таймаут должен сработать, не дожидаясь задачи\");\n    }\n\n    [Fact]\n    public async Task Ошибка_задачи_пробрасывается()\n    {\n        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TimeoutHelper.WithTimeout(Broken(), TimeSpan.FromSeconds(1)));\n        Assert.Equal(\"сломалось\", ex.Message);\n    }\n\n    [Fact]\n    public async Task Уже_готовая_задача()\n    {\n        Assert.Equal(\"ok\", await TimeoutHelper.WithTimeout(Task.FromResult(\"ok\"), TimeSpan.Zero));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Успела",
+     "sample": false
+    },
+    {
+     "name": "Не успела",
+     "sample": false
+    },
+    {
+     "name": "Ошибка задачи пробрасывается",
+     "sample": false
+    },
+    {
+     "name": "Уже готовая задача",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-cancellation",
+   "title": "Отмена долгой обработки",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Напиши статический метод\n\n```csharp\npublic static async Task<int> Processor.ProcessAllAsync(IReadOnlyList<string> skus,\n    Func<string, CancellationToken, Task> handle, CancellationToken ct)\n```\n\nОн обрабатывает артикулы **по очереди**: перед каждым проверяет токен (при отмене бросает `OperationCanceledException`), вызывает `handle(sku, ct)` и ждет. Возвращает количество обработанных артикулов.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public static class Processor\n{\n    public static Task<int> ProcessAllAsync(IReadOnlyList<string> skus,\n        Func<string, CancellationToken, Task> handle, CancellationToken ct) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "`ct.ThrowIfCancellationRequested();` в начале каждой итерации.",
+    "Обработчик это `Func<..., Task>`: вызов дает задачу, которую надо дождаться через `await`.",
+    "Токен обязательно передай в `handle`: так обработчик сможет прервать собственное ожидание."
+   ],
+   "solution": "public static class Processor\n{\n    public static async Task<int> ProcessAllAsync(IReadOnlyList<string> skus,\n        Func<string, CancellationToken, Task> handle, CancellationToken ct)\n    {\n        int count = 0;\n        foreach (var sku in skus)\n        {\n            ct.ThrowIfCancellationRequested();\n            await handle(sku, ct);\n            count++;\n        }\n        return count;\n    }\n}\n",
+   "testsSource": "public class CancellationTests\n{\n    [Fact]\n    public async Task Без_отмены()\n    {\n        var done = new List<string>();\n        int n = await Processor.ProcessAllAsync(new[] { \"A\", \"B\", \"C\" },\n            async (sku, ct) => { await Task.Delay(5, ct); done.Add(sku); }, CancellationToken.None);\n        Assert.Equal(3, n);\n        Assert.Equal(new[] { \"A\", \"B\", \"C\" }, done);\n    }\n\n    [Fact]\n    public async Task Отмена_посередине()\n    {\n        var cts = new CancellationTokenSource();\n        var done = new List<string>();\n        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Processor.ProcessAllAsync(new[] { \"A\", \"B\", \"C\", \"D\" },\n            async (sku, ct) =>\n            {\n                await Task.Delay(1);\n                done.Add(sku);\n                if (done.Count == 2) cts.Cancel();\n            }, cts.Token));\n        Assert.Equal(new[] { \"A\", \"B\" }, done);\n    }\n\n    [Fact]\n    public async Task Уже_отменен()\n    {\n        var cts = new CancellationTokenSource();\n        cts.Cancel();\n        int calls = 0;\n        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>\n            Processor.ProcessAllAsync(new[] { \"A\" }, (sku, ct) => { calls++; return Task.CompletedTask; }, cts.Token));\n        Assert.Equal(0, calls);\n    }\n\n    [Fact]\n    public async Task Токен_передается_в_обработчик()\n    {\n        var cts = new CancellationTokenSource();\n        CancellationToken seen = default;\n        await Processor.ProcessAllAsync(new[] { \"A\" }, (sku, ct) => { seen = ct; return Task.CompletedTask; }, cts.Token);\n        Assert.Equal(cts.Token, seen);\n    }\n\n    [Fact]\n    public async Task Отмена_прерывает_ожидание()\n    {\n        var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));\n        var sw = System.Diagnostics.Stopwatch.StartNew();\n        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>\n            Processor.ProcessAllAsync(new[] { \"A\", \"B\" }, (sku, ct) => Task.Delay(3000, ct), cts.Token));\n        Assert.True(sw.ElapsedMilliseconds < 2000);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Без отмены",
+     "sample": false
+    },
+    {
+     "name": "Отмена посередине",
+     "sample": false
+    },
+    {
+     "name": "Уже отменен",
+     "sample": false
+    },
+    {
+     "name": "Токен передается в обработчик",
+     "sample": false
+    },
+    {
+     "name": "Отмена прерывает ожидание",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-partial-failures",
+   "title": "Ошибки отдельных запросов",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Нужно загрузить остатки для списка артикулов, но некоторые запросы падают. Один упавший запрос не должен ронять весь отчет.\n\n```csharp\npublic interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\npublic record LoadResult(IReadOnlyDictionary<string, int> Loaded, IReadOnlyList<string> Failed);\n```\n\nНапиши `Task<LoadResult> Loader.LoadAllAsync(IStockApi api, IReadOnlyList<string> skus)`: запросы идут **одновременно**, удачные попадают в `Loaded`, артикулы упавших в `Failed` в исходном порядке. Ошибка может случиться как внутри асинхронной части запроса, так и сразу при вызове `GetStockAsync`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n\npublic record LoadResult(IReadOnlyDictionary<string, int> Loaded, IReadOnlyList<string> Failed);\n\npublic static class Loader\n{\n    public static Task<LoadResult> LoadAllAsync(IStockApi api, IReadOnlyList<string> skus) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Оберни каждый запрос в маленький `async` метод с `try/catch`, который возвращает `(sku, int?)`: `null` значит ошибка.",
+    "Вызов `api.GetStockAsync(sku)` тоже должен быть внутри `try`: тогда поймается и ошибка, брошенная сразу при вызове.",
+    "Запусти все такие обертки и дождись через `Task.WhenAll`: обертки не падают, поэтому `WhenAll` вернет все результаты."
+   ],
+   "solution": "public interface IStockApi\n{\n    Task<int> GetStockAsync(string sku);\n}\n\npublic record LoadResult(IReadOnlyDictionary<string, int> Loaded, IReadOnlyList<string> Failed);\n\npublic static class Loader\n{\n    public static async Task<LoadResult> LoadAllAsync(IStockApi api, IReadOnlyList<string> skus)\n    {\n        var tasks = skus.Select(sku => TryLoad(api, sku)).ToList();\n        var results = await Task.WhenAll(tasks);\n        var loaded = new Dictionary<string, int>();\n        var failed = new List<string>();\n        foreach (var (sku, qty) in results)\n        {\n            if (qty is int q) loaded[sku] = q;\n            else failed.Add(sku);\n        }\n        return new LoadResult(loaded, failed);\n    }\n\n    private static async Task<(string Sku, int? Qty)> TryLoad(IStockApi api, string sku)\n    {\n        try\n        {\n            return (sku, await api.GetStockAsync(sku));\n        }\n        catch (Exception)\n        {\n            return (sku, null);\n        }\n    }\n}\n",
+   "testsSource": "public class PartialTests\n{\n    class FlakyApi : IStockApi\n    {\n        public int InFlight, MaxInFlight;\n        public Task<int> GetStockAsync(string sku)\n        {\n            if (sku.StartsWith(\"!\")) throw new ArgumentException(\"неверный артикул\");   // ошибка сразу при вызове\n            return Work(sku);\n        }\n        async Task<int> Work(string sku)\n        {\n            InFlight++;\n            MaxInFlight = Math.Max(MaxInFlight, InFlight);\n            await Task.Delay(20);\n            InFlight--;\n            if (sku.StartsWith(\"x\")) throw new InvalidOperationException(\"сервис недоступен\");\n            return sku.Length;\n        }\n    }\n\n    [Fact]\n    public async Task Все_удачные()\n    {\n        var r = await Loader.LoadAllAsync(new FlakyApi(), new[] { \"A1\", \"BBB\" });\n        Assert.Equal(2, r.Loaded[\"A1\"]);\n        Assert.Equal(3, r.Loaded[\"BBB\"]);\n        Assert.Empty(r.Failed);\n    }\n\n    [Fact]\n    public async Task Ошибки_не_роняют_отчет()\n    {\n        var r = await Loader.LoadAllAsync(new FlakyApi(), new[] { \"x1\", \"A1\", \"!bad\", \"CC\", \"x22\" });\n        Assert.Equal(new[] { \"x1\", \"!bad\", \"x22\" }, r.Failed);\n        Assert.Equal(2, r.Loaded.Count);\n        Assert.Equal(2, r.Loaded[\"CC\"]);\n    }\n\n    [Fact]\n    public async Task Запросы_одновременно()\n    {\n        var api = new FlakyApi();\n        await Loader.LoadAllAsync(api, new[] { \"A\", \"B\", \"C\", \"x\" });\n        Assert.Equal(4, api.MaxInFlight);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Все удачные",
+     "sample": false
+    },
+    {
+     "name": "Ошибки не роняют отчет",
+     "sample": false
+    },
+    {
+     "name": "Запросы одновременно",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-retry",
+   "title": "Повтор при ошибке",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Внешний сервис иногда отвечает ошибкой, и запрос стоит повторить. Напиши\n\n```csharp\npublic static async Task<T> Retry.RunAsync<T>(Func<Task<T>> action, int attempts, TimeSpan delay)\n```\n\n* вызывает `action` до `attempts` раз, между неудачными попытками ждет `delay`;\n* если попытка удалась, сразу возвращает результат;\n* если все попытки упали, пробрасывает **последнее** исключение (тот же тип и сообщение);\n* `attempts < 1` дает `ArgumentOutOfRangeException` (в том числе через `await`).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public static class Retry\n{\n    public static Task<T> RunAsync<T>(Func<Task<T>> action, int attempts, TimeSpan delay) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Цикл по попыткам, внутри `try { return await action(); } catch { ... }`.",
+    "Фильтр исключений `catch (Exception) when (i < attempts)` ловит только не последние попытки, а последнюю ошибку пропускает наверх как есть.",
+    "Пауза между попытками: `await Task.Delay(delay);` в блоке `catch`."
+   ],
+   "solution": "public static class Retry\n{\n    public static async Task<T> RunAsync<T>(Func<Task<T>> action, int attempts, TimeSpan delay)\n    {\n        if (attempts < 1) throw new ArgumentOutOfRangeException(nameof(attempts));\n        for (int i = 1; ; i++)\n        {\n            try\n            {\n                return await action();\n            }\n            catch (Exception) when (i < attempts)\n            {\n                await Task.Delay(delay);\n            }\n        }\n    }\n}\n",
+   "testsSource": "public class RetryTests\n{\n    class Flaky\n    {\n        private readonly int _failures;\n        public int Calls;\n        public Flaky(int failures) => _failures = failures;\n        public async Task<string> CallAsync()\n        {\n            Calls++;\n            await Task.Delay(1);\n            if (Calls <= _failures) throw new TimeoutException($\"попытка {Calls}\");\n            return \"ok\";\n        }\n    }\n\n    [Fact]\n    public async Task Сразу_удачно()\n    {\n        var f = new Flaky(0);\n        Assert.Equal(\"ok\", await Retry.RunAsync(f.CallAsync, 3, TimeSpan.FromMilliseconds(1)));\n        Assert.Equal(1, f.Calls);\n    }\n\n    [Fact]\n    public async Task С_третьей_попытки()\n    {\n        var f = new Flaky(2);\n        Assert.Equal(\"ok\", await Retry.RunAsync(f.CallAsync, 3, TimeSpan.FromMilliseconds(1)));\n        Assert.Equal(3, f.Calls);\n    }\n\n    [Fact]\n    public async Task Попытки_кончились()\n    {\n        var f = new Flaky(10);\n        var ex = await Assert.ThrowsAsync<TimeoutException>(() => Retry.RunAsync(f.CallAsync, 4, TimeSpan.FromMilliseconds(1)));\n        Assert.Equal(\"попытка 4\", ex.Message);\n        Assert.Equal(4, f.Calls);\n    }\n\n    [Fact]\n    public async Task Пауза_между_попытками()\n    {\n        var f = new Flaky(2);\n        var sw = System.Diagnostics.Stopwatch.StartNew();\n        await Retry.RunAsync(f.CallAsync, 3, TimeSpan.FromMilliseconds(100));\n        Assert.True(sw.ElapsedMilliseconds >= 180, $\"прошло {sw.ElapsedMilliseconds} мс, а пауз было две по 100\");\n    }\n\n    [Fact]\n    public async Task Неверное_число_попыток()\n    {\n        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Retry.RunAsync(() => Task.FromResult(1), 0, TimeSpan.Zero));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Сразу удачно",
+     "sample": false
+    },
+    {
+     "name": "С третьей попытки",
+     "sample": false
+    },
+    {
+     "name": "Попытки кончились",
+     "sample": false
+    },
+    {
+     "name": "Пауза между попытками",
+     "sample": false
+    },
+    {
+     "name": "Неверное число попыток",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m17-async-void",
+   "title": "Почини async void",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Класс в заготовке рассылает уведомления, но метод объявлен как `async void`: его нельзя дождаться, а ошибки отправки теряются. Исправь `NotificationService`:\n\n* `Task SendAllAsync(IEnumerable<string> recipients, Func<string, Task> send)` отправляет всем **по очереди** и возвращает `Task`;\n* свойство `int SentCount` считает успешные отправки;\n* если отправка упала, исключение должно дойти до вызывающего через `await` (остальным уже не отправляем).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class NotificationService\n{\n    public int SentCount { get; private set; }\n\n    public async void SendAllAsync(IEnumerable<string> recipients, Func<string, Task> send)\n    {\n        foreach (var to in recipients)\n        {\n            send(to);\n            SentCount++;\n        }\n    }\n}\n",
+   "hints": [
+    "Замени `async void` на `async Task`.",
+    "В заготовке есть вторая ошибка: вызов `send(to)` без `await`."
+   ],
+   "solution": "public class NotificationService\n{\n    public int SentCount { get; private set; }\n\n    public async Task SendAllAsync(IEnumerable<string> recipients, Func<string, Task> send)\n    {\n        foreach (var to in recipients)\n        {\n            await send(to);\n            SentCount++;\n        }\n    }\n}\n",
+   "testsSource": "public class AsyncVoidTests\n{\n    [Fact]\n    public void Возвращает_Task()\n    {\n        Assert.Equal(typeof(Task), typeof(NotificationService).GetMethod(\"SendAllAsync\")!.ReturnType);\n    }\n\n    [Fact]\n    public async Task Можно_дождаться()\n    {\n        var s = new NotificationService();\n        var sent = new List<string>();\n        await s.SendAllAsync(new[] { \"a@x\", \"b@x\", \"c@x\" }, async to => { await Task.Delay(20); sent.Add(to); });\n        Assert.Equal(new[] { \"a@x\", \"b@x\", \"c@x\" }, sent);\n        Assert.Equal(3, s.SentCount);\n    }\n\n    [Fact]\n    public async Task Ошибка_доходит_до_вызывающего()\n    {\n        var s = new NotificationService();\n        await Assert.ThrowsAsync<InvalidOperationException>(() => s.SendAllAsync(new[] { \"a@x\", \"bad\", \"c@x\" }, async to =>\n        {\n            await Task.Delay(5);\n            if (to == \"bad\") throw new InvalidOperationException(\"почта не принимает\");\n        }));\n        Assert.Equal(1, s.SentCount);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Возвращает Task",
+     "sample": false
+    },
+    {
+     "name": "Можно дождаться",
+     "sample": false
+    },
+    {
+     "name": "Ошибка доходит до вызывающего",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

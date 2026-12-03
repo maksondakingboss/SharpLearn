@@ -71,6 +71,13 @@ VIDEOS = {
     'm15-l2': [('## Чем событие отличается', 'wbzQ8qnumdw', 'Delegates & Events in C#', 'LogicUnboxed (англ.)', '')],
     'm15-l3': [('## Ленивость (отложенное выполнение)', 'uv74SZ5MX5Q', 'C# yield: creating iterators for beginners', 'tutorialsEU (англ.)', '')],
     'm15-l4': [('## Свой IDisposable', 'SxP_ac0cu90', 'Using IDisposable in C#', 'Everything C# (англ.)', '')],
+    'm16-l1': [('## Factory Method (фабричный метод)', 'jyTv-XCyAqA', 'Singleton: Design Patterns in 5 minutes', 'levonog (англ.)', ''),
+               ('## Builder (строитель)', '-MHnvg7xZsI', 'Factory Method: Design Patterns in 5 minutes', 'levonog (англ.)', ''),
+               ('## Проверь себя', 'xzzpH21LRnc', 'Builder: Design Patterns in 5 minutes', 'levonog (англ.)', '')],
+    'm16-l2': [('## Observer (наблюдатель)', 'EdH-wm2QtJk', 'Strategy: Design Patterns in 5 minutes', 'levonog (англ.)', ''),
+               ('## Decorator (декоратор)', '8nICu7ZSPtE', 'Observer Design Pattern (C#)', 'Raw Coding (англ.)', ''),
+               ('## Как узнать паттерн в коде', 'iHqLN5QkqZk', 'Decorator: Design Patterns in 5 minutes', 'levonog (англ.)', '')],
+    'm17-l1': [('## Ожидание без потока', 'CzRP0ZdWzRs', 'How the Async/Await keywords work in C#', 'Scott Steffes (англ.)', '')],
     'm13-l2': [('## Виды ограничений', 'u3a_7Ii3axE', 'C# Generic Constraints Explained', 'Developer Thing (англ.)', '')],
 }
 

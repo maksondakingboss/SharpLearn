@@ -1,0 +1,419 @@
+{
+ "id": "m16",
+ "title": "Паттерны проектирования",
+ "description": "Singleton, Factory Method, Builder, Strategy, Observer, Decorator",
+ "lessons": [
+  {
+   "id": "m16-l1",
+   "title": "Порождающие паттерны: Singleton, Factory, Builder",
+   "md": "**Паттерн проектирования** это проверенное решение типовой задачи, у которого есть имя. Как в кулинарии \"соус бешамель\":\nповар не объясняет рецепт каждый раз, он говорит название, и коллеги понимают. На собеседовании и в код-ревью\nговорят так же: \"тут просится стратегия\", \"сделай через фабрику\".\n\nПаттерны делят на три группы:\n\n| Группа | Про что | В этом модуле |\n|---|---|---|\n| порождающие | как создавать объекты | Singleton, Factory Method, Builder |\n| поведенческие | как объекты взаимодействуют | Strategy, Observer |\n| структурные | как собирать объекты в большие структуры | Decorator |\n\n## Singleton (одиночка)\n\n**Задача:** объект должен существовать в одном экземпляре на всю программу, и к нему нужен общий доступ.\nНапример, настройки приложения.\n\n```csharp\nvar a = AppSettings.Instance;\nvar b = AppSettings.Instance;\nConsole.WriteLine(ReferenceEquals(a, b));   // True\n\npublic sealed class AppSettings\n{\n    private static readonly Lazy<AppSettings> _instance = new(() => new AppSettings());\n    public static AppSettings Instance => _instance.Value;\n\n    private AppSettings() { }      // снаружи new AppSettings() не написать\n\n    public string WarehouseName { get; set; } = \"Главный склад\";\n}\n```\n\n* конструктор **private**, поэтому другой экземпляр не создать;\n* `Lazy<T>` создает объект при первом обращении и делает это потокобезопасно;\n* `sealed` запрещает наследника, который мог бы открыть конструктор.\n\n> **Важно для собеседования.** Singleton часто называют **антипаттерном**: это глобальное состояние, которое трудно\n> подменить в тестах. В ASP.NET Core вместо него регистрируют сервис в DI-контейнере как `AddSingleton<T>()`:\n> экземпляр все равно один, но зависимость передается через конструктор.\n\n[[video:jyTv-XCyAqA|Singleton: Design Patterns in 5 minutes|levonog (англ.)|3:31]]\n\n## Factory Method (фабричный метод)\n\n**Задача:** базовый класс знает, **когда** создать объект, но не знает, **какой именно**. Решение отдают наследникам.\n\n```csharp\npublic interface IDocument { string Render(); }\n\npublic abstract class DocumentCreator\n{\n    public abstract IDocument Create(string number);     // фабричный метод\n\n    public string Print(string number) => Create(number).Render();   // общий код работает с любым документом\n}\n\npublic class InvoiceCreator : DocumentCreator\n{\n    public override IDocument Create(string number) => new Invoice(number);\n}\n```\n\nЧасто встречается и упрощенный вариант, **простая фабрика**: статический метод выбирает класс по параметру.\n\n```csharp\npublic static IDelivery Create(string code) => code switch\n{\n    \"courier\" => new CourierDelivery(),\n    \"post\" => new PostDelivery(),\n    _ => throw new ArgumentException($\"Неизвестный способ доставки: {code}\")\n};\n```\n\nПлюс фабрики в том, что код, который **пользуется** доставкой, не знает про конкретные классы, только про `IDelivery`.\n\n[[video:-MHnvg7xZsI|Factory Method: Design Patterns in 5 minutes|levonog (англ.)|3:48]]\n\n## Builder (строитель)\n\n**Задача:** у объекта много параметров, часть необязательна, и его надо собирать по шагам. Конструктор с десятью\nпараметрами читать невозможно: `new Order(\"Иван\", items, \"post\", null, null, true, ...)`.\n\n```csharp\nvar order = new OrderBuilder()\n    .ForCustomer(\"Иван\")\n    .AddItem(\"A1\", 2, 42.50m)\n    .AddItem(\"B7\", 1, 310m)\n    .WithDelivery(\"post\")\n    .Build();\n```\n\n* каждый метод билдера возвращает `this`, поэтому вызовы идут цепочкой (fluent interface);\n* `Build()` проверяет, что объект собран правильно, и создает **неизменяемый** результат;\n* в .NET так устроены `StringBuilder`, `WebApplication.CreateBuilder()`, `HostBuilder`.\n\n> **Частая ошибка новичка.** Отдавать из `Build()` объект, который хранит ссылку на внутренний список билдера.\n> Тогда после `Build()` можно добавить товар в билдер, и он \"появится\" в уже готовом заказе. Копируй данные.\n\n[[video:xzzpH21LRnc|Builder: Design Patterns in 5 minutes|levonog (англ.)|3:31]]\n\n## Проверь себя\n\nПочему у Singleton конструктор `private`, а не `public`?\n\n<details><summary>Ответ</summary>\n\nЧтобы никто, кроме самого класса, не мог создать второй экземпляр. Единственный путь получить объект это свойство `Instance`.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Refactoring.Guru: каталог паттернов",
+     "url": "https://refactoring.guru/ru/design-patterns/catalog"
+    },
+    {
+     "title": "METANIT: паттерны в C#",
+     "url": "https://metanit.com/sharp/patterns/"
+    },
+    {
+     "title": "Microsoft Learn: Lazy<T>",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/framework/performance/lazy-initialization"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m16-l2",
+   "title": "Strategy, Observer и Decorator",
+   "md": "## Strategy (стратегия)\n\n**Задача:** есть несколько способов сделать одно и то же (посчитать цену, доставку, сортировку), и способ нужно\nвыбирать или менять во время работы.\n\nПример из жизни: навигатор строит маршрут \"на машине\", \"пешком\" или \"на транспорте\". Навигатор один, а алгоритм\nмаршрута подставляется.\n\n```csharp\nvar calc = new PriceCalculator(new RegularPricing());\nConsole.WriteLine(calc.Calculate(items));\ncalc.SetStrategy(new BlackFridayPricing());   // поменяли поведение, не трогая PriceCalculator\nConsole.WriteLine(calc.Calculate(items));\n\npublic interface IPricingStrategy { decimal Apply(decimal subtotal, int itemCount); }\n\npublic class BlackFridayPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => subtotal * 0.7m;\n}\n```\n\nStrategy это прямое применение принципа Open/Closed из модуля 14: новая скидка это новый класс.\nДля совсем простых случаев стратегией может быть и делегат: `Func<decimal, decimal>`.\n\n[[video:EdH-wm2QtJk|Strategy: Design Patterns in 5 minutes|levonog (англ.)|2:36]]\n\n## Observer (наблюдатель)\n\n**Задача:** когда в одном объекте что-то меняется, нужно оповестить других, причем источник не должен знать,\nкто и зачем его слушает.\n\nТы уже знаешь встроенную в язык версию паттерна: **события** (модуль 15). Классическая реализация через интерфейс\nвыглядит так:\n\n```csharp\npublic interface IPriceObserver\n{\n    void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice);\n}\n\npublic class PriceTracker\n{\n    private readonly List<IPriceObserver> _observers = new();\n\n    public IDisposable Subscribe(IPriceObserver o)\n    {\n        _observers.Add(o);\n        return new Unsubscriber(() => _observers.Remove(o));   // отписка через Dispose\n    }\n    // SetPrice(...) меняет цену и вызывает OnPriceChanged у всех наблюдателей\n}\n```\n\nВозвращать `IDisposable` из `Subscribe` это стандартный прием .NET (так устроен `IObservable<T>`): отписаться можно\nчерез `using` или вызов `Dispose()`.\n\n[[video:8nICu7ZSPtE|Observer Design Pattern (C#)|Raw Coding (англ.)|8:07]]\n\n## Decorator (декоратор)\n\n**Задача:** добавить объекту поведение (логирование, кэш, проверку прав, упаковку), **не меняя** его класс и не\nплодя наследников на каждую комбинацию.\n\nПример из жизни: посылка. Коробку можно обернуть в подарочную упаковку, сверху застраховать, сверху пометить \"хрупкое\".\nКаждая \"обертка\" добавляет свое, и их можно комбинировать в любом порядке.\n\n```csharp\nIStockService service = new DbStockService();\nservice = new CachingStockService(service);      // обернули кэшем\nservice = new LoggingStockService(service, log); // обернули логированием\n\npublic class CachingStockService : IStockService\n{\n    private readonly IStockService _inner;\n    private readonly Dictionary<string, int> _cache = new();\n\n    public CachingStockService(IStockService inner) => _inner = inner;\n\n    public int GetQuantity(string sku)\n    {\n        if (!_cache.TryGetValue(sku, out var q))\n            _cache[sku] = q = _inner.GetQuantity(sku);   // в \"настоящий\" сервис идем только при промахе\n        return q;\n    }\n}\n```\n\nГлавное в декораторе: он **реализует тот же интерфейс**, что и оборачиваемый объект, и **получает его в конструкторе**.\nПоэтому снаружи нельзя отличить обернутый сервис от исходного.\n\nВ ASP.NET Core на этой идее построен конвейер middleware: каждый слой оборачивает следующий.\n\n[[video:iHqLN5QkqZk|Decorator: Design Patterns in 5 minutes|levonog (англ.)|3:35]]\n\n## Как узнать паттерн в коде\n\n| Видишь | Скорее всего |\n|---|---|\n| приватный конструктор и статическое `Instance` | Singleton |\n| метод `Create...`, который возвращает интерфейс | Factory |\n| цепочка `.WithX().WithY().Build()` | Builder |\n| интерфейс с одним методом \"алгоритма\" и `SetStrategy` | Strategy |\n| `Subscribe` / события / `On...Changed` | Observer |\n| класс реализует интерфейс и принимает его же в конструкторе | Decorator |\n\n> **Частая ошибка новичка.** Вставлять паттерны \"потому что так умнее\". Паттерн нужен, когда есть проблема, которую\n> он решает: несколько вариантов поведения, сложное создание, необходимость оповещать. Иначе это лишний код.\n\n## Проверь себя\n\nЧем Decorator отличается от наследования, если оба добавляют поведение?\n\n<details><summary>Ответ</summary>\n\nНаследование фиксирует комбинацию на этапе написания кода: для \"кэш + логирование\" нужен отдельный класс-наследник.\nДекораторы собираются во время работы программы в любом порядке и количестве, а исходный класс не меняется.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Refactoring.Guru: Стратегия",
+     "url": "https://refactoring.guru/ru/design-patterns/strategy"
+    },
+    {
+     "title": "Refactoring.Guru: Наблюдатель",
+     "url": "https://refactoring.guru/ru/design-patterns/observer"
+    },
+    {
+     "title": "Refactoring.Guru: Декоратор",
+     "url": "https://refactoring.guru/ru/design-patterns/decorator"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  }
+ ],
+ "problems": [
+  {
+   "id": "m16-singleton",
+   "title": "Singleton: настройки склада",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Переделай класс `AppSettings` в одиночку:\n\n* `public static AppSettings Instance` всегда возвращает один и тот же объект, созданный при первом обращении (используй `Lazy<T>`);\n* публичных конструкторов нет, класс `sealed`;\n* свойства `string WarehouseName` (по умолчанию `Главный склад`) и `int LowStockThreshold` (по умолчанию 5) можно менять;\n* статическое свойство `int CreatedCount` считает, сколько раз вызывался конструктор (должно быть 1).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "// TODO: сделай одиночку: закрытый конструктор, Lazy<T>, свойство Instance\npublic class AppSettings\n{\n    public static AppSettings Instance => new AppSettings();\n    public static int CreatedCount { get; private set; }\n\n    public AppSettings() => CreatedCount++;\n\n    public string WarehouseName { get; set; } = \"Главный склад\";\n    public int LowStockThreshold { get; set; } = 5;\n}\n",
+   "hints": [
+    "`private static readonly Lazy<AppSettings> _instance = new(() => new AppSettings());`",
+    "`Instance => _instance.Value`: `Value` создаст объект при первом обращении и дальше будет отдавать его же."
+   ],
+   "solution": "public sealed class AppSettings\n{\n    private static readonly Lazy<AppSettings> _instance = new(() => new AppSettings());\n\n    public static AppSettings Instance => _instance.Value;\n    public static int CreatedCount { get; private set; }\n\n    private AppSettings() => CreatedCount++;\n\n    public string WarehouseName { get; set; } = \"Главный склад\";\n    public int LowStockThreshold { get; set; } = 5;\n}\n",
+   "testsSource": "public class SingletonTests\n{\n    [Fact]\n    public void Один_и_тот_же_объект()\n    {\n        Assert.Same(AppSettings.Instance, AppSettings.Instance);\n    }\n\n    [Fact]\n    public void Нет_публичных_конструкторов()\n    {\n        Assert.Empty(typeof(AppSettings).GetConstructors());\n        Assert.True(typeof(AppSettings).IsSealed);\n    }\n\n    [Fact]\n    public void Создается_один_раз()\n    {\n        for (int i = 0; i < 10; i++) _ = AppSettings.Instance;\n        Assert.Equal(1, AppSettings.CreatedCount);\n    }\n\n    [Fact]\n    public void Изменения_видны_везде()\n    {\n        var a = AppSettings.Instance;\n        Assert.Equal(\"Главный склад\", a.WarehouseName);\n        a.LowStockThreshold = 7;\n        Assert.Equal(7, AppSettings.Instance.LowStockThreshold);\n        a.LowStockThreshold = 5;\n    }\n\n    [Fact]\n    public void Ленивое_создание()\n    {\n        var field = typeof(AppSettings).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)\n            .FirstOrDefault(f => f.FieldType == typeof(Lazy<AppSettings>));\n        Assert.NotNull(field);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Один и тот же объект",
+     "sample": false
+    },
+    {
+     "name": "Нет публичных конструкторов",
+     "sample": false
+    },
+    {
+     "name": "Создается один раз",
+     "sample": false
+    },
+    {
+     "name": "Изменения видны везде",
+     "sample": false
+    },
+    {
+     "name": "Ленивое создание",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-factory-method",
+   "title": "Factory Method: документы склада",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Склад печатает разные документы по номеру. Сделай:\n\n* интерфейс `IDocument` со свойством `string Title` и методом `string Render()`;\n* `Invoice(string number)`: `Title` = `Счет №<number>`, `Render()` = `СЧЕТ №<number>`;\n* `Waybill(string number)`: `Title` = `Накладная №<number>`, `Render()` = `НАКЛАДНАЯ №<number>`;\n* абстрактный `DocumentCreator` с абстрактным фабричным методом `IDocument Create(string number)` и обычным методом `string Print(string number)`, который создает документ и возвращает `Render()`;\n* наследники `InvoiceCreator` и `WaybillCreator`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IDocument\n{\n    string Title { get; }\n    string Render();\n}\n\npublic class Invoice : IDocument\n{\n    public Invoice(string number) { }\n    public string Title => throw new NotImplementedException();\n    public string Render() => throw new NotImplementedException();\n}\n\npublic class Waybill : IDocument\n{\n    public Waybill(string number) { }\n    public string Title => throw new NotImplementedException();\n    public string Render() => throw new NotImplementedException();\n}\n\npublic abstract class DocumentCreator\n{\n    // TODO: абстрактный фабричный метод Create и общий Print\n    public IDocument Create(string number) => throw new NotImplementedException();\n    public string Print(string number) => throw new NotImplementedException();\n}\n\npublic class InvoiceCreator : DocumentCreator { }\npublic class WaybillCreator : DocumentCreator { }\n",
+   "hints": [
+    "`Print` вызывает `Create`, не зная, какой будет документ: это решает наследник.",
+    "Тип результата `Create` это интерфейс `IDocument`, а не конкретный класс."
+   ],
+   "solution": "public interface IDocument\n{\n    string Title { get; }\n    string Render();\n}\n\npublic class Invoice : IDocument\n{\n    private readonly string _number;\n    public Invoice(string number) => _number = number;\n    public string Title => $\"Счет №{_number}\";\n    public string Render() => $\"СЧЕТ №{_number}\";\n}\n\npublic class Waybill : IDocument\n{\n    private readonly string _number;\n    public Waybill(string number) => _number = number;\n    public string Title => $\"Накладная №{_number}\";\n    public string Render() => $\"НАКЛАДНАЯ №{_number}\";\n}\n\npublic abstract class DocumentCreator\n{\n    public abstract IDocument Create(string number);\n    public string Print(string number) => Create(number).Render();\n}\n\npublic class InvoiceCreator : DocumentCreator\n{\n    public override IDocument Create(string number) => new Invoice(number);\n}\n\npublic class WaybillCreator : DocumentCreator\n{\n    public override IDocument Create(string number) => new Waybill(number);\n}\n",
+   "testsSource": "public class FactoryMethodTests\n{\n    [Fact]\n    public void Создатели_делают_нужный_документ()\n    {\n        Assert.IsType<Invoice>(new InvoiceCreator().Create(\"17\"));\n        Assert.IsType<Waybill>(new WaybillCreator().Create(\"3\"));\n    }\n\n    [Fact]\n    public void Документы()\n    {\n        IDocument inv = new Invoice(\"17\");\n        Assert.Equal(\"Счет №17\", inv.Title);\n        Assert.Equal(\"СЧЕТ №17\", inv.Render());\n        IDocument w = new Waybill(\"A-5\");\n        Assert.Equal(\"Накладная №A-5\", w.Title);\n        Assert.Equal(\"НАКЛАДНАЯ №A-5\", w.Render());\n    }\n\n    [Fact]\n    public void Общий_Print_работает_с_любым_создателем()\n    {\n        var creators = new DocumentCreator[] { new InvoiceCreator(), new WaybillCreator() };\n        Assert.Equal(new[] { \"СЧЕТ №9\", \"НАКЛАДНАЯ №9\" }, creators.Select(c => c.Print(\"9\")).ToArray());\n    }\n\n    [Fact]\n    public void Фабричный_метод_абстрактный()\n    {\n        Assert.True(typeof(DocumentCreator).IsAbstract);\n        Assert.True(typeof(DocumentCreator).GetMethod(\"Create\")!.IsAbstract);\n        Assert.Equal(typeof(IDocument), typeof(DocumentCreator).GetMethod(\"Create\")!.ReturnType);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Создатели делают нужный документ",
+     "sample": false
+    },
+    {
+     "name": "Документы",
+     "sample": false
+    },
+    {
+     "name": "Общий Print работает с любым создателем",
+     "sample": false
+    },
+    {
+     "name": "Фабричный метод абстрактный",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-delivery-factory",
+   "title": "Фабрика способов доставки",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сделай интерфейс `IDelivery` (свойство `string Name`, метод `decimal Cost(double weightKg)`) и три реализации:\n\n| Код | Name | Cost |\n|---|---|---|\n| `courier` | `Курьер` | 80 + 10 за кг |\n| `post` | `Почта` | 30 + 5 за кг, но не меньше 50 |\n| `pickup` | `Самовывоз` | 0 |\n\nСтатический класс `DeliveryFactory`:\n\n* `IDelivery Create(string code)` создает **новый** объект по коду (без учета регистра), для неизвестного кода бросает `ArgumentException`, в сообщении которого есть этот код;\n* `void Register(string code, Func<IDelivery> creator)` добавляет новый способ доставки без изменения фабрики;\n* `bool IsKnown(string code)`.\n\nКлассы реализаций назови как хочешь: тесты работают только через `IDelivery`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IDelivery\n{\n    string Name { get; }\n    decimal Cost(double weightKg);\n}\n\npublic static class DeliveryFactory\n{\n    public static IDelivery Create(string code) => throw new NotImplementedException();\n    public static void Register(string code, Func<IDelivery> creator) => throw new NotImplementedException();\n    public static bool IsKnown(string code) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Вместо `switch` удобно хранить словарь `код -> функция создания` (`Func<IDelivery>`). Тогда `Register` просто добавляет запись.",
+    "Словарь без учета регистра: `new Dictionary<string, Func<IDelivery>>(StringComparer.OrdinalIgnoreCase)`.",
+    "Хранить надо именно функции, а не готовые объекты: каждый `Create` должен возвращать новый экземпляр."
+   ],
+   "solution": "public interface IDelivery\n{\n    string Name { get; }\n    decimal Cost(double weightKg);\n}\n\npublic class CourierDelivery : IDelivery\n{\n    public string Name => \"Курьер\";\n    public decimal Cost(double weightKg) => 80m + 10m * (decimal)weightKg;\n}\n\npublic class PostDelivery : IDelivery\n{\n    public string Name => \"Почта\";\n    public decimal Cost(double weightKg) => Math.Max(50m, 30m + 5m * (decimal)weightKg);\n}\n\npublic class PickupDelivery : IDelivery\n{\n    public string Name => \"Самовывоз\";\n    public decimal Cost(double weightKg) => 0m;\n}\n\npublic static class DeliveryFactory\n{\n    private static readonly Dictionary<string, Func<IDelivery>> _creators = new(StringComparer.OrdinalIgnoreCase)\n    {\n        [\"courier\"] = () => new CourierDelivery(),\n        [\"post\"] = () => new PostDelivery(),\n        [\"pickup\"] = () => new PickupDelivery()\n    };\n\n    public static IDelivery Create(string code) =>\n        _creators.TryGetValue(code, out var create) ? create() : throw new ArgumentException($\"Неизвестный способ доставки: {code}\", nameof(code));\n\n    public static void Register(string code, Func<IDelivery> creator) => _creators[code] = creator;\n\n    public static bool IsKnown(string code) => _creators.ContainsKey(code);\n}\n",
+   "testsSource": "public class DeliveryFactoryTests\n{\n    class Drone : IDelivery\n    {\n        public string Name => \"Дрон\";\n        public decimal Cost(double weightKg) => 500m;\n    }\n\n    [Fact]\n    public void Стандартные_способы()\n    {\n        var c = DeliveryFactory.Create(\"courier\");\n        Assert.Equal(\"Курьер\", c.Name);\n        Assert.Equal(100m, c.Cost(2));\n        Assert.Equal(\"Почта\", DeliveryFactory.Create(\"post\").Name);\n        Assert.Equal(50m, DeliveryFactory.Create(\"post\").Cost(1));\n        Assert.Equal(80m, DeliveryFactory.Create(\"post\").Cost(10));\n        Assert.Equal(0m, DeliveryFactory.Create(\"pickup\").Cost(100));\n    }\n\n    [Fact]\n    public void Регистр_не_важен()\n    {\n        Assert.Equal(\"Курьер\", DeliveryFactory.Create(\"CoUrIeR\").Name);\n        Assert.True(DeliveryFactory.IsKnown(\"POST\"));\n    }\n\n    [Fact]\n    public void Каждый_раз_новый_объект()\n    {\n        Assert.NotSame(DeliveryFactory.Create(\"courier\"), DeliveryFactory.Create(\"courier\"));\n    }\n\n    [Fact]\n    public void Неизвестный_код()\n    {\n        var ex = Assert.Throws<ArgumentException>(() => DeliveryFactory.Create(\"teleport\"));\n        Assert.Contains(\"teleport\", ex.Message);\n        Assert.False(DeliveryFactory.IsKnown(\"teleport\"));\n    }\n\n    [Fact]\n    public void Новый_способ_без_изменения_фабрики()\n    {\n        Assert.False(DeliveryFactory.IsKnown(\"drone\"));\n        DeliveryFactory.Register(\"drone\", () => new Drone());\n        Assert.True(DeliveryFactory.IsKnown(\"drone\"));\n        Assert.Equal(\"Дрон\", DeliveryFactory.Create(\"Drone\").Name);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Стандартные способы",
+     "sample": false
+    },
+    {
+     "name": "Регистр не важен",
+     "sample": false
+    },
+    {
+     "name": "Каждый раз новый объект",
+     "sample": false
+    },
+    {
+     "name": "Неизвестный код",
+     "sample": false
+    },
+    {
+     "name": "Новый способ без изменения фабрики",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-builder",
+   "title": "Builder: сборка заказа",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сделай неизменяемый заказ и билдер для него.\n\n`Order`: свойства `Customer`, `Items` (`IReadOnlyList<OrderItem>`), `Delivery` (по умолчанию `pickup`), `Comment` (может быть `null`) и `decimal Total` (сумма цена × количество). У `Order` нет публичных конструкторов и публичных сеттеров. `OrderItem` это `record OrderItem(string Sku, int Qty, decimal Price)`.\n\n`OrderBuilder` с методами, которые возвращают сам билдер:\n\n* `ForCustomer(string name)`, `WithDelivery(string code)`, `WithComment(string text)`;\n* `AddItem(string sku, int qty, decimal price)`: если `qty <= 0`, сразу бросает `ArgumentOutOfRangeException`. Повторный артикул увеличивает количество существующей строки (цена остается первой);\n* `Order Build()`: без клиента или без товаров бросает `InvalidOperationException`. Изменения билдера после `Build()` не должны менять уже собранный заказ.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public record OrderItem(string Sku, int Qty, decimal Price);\n\n// TODO: сделай заказ неизменяемым, а создание перенеси в OrderBuilder\npublic class Order\n{\n    public string Customer { get; set; } = \"\";\n    public List<OrderItem> Items { get; set; } = new();\n    public string Delivery { get; set; } = \"pickup\";\n    public string? Comment { get; set; }\n    public decimal Total => Items.Sum(i => i.Price * i.Qty);\n}\n\npublic class OrderBuilder\n{\n    public OrderBuilder ForCustomer(string name) => throw new NotImplementedException();\n    public OrderBuilder WithDelivery(string code) => throw new NotImplementedException();\n    public OrderBuilder WithComment(string text) => throw new NotImplementedException();\n    public OrderBuilder AddItem(string sku, int qty, decimal price) => throw new NotImplementedException();\n    public Order Build() => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Конструктор `Order` сделай `internal`: билдер в том же проекте его видит, а \"публичным\" он не считается.",
+    "Чтобы готовый заказ не менялся вместе с билдером, передавай в него копию: `_items.ToList()`.",
+    "Каждый метод билдера заканчивается `return this;`."
+   ],
+   "solution": "public record OrderItem(string Sku, int Qty, decimal Price);\n\npublic class Order\n{\n    internal Order(string customer, IReadOnlyList<OrderItem> items, string delivery, string? comment)\n    {\n        Customer = customer;\n        Items = items;\n        Delivery = delivery;\n        Comment = comment;\n    }\n\n    public string Customer { get; }\n    public IReadOnlyList<OrderItem> Items { get; }\n    public string Delivery { get; }\n    public string? Comment { get; }\n    public decimal Total => Items.Sum(i => i.Price * i.Qty);\n}\n\npublic class OrderBuilder\n{\n    private string? _customer;\n    private string _delivery = \"pickup\";\n    private string? _comment;\n    private readonly List<OrderItem> _items = new();\n\n    public OrderBuilder ForCustomer(string name) { _customer = name; return this; }\n    public OrderBuilder WithDelivery(string code) { _delivery = code; return this; }\n    public OrderBuilder WithComment(string text) { _comment = text; return this; }\n\n    public OrderBuilder AddItem(string sku, int qty, decimal price)\n    {\n        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty));\n        int i = _items.FindIndex(x => x.Sku == sku);\n        if (i >= 0) _items[i] = _items[i] with { Qty = _items[i].Qty + qty };\n        else _items.Add(new OrderItem(sku, qty, price));\n        return this;\n    }\n\n    public Order Build()\n    {\n        if (string.IsNullOrWhiteSpace(_customer)) throw new InvalidOperationException(\"Не указан клиент\");\n        if (_items.Count == 0) throw new InvalidOperationException(\"В заказе нет товаров\");\n        return new Order(_customer, _items.ToList(), _delivery, _comment);   // копия списка\n    }\n}\n",
+   "testsSource": "public class BuilderTests\n{\n    [Fact]\n    public void Сборка_цепочкой()\n    {\n        var order = new OrderBuilder()\n            .ForCustomer(\"Иван\")\n            .AddItem(\"A1\", 2, 42.50m)\n            .AddItem(\"B7\", 1, 310m)\n            .WithDelivery(\"post\")\n            .WithComment(\"позвонить заранее\")\n            .Build();\n        Assert.Equal(\"Иван\", order.Customer);\n        Assert.Equal(2, order.Items.Count);\n        Assert.Equal(\"post\", order.Delivery);\n        Assert.Equal(\"позвонить заранее\", order.Comment);\n        Assert.Equal(395m, order.Total);\n    }\n\n    [Fact]\n    public void Значения_по_умолчанию()\n    {\n        var order = new OrderBuilder().ForCustomer(\"Оля\").AddItem(\"X\", 1, 10m).Build();\n        Assert.Equal(\"pickup\", order.Delivery);\n        Assert.Null(order.Comment);\n    }\n\n    [Fact]\n    public void Повторный_артикул()\n    {\n        var order = new OrderBuilder().ForCustomer(\"Оля\").AddItem(\"A1\", 2, 40m).AddItem(\"A1\", 3, 99m).Build();\n        var item = Assert.Single(order.Items);\n        Assert.Equal(new OrderItem(\"A1\", 5, 40m), item);\n    }\n\n    [Fact]\n    public void Проверки()\n    {\n        Assert.Throws<InvalidOperationException>(() => new OrderBuilder().AddItem(\"A1\", 1, 1m).Build());\n        Assert.Throws<InvalidOperationException>(() => new OrderBuilder().ForCustomer(\"Иван\").Build());\n        Assert.Throws<ArgumentOutOfRangeException>(() => new OrderBuilder().AddItem(\"A1\", 0, 1m));\n    }\n\n    [Fact]\n    public void Заказ_не_меняется_после_Build()\n    {\n        var b = new OrderBuilder().ForCustomer(\"Иван\").AddItem(\"A1\", 1, 10m);\n        var first = b.Build();\n        b.AddItem(\"B2\", 1, 5m).AddItem(\"A1\", 4, 10m);\n        Assert.Single(first.Items);\n        Assert.Equal(1, first.Items[0].Qty);\n        Assert.Equal(10m, first.Total);\n        Assert.Equal(55m, b.Build().Total);\n    }\n\n    [Fact]\n    public void Order_неизменяемый()\n    {\n        Assert.Empty(typeof(Order).GetConstructors());\n        Assert.All(typeof(Order).GetProperties(), p => Assert.False(p.SetMethod?.IsPublic ?? false));\n    }\n\n    [Fact]\n    public void Методы_возвращают_билдер()\n    {\n        var b = new OrderBuilder();\n        Assert.Same(b, b.ForCustomer(\"Иван\"));\n        Assert.Same(b, b.WithDelivery(\"courier\"));\n        Assert.Same(b, b.AddItem(\"A\", 1, 1m));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Сборка цепочкой",
+     "sample": false
+    },
+    {
+     "name": "Значения по умолчанию",
+     "sample": false
+    },
+    {
+     "name": "Повторный артикул",
+     "sample": false
+    },
+    {
+     "name": "Проверки",
+     "sample": false
+    },
+    {
+     "name": "Заказ не меняется после Build",
+     "sample": false
+    },
+    {
+     "name": "Order неизменяемый",
+     "sample": false
+    },
+    {
+     "name": "Методы возвращают билдер",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-strategy",
+   "title": "Strategy: способы расчета цены",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Сделай интерфейс стратегии `IPricingStrategy` с методом `decimal Apply(decimal subtotal, int itemCount)` и три реализации:\n\n* `RegularPricing`: цена без изменений;\n* `WholesalePricing`: от 10 штук в заказе скидка 10%;\n* `BlackFridayPricing`: скидка 30%.\n\n`PriceCalculator(IPricingStrategy strategy)` с методами `void SetStrategy(IPricingStrategy strategy)` и `decimal Calculate(IEnumerable<(decimal Price, int Qty)> items)`: считает подытог и количество штук, применяет текущую стратегию и округляет до копеек.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IPricingStrategy\n{\n    decimal Apply(decimal subtotal, int itemCount);\n}\n\n// БЫЛО: режим выбирается строкой, и для новой акции нужно править метод\npublic class PriceCalculator\n{\n    private string _mode = \"regular\";\n\n    public PriceCalculator(IPricingStrategy strategy) { }\n\n    public void SetStrategy(IPricingStrategy strategy) => throw new NotImplementedException();\n\n    public decimal Calculate(IEnumerable<(decimal Price, int Qty)> items)\n    {\n        decimal subtotal = items.Sum(i => i.Price * i.Qty);\n        return _mode switch\n        {\n            \"blackfriday\" => Math.Round(subtotal * 0.7m, 2),\n            _ => subtotal\n        };\n    }\n}\n\npublic class RegularPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => throw new NotImplementedException();\n}\n\npublic class WholesalePricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => throw new NotImplementedException();\n}\n\npublic class BlackFridayPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "`PriceCalculator` хранит стратегию в поле и вызывает `_strategy.Apply(...)`, ничего не зная о конкретной скидке.",
+    "`items` может быть ленивой последовательностью: если считаешь две суммы, сначала сделай `ToList()`."
+   ],
+   "solution": "public interface IPricingStrategy\n{\n    decimal Apply(decimal subtotal, int itemCount);\n}\n\npublic class RegularPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => subtotal;\n}\n\npublic class WholesalePricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => itemCount >= 10 ? subtotal * 0.9m : subtotal;\n}\n\npublic class BlackFridayPricing : IPricingStrategy\n{\n    public decimal Apply(decimal subtotal, int itemCount) => subtotal * 0.7m;\n}\n\npublic class PriceCalculator\n{\n    private IPricingStrategy _strategy;\n\n    public PriceCalculator(IPricingStrategy strategy) => _strategy = strategy;\n\n    public void SetStrategy(IPricingStrategy strategy) => _strategy = strategy;\n\n    public decimal Calculate(IEnumerable<(decimal Price, int Qty)> items)\n    {\n        var list = items.ToList();\n        decimal subtotal = list.Sum(i => i.Price * i.Qty);\n        int count = list.Sum(i => i.Qty);\n        return Math.Round(_strategy.Apply(subtotal, count), 2);\n    }\n}\n",
+   "testsSource": "public class StrategyTests\n{\n    static readonly (decimal Price, int Qty)[] Small = { (100m, 2), (50.5m, 1) };            // 250.50, 3 шт.\n    static readonly (decimal Price, int Qty)[] Big = { (10m, 8), (33.33m, 3) };             // 179.99, 11 шт.\n\n    class MinusFifty : IPricingStrategy\n    {\n        public decimal Apply(decimal subtotal, int itemCount) => subtotal - 50m;\n    }\n\n    [Fact]\n    public void Обычная()\n    {\n        Assert.Equal(250.50m, new PriceCalculator(new RegularPricing()).Calculate(Small));\n    }\n\n    [Fact]\n    public void Опт_только_от_10_штук()\n    {\n        var calc = new PriceCalculator(new WholesalePricing());\n        Assert.Equal(250.50m, calc.Calculate(Small));\n        Assert.Equal(161.99m, calc.Calculate(Big));\n    }\n\n    [Fact]\n    public void Черная_пятница()\n    {\n        Assert.Equal(175.35m, new PriceCalculator(new BlackFridayPricing()).Calculate(Small));\n    }\n\n    [Fact]\n    public void Смена_стратегии_на_лету()\n    {\n        var calc = new PriceCalculator(new RegularPricing());\n        Assert.Equal(179.99m, calc.Calculate(Big));\n        calc.SetStrategy(new BlackFridayPricing());\n        Assert.Equal(125.99m, calc.Calculate(Big));\n    }\n\n    [Fact]\n    public void Любая_новая_стратегия()\n    {\n        Assert.Equal(200.50m, new PriceCalculator(new MinusFifty()).Calculate(Small));\n    }\n\n    [Fact]\n    public void Стратегии_это_один_интерфейс()\n    {\n        Assert.True(typeof(IPricingStrategy).IsInterface);\n        foreach (var t in new[] { typeof(RegularPricing), typeof(WholesalePricing), typeof(BlackFridayPricing) })\n            Assert.True(typeof(IPricingStrategy).IsAssignableFrom(t));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Обычная",
+     "sample": false
+    },
+    {
+     "name": "Опт только от 10 штук",
+     "sample": false
+    },
+    {
+     "name": "Черная пятница",
+     "sample": false
+    },
+    {
+     "name": "Смена стратегии на лету",
+     "sample": false
+    },
+    {
+     "name": "Любая новая стратегия",
+     "sample": false
+    },
+    {
+     "name": "Стратегии это один интерфейс",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-observer",
+   "title": "Observer: слежение за ценами",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сделай классический наблюдатель:\n\n* `IPriceObserver` с методом `void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice)`;\n* `PriceTracker`: `IDisposable Subscribe(IPriceObserver observer)` и `void SetPrice(string sku, decimal price)`. Наблюдатели оповещаются в порядке подписки, только если у товара **уже была** цена и она **изменилась**. Повторная подписка того же наблюдателя ничего не меняет. `Dispose()` у результата `Subscribe` отписывает (повторный вызов безопасен);\n* `PriceDropAlert(decimal percent) : IPriceObserver` со свойством `List<string> Messages`: при снижении цены не меньше чем на `percent` процентов добавляет `<sku> подешевел на <p>%: <old> -> <new>` (`p` целое после округления, цены с двумя знаками).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IPriceObserver\n{\n    void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice);\n}\n\npublic class PriceTracker\n{\n    public IDisposable Subscribe(IPriceObserver observer) => throw new NotImplementedException();\n    public void SetPrice(string sku, decimal price) => throw new NotImplementedException();\n}\n\npublic class PriceDropAlert : IPriceObserver\n{\n    public PriceDropAlert(decimal percent) { }\n    public List<string> Messages { get; } = new();\n    public void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "`Subscribe` возвращает маленький объект-\"отписчик\": он помнит, кого и откуда удалить, и делает это в `Dispose`.",
+    "Чтобы повторный `Dispose` был безопасным, после первого вызова обнули сохраненное действие.",
+    "Перебирай копию списка (`_observers.ToList()`): так наблюдатель сможет отписаться прямо внутри оповещения."
+   ],
+   "solution": "public interface IPriceObserver\n{\n    void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice);\n}\n\npublic class PriceTracker\n{\n    private readonly List<IPriceObserver> _observers = new();\n    private readonly Dictionary<string, decimal> _prices = new();\n\n    public IDisposable Subscribe(IPriceObserver observer)\n    {\n        if (!_observers.Contains(observer)) _observers.Add(observer);\n        return new Unsubscriber(() => _observers.Remove(observer));\n    }\n\n    public void SetPrice(string sku, decimal price)\n    {\n        bool had = _prices.TryGetValue(sku, out var old);\n        _prices[sku] = price;\n        if (!had || old == price) return;\n        foreach (var o in _observers.ToList()) o.OnPriceChanged(sku, old, price);\n    }\n\n    private sealed class Unsubscriber : IDisposable\n    {\n        private Action? _unsubscribe;\n        public Unsubscriber(Action unsubscribe) => _unsubscribe = unsubscribe;\n        public void Dispose()\n        {\n            _unsubscribe?.Invoke();\n            _unsubscribe = null;\n        }\n    }\n}\n\npublic class PriceDropAlert : IPriceObserver\n{\n    private readonly decimal _percent;\n    public PriceDropAlert(decimal percent) => _percent = percent;\n    public List<string> Messages { get; } = new();\n\n    public void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice)\n    {\n        if (newPrice >= oldPrice) return;\n        decimal drop = (oldPrice - newPrice) / oldPrice * 100m;\n        if (drop >= _percent) Messages.Add($\"{sku} подешевел на {Math.Round(drop):0}%: {oldPrice:F2} -> {newPrice:F2}\");\n    }\n}\n",
+   "testsSource": "public class ObserverTests\n{\n    class Recorder : IPriceObserver\n    {\n        public List<string> Log { get; } = new();\n        public string Name { get; }\n        public Recorder(string name = \"r\") => Name = name;\n        public void OnPriceChanged(string sku, decimal oldPrice, decimal newPrice) => Log.Add($\"{Name}:{sku}:{oldPrice}->{newPrice}\");\n    }\n\n    [Fact]\n    public void Первая_цена_и_без_изменений_не_оповещают()\n    {\n        var t = new PriceTracker();\n        var r = new Recorder();\n        t.Subscribe(r);\n        t.SetPrice(\"A1\", 100m);\n        t.SetPrice(\"A1\", 100m);\n        Assert.Empty(r.Log);\n        t.SetPrice(\"A1\", 90m);\n        Assert.Equal(new[] { \"r:A1:100->90\" }, r.Log);\n    }\n\n    [Fact]\n    public void Порядок_подписки()\n    {\n        var t = new PriceTracker();\n        var shared = new List<string>();\n        var a = new Recorder(\"a\");\n        var b = new Recorder(\"b\");\n        t.Subscribe(a);\n        t.Subscribe(b);\n        t.Subscribe(a);\n        t.SetPrice(\"X\", 1m);\n        t.SetPrice(\"X\", 2m);\n        Assert.Single(a.Log);\n        Assert.Single(b.Log);\n    }\n\n    [Fact]\n    public void Отписка_через_Dispose()\n    {\n        var t = new PriceTracker();\n        var r = new Recorder();\n        var sub = t.Subscribe(r);\n        t.SetPrice(\"A1\", 10m);\n        t.SetPrice(\"A1\", 20m);\n        sub.Dispose();\n        sub.Dispose();\n        t.SetPrice(\"A1\", 30m);\n        Assert.Single(r.Log);\n    }\n\n    [Fact]\n    public void Отписка_одного_не_трогает_других()\n    {\n        var t = new PriceTracker();\n        var a = new Recorder(\"a\");\n        var b = new Recorder(\"b\");\n        var sa = t.Subscribe(a);\n        t.Subscribe(b);\n        t.SetPrice(\"Z\", 1m);\n        sa.Dispose();\n        t.SetPrice(\"Z\", 3m);\n        Assert.Empty(a.Log);\n        Assert.Single(b.Log);\n    }\n\n    [Fact]\n    public void Оповещение_о_скидке()\n    {\n        var t = new PriceTracker();\n        var alert = new PriceDropAlert(20m);\n        t.Subscribe(alert);\n        t.SetPrice(\"A1\", 100m);\n        t.SetPrice(\"A1\", 85m);      // -15%: мало\n        t.SetPrice(\"A1\", 60m);      // -29.4%\n        t.SetPrice(\"A1\", 70m);      // подорожал\n        t.SetPrice(\"B2\", 50m);\n        t.SetPrice(\"B2\", 40m);      // ровно -20%\n        Assert.Equal(new[] { \"A1 подешевел на 29%: 85.00 -> 60.00\", \"B2 подешевел на 20%: 50.00 -> 40.00\" }, alert.Messages);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Первая цена и без изменений не оповещают",
+     "sample": false
+    },
+    {
+     "name": "Порядок подписки",
+     "sample": false
+    },
+    {
+     "name": "Отписка через Dispose",
+     "sample": false
+    },
+    {
+     "name": "Отписка одного не трогает других",
+     "sample": false
+    },
+    {
+     "name": "Оповещение о скидке",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-caching-decorator",
+   "title": "Decorator: кэш и логирование",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Есть интерфейс `IStockService { int GetQuantity(string sku); }`. Запрос в настоящий сервис медленный, поэтому сделай два декоратора, которые можно надевать друг на друга:\n\n* `CachingStockService(IStockService inner)`: запоминает ответ для каждого артикула и ходит в `inner` только при промахе; метод `void Invalidate(string sku)` сбрасывает кэш артикула;\n* `LoggingStockService(IStockService inner, List<string> log)`: перед запросом пишет в `log` `запрос <sku>`, после ответа `ответ <sku>: <q>`.\n\nОба реализуют `IStockService` и получают оборачиваемый сервис в конструкторе.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IStockService\n{\n    int GetQuantity(string sku);\n}\n\npublic class CachingStockService : IStockService\n{\n    public CachingStockService(IStockService inner) { }\n    public int GetQuantity(string sku) => throw new NotImplementedException();\n    public void Invalidate(string sku) => throw new NotImplementedException();\n}\n\npublic class LoggingStockService : IStockService\n{\n    public LoggingStockService(IStockService inner, List<string> log) { }\n    public int GetQuantity(string sku) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Декоратор хранит `inner` в поле и в своем методе в какой-то момент вызывает `_inner.GetQuantity(sku)`.",
+    "Для кэша подойдет `Dictionary<string, int>`. Обрати внимание: 0 тоже нормальный ответ, его тоже надо кэшировать."
+   ],
+   "solution": "public interface IStockService\n{\n    int GetQuantity(string sku);\n}\n\npublic class CachingStockService : IStockService\n{\n    private readonly IStockService _inner;\n    private readonly Dictionary<string, int> _cache = new();\n\n    public CachingStockService(IStockService inner) => _inner = inner;\n\n    public int GetQuantity(string sku)\n    {\n        if (!_cache.TryGetValue(sku, out var q))\n        {\n            q = _inner.GetQuantity(sku);\n            _cache[sku] = q;\n        }\n        return q;\n    }\n\n    public void Invalidate(string sku) => _cache.Remove(sku);\n}\n\npublic class LoggingStockService : IStockService\n{\n    private readonly IStockService _inner;\n    private readonly List<string> _log;\n\n    public LoggingStockService(IStockService inner, List<string> log)\n    {\n        _inner = inner;\n        _log = log;\n    }\n\n    public int GetQuantity(string sku)\n    {\n        _log.Add($\"запрос {sku}\");\n        int q = _inner.GetQuantity(sku);\n        _log.Add($\"ответ {sku}: {q}\");\n        return q;\n    }\n}\n",
+   "testsSource": "public class DecoratorTests\n{\n    class SlowService : IStockService\n    {\n        public int Calls;\n        public Dictionary<string, int> Data { get; } = new() { [\"A1\"] = 10, [\"B2\"] = 0 };\n        public int GetQuantity(string sku) { Calls++; return Data.GetValueOrDefault(sku); }\n    }\n\n    [Fact]\n    public void Кэш_ходит_в_сервис_один_раз()\n    {\n        var slow = new SlowService();\n        IStockService s = new CachingStockService(slow);\n        Assert.Equal(10, s.GetQuantity(\"A1\"));\n        Assert.Equal(10, s.GetQuantity(\"A1\"));\n        Assert.Equal(0, s.GetQuantity(\"B2\"));\n        Assert.Equal(0, s.GetQuantity(\"B2\"));\n        Assert.Equal(2, slow.Calls);\n    }\n\n    [Fact]\n    public void Сброс_кэша()\n    {\n        var slow = new SlowService();\n        var s = new CachingStockService(slow);\n        s.GetQuantity(\"A1\");\n        slow.Data[\"A1\"] = 3;\n        Assert.Equal(10, s.GetQuantity(\"A1\"));\n        s.Invalidate(\"A1\");\n        Assert.Equal(3, s.GetQuantity(\"A1\"));\n    }\n\n    [Fact]\n    public void Логирование()\n    {\n        var log = new List<string>();\n        IStockService s = new LoggingStockService(new SlowService(), log);\n        s.GetQuantity(\"A1\");\n        Assert.Equal(new[] { \"запрос A1\", \"ответ A1: 10\" }, log);\n    }\n\n    [Fact]\n    public void Декораторы_складываются()\n    {\n        var slow = new SlowService();\n        var log = new List<string>();\n        IStockService s = new LoggingStockService(new CachingStockService(slow), log);\n        s.GetQuantity(\"A1\");\n        s.GetQuantity(\"A1\");\n        Assert.Equal(4, log.Count);\n        Assert.Equal(1, slow.Calls);\n    }\n\n    [Fact]\n    public void Это_декораторы()\n    {\n        foreach (var t in new[] { typeof(CachingStockService), typeof(LoggingStockService) })\n        {\n            Assert.True(typeof(IStockService).IsAssignableFrom(t));\n            var ctor = Assert.Single(t.GetConstructors());\n            Assert.Equal(typeof(IStockService), ctor.GetParameters()[0].ParameterType);\n        }\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Кэш ходит в сервис один раз",
+     "sample": false
+    },
+    {
+     "name": "Сброс кэша",
+     "sample": false
+    },
+    {
+     "name": "Логирование",
+     "sample": false
+    },
+    {
+     "name": "Декораторы складываются",
+     "sample": false
+    },
+    {
+     "name": "Это декораторы",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-packaging",
+   "title": "Decorator: упаковка посылки",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Посылку можно упаковывать слоями в любом порядке. Интерфейс `IPackage` со свойствами `decimal Cost` и `string Description`:\n\n* `BasicBox(decimal cost)`: описание `Коробка`;\n* `GiftWrap(IPackage inner)`: +50, к описанию добавляется `, подарочная упаковка`;\n* `Fragile(IPackage inner)`: +30, `, хрупкое`;\n* `Insurance(IPackage inner, decimal declaredValue)`: + 2% от объявленной стоимости, `, страховка <value>` (value с двумя знаками).\n\nДекораторы можно надевать несколько раз и в любом порядке.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IPackage\n{\n    decimal Cost { get; }\n    string Description { get; }\n}\n\npublic class BasicBox : IPackage\n{\n    public BasicBox(decimal cost) { }\n    public decimal Cost => throw new NotImplementedException();\n    public string Description => throw new NotImplementedException();\n}\n\n// TODO: GiftWrap, Fragile, Insurance\npublic class GiftWrap : IPackage\n{\n    public GiftWrap(IPackage inner) { }\n    public decimal Cost => throw new NotImplementedException();\n    public string Description => throw new NotImplementedException();\n}\n\npublic class Fragile : IPackage\n{\n    public Fragile(IPackage inner) { }\n    public decimal Cost => throw new NotImplementedException();\n    public string Description => throw new NotImplementedException();\n}\n\npublic class Insurance : IPackage\n{\n    public Insurance(IPackage inner, decimal declaredValue) { }\n    public decimal Cost => throw new NotImplementedException();\n    public string Description => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Каждый слой берет стоимость и описание у `inner` и добавляет свое.",
+    "Общий код слоев (поле `inner` и конструктор) удобно вынести в абстрактный базовый `PackageDecorator`."
+   ],
+   "solution": "public interface IPackage\n{\n    decimal Cost { get; }\n    string Description { get; }\n}\n\npublic class BasicBox : IPackage\n{\n    public BasicBox(decimal cost) => Cost = cost;\n    public decimal Cost { get; }\n    public string Description => \"Коробка\";\n}\n\npublic abstract class PackageDecorator : IPackage\n{\n    protected readonly IPackage Inner;\n    protected PackageDecorator(IPackage inner) => Inner = inner;\n    public abstract decimal Cost { get; }\n    public abstract string Description { get; }\n}\n\npublic class GiftWrap : PackageDecorator\n{\n    public GiftWrap(IPackage inner) : base(inner) { }\n    public override decimal Cost => Inner.Cost + 50m;\n    public override string Description => Inner.Description + \", подарочная упаковка\";\n}\n\npublic class Fragile : PackageDecorator\n{\n    public Fragile(IPackage inner) : base(inner) { }\n    public override decimal Cost => Inner.Cost + 30m;\n    public override string Description => Inner.Description + \", хрупкое\";\n}\n\npublic class Insurance : PackageDecorator\n{\n    private readonly decimal _value;\n    public Insurance(IPackage inner, decimal declaredValue) : base(inner) => _value = declaredValue;\n    public override decimal Cost => Inner.Cost + _value * 0.02m;\n    public override string Description => Inner.Description + $\", страховка {_value:F2}\";\n}\n",
+   "testsSource": "public class PackagingTests\n{\n    [Fact]\n    public void Просто_коробка()\n    {\n        IPackage p = new BasicBox(20m);\n        Assert.Equal(20m, p.Cost);\n        Assert.Equal(\"Коробка\", p.Description);\n    }\n\n    [Fact]\n    public void Слои()\n    {\n        IPackage p = new Insurance(new Fragile(new GiftWrap(new BasicBox(20m))), 1500m);\n        Assert.Equal(130m, p.Cost);\n        Assert.Equal(\"Коробка, подарочная упаковка, хрупкое, страховка 1500.00\", p.Description);\n    }\n\n    [Fact]\n    public void Другой_порядок_и_повтор()\n    {\n        IPackage p = new GiftWrap(new GiftWrap(new Fragile(new BasicBox(10m))));\n        Assert.Equal(140m, p.Cost);\n        Assert.Equal(\"Коробка, хрупкое, подарочная упаковка, подарочная упаковка\", p.Description);\n    }\n\n    [Fact]\n    public void Все_это_IPackage()\n    {\n        foreach (var t in new[] { typeof(BasicBox), typeof(GiftWrap), typeof(Fragile), typeof(Insurance) })\n            Assert.True(typeof(IPackage).IsAssignableFrom(t));\n        Assert.Equal(typeof(IPackage), typeof(GiftWrap).GetConstructors()[0].GetParameters()[0].ParameterType);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Просто коробка",
+     "sample": false
+    },
+    {
+     "name": "Слои",
+     "sample": false
+    },
+    {
+     "name": "Другой порядок и повтор",
+     "sample": false
+    },
+    {
+     "name": "Все это IPackage",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m16-order-service",
+   "title": "Все вместе: фабрика, стратегия и наблюдатель",
+   "difficulty": 3,
+   "kind": "xunit",
+   "statement": "Собери сервис заказов из трех паттернов.\n\n* `record Item(string Sku, decimal Price, int Qty)` и `record Receipt(int Number, decimal Subtotal, decimal Total, string Strategy)`;\n* стратегия `IPricingStrategy` со свойством `string Name` и методом `decimal Apply(decimal subtotal)`;\n* фабрика `StrategyFactory.Create(string code)`: `regular` (Name `regular`, без скидки), `vip` (Name `vip`, -15%), `sale` (Name `sale`, -25%, но итог не меньше 100, если подытог был не меньше 100). Неизвестный код дает `ArgumentException`;\n* наблюдатель `IOrderObserver { void OnOrderPlaced(Receipt receipt); }`;\n* `OrderService(IPricingStrategy strategy)` с методами `void Subscribe(IOrderObserver o)`, `void UseStrategy(IPricingStrategy s)` и `Receipt Place(IEnumerable<Item> items)`.\n\n`Place`: пустой заказ дает `ArgumentException`. Номера чеков 1, 2, 3... для каждого сервиса свои. `Total` это результат стратегии, округленный до копеек, `Strategy` это ее `Name`. После создания чека оповестить всех наблюдателей.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public record Item(string Sku, decimal Price, int Qty);\npublic record Receipt(int Number, decimal Subtotal, decimal Total, string Strategy);\n\npublic interface IPricingStrategy\n{\n    string Name { get; }\n    decimal Apply(decimal subtotal);\n}\n\npublic interface IOrderObserver\n{\n    void OnOrderPlaced(Receipt receipt);\n}\n\npublic static class StrategyFactory\n{\n    public static IPricingStrategy Create(string code) => throw new NotImplementedException();\n}\n\npublic class OrderService\n{\n    public OrderService(IPricingStrategy strategy) { }\n    public void Subscribe(IOrderObserver o) => throw new NotImplementedException();\n    public void UseStrategy(IPricingStrategy s) => throw new NotImplementedException();\n    public Receipt Place(IEnumerable<Item> items) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Начни со стратегий и фабрики, у них отдельные тесты.",
+    "Номер чека это поле сервиса, которое увеличивается перед созданием чека: `++_number`.",
+    "Проверку на пустой заказ делай до увеличения номера и до оповещения."
+   ],
+   "solution": "public record Item(string Sku, decimal Price, int Qty);\npublic record Receipt(int Number, decimal Subtotal, decimal Total, string Strategy);\n\npublic interface IPricingStrategy\n{\n    string Name { get; }\n    decimal Apply(decimal subtotal);\n}\n\npublic class RegularPricing : IPricingStrategy\n{\n    public string Name => \"regular\";\n    public decimal Apply(decimal subtotal) => subtotal;\n}\n\npublic class VipPricing : IPricingStrategy\n{\n    public string Name => \"vip\";\n    public decimal Apply(decimal subtotal) => subtotal * 0.85m;\n}\n\npublic class SalePricing : IPricingStrategy\n{\n    public string Name => \"sale\";\n    public decimal Apply(decimal subtotal) => subtotal >= 100m ? Math.Max(100m, subtotal * 0.75m) : subtotal * 0.75m;\n}\n\npublic static class StrategyFactory\n{\n    public static IPricingStrategy Create(string code) => code switch\n    {\n        \"regular\" => new RegularPricing(),\n        \"vip\" => new VipPricing(),\n        \"sale\" => new SalePricing(),\n        _ => throw new ArgumentException($\"Неизвестная стратегия: {code}\", nameof(code))\n    };\n}\n\npublic interface IOrderObserver\n{\n    void OnOrderPlaced(Receipt receipt);\n}\n\npublic class OrderService\n{\n    private IPricingStrategy _strategy;\n    private readonly List<IOrderObserver> _observers = new();\n    private int _number;\n\n    public OrderService(IPricingStrategy strategy) => _strategy = strategy;\n\n    public void Subscribe(IOrderObserver o) => _observers.Add(o);\n    public void UseStrategy(IPricingStrategy s) => _strategy = s;\n\n    public Receipt Place(IEnumerable<Item> items)\n    {\n        var list = items.ToList();\n        if (list.Count == 0) throw new ArgumentException(\"Пустой заказ\", nameof(items));\n        decimal subtotal = list.Sum(i => i.Price * i.Qty);\n        var receipt = new Receipt(++_number, subtotal, Math.Round(_strategy.Apply(subtotal), 2), _strategy.Name);\n        foreach (var o in _observers) o.OnOrderPlaced(receipt);\n        return receipt;\n    }\n}\n",
+   "testsSource": "public class OrderServiceTests\n{\n    class Journal : IOrderObserver\n    {\n        public List<Receipt> Receipts { get; } = new();\n        public void OnOrderPlaced(Receipt receipt) => Receipts.Add(receipt);\n    }\n\n    static readonly Item[] Cart = { new(\"A1\", 40m, 3), new(\"B2\", 15.5m, 2) };   // 151\n\n    [Fact]\n    public void Фабрика_стратегий()\n    {\n        Assert.Equal(\"regular\", StrategyFactory.Create(\"regular\").Name);\n        Assert.Equal(128.35m, StrategyFactory.Create(\"vip\").Apply(151m));\n        Assert.Equal(113.25m, StrategyFactory.Create(\"sale\").Apply(151m));\n        Assert.Equal(100m, StrategyFactory.Create(\"sale\").Apply(120m));\n        Assert.Equal(60m, StrategyFactory.Create(\"sale\").Apply(80m));\n        Assert.Throws<ArgumentException>(() => StrategyFactory.Create(\"free\"));\n    }\n\n    [Fact]\n    public void Чек_и_номера()\n    {\n        var service = new OrderService(StrategyFactory.Create(\"regular\"));\n        Assert.Equal(new Receipt(1, 151m, 151m, \"regular\"), service.Place(Cart));\n        Assert.Equal(2, service.Place(Cart).Number);\n        Assert.Equal(1, new OrderService(StrategyFactory.Create(\"vip\")).Place(Cart).Number);\n    }\n\n    [Fact]\n    public void Смена_стратегии()\n    {\n        var service = new OrderService(StrategyFactory.Create(\"regular\"));\n        service.UseStrategy(StrategyFactory.Create(\"vip\"));\n        var r = service.Place(Cart);\n        Assert.Equal(128.35m, r.Total);\n        Assert.Equal(\"vip\", r.Strategy);\n    }\n\n    [Fact]\n    public void Наблюдатели_получают_чек()\n    {\n        var service = new OrderService(StrategyFactory.Create(\"sale\"));\n        var a = new Journal();\n        var b = new Journal();\n        service.Subscribe(a);\n        service.Subscribe(b);\n        var r = service.Place(Cart);\n        Assert.Same(r, Assert.Single(a.Receipts));\n        Assert.Single(b.Receipts);\n    }\n\n    [Fact]\n    public void Пустой_заказ()\n    {\n        var service = new OrderService(StrategyFactory.Create(\"regular\"));\n        var j = new Journal();\n        service.Subscribe(j);\n        Assert.Throws<ArgumentException>(() => service.Place(Array.Empty<Item>()));\n        Assert.Empty(j.Receipts);\n        Assert.Equal(1, service.Place(Cart).Number);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Фабрика стратегий",
+     "sample": false
+    },
+    {
+     "name": "Чек и номера",
+     "sample": false
+    },
+    {
+     "name": "Смена стратегии",
+     "sample": false
+    },
+    {
+     "name": "Наблюдатели получают чек",
+     "sample": false
+    },
+    {
+     "name": "Пустой заказ",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}
