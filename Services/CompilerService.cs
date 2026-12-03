@@ -1,0 +1,232 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace SharpLearn.Services;
+
+public sealed record DiagnosticDto(
+    string Severity, string Code, string Message,
+    int Line, int Column, int EndLine, int EndColumn);
+
+public sealed record CompileResult(bool Success, byte[] Assembly, List<DiagnosticDto> Diagnostics, long TimeMs);
+
+/// <summary>
+/// Компилирует код пользователя через Roslyn. Код пишется как в обычном
+/// консольном проекте .NET: top-level statements и неявные using'и.
+/// </summary>
+public sealed class CompilerService
+{
+    public const string UserFile = "Program.cs";
+
+    // Те же неявные using'и, что в шаблоне "dotnet new console"
+    const string GlobalUsingsSource = """
+        global using System;
+        global using System.Collections.Generic;
+        global using System.IO;
+        global using System.Linq;
+        global using System.Net.Http;
+        global using System.Threading;
+        global using System.Threading.Tasks;
+        """;
+
+    // Невидимый для ученика код: UTF-8 ввод/вывод, точка как разделитель дробей,
+    // быстрый буферизованный вывод (как на олимпиадных проверялках)
+    const string BootstrapSource = """
+        internal static class __SharpLearnBootstrap
+        {
+            [System.Runtime.CompilerServices.ModuleInitializer]
+            internal static void Init()
+            {
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                System.Globalization.CultureInfo.DefaultThreadCurrentCulture = inv;
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = inv;
+                System.Globalization.CultureInfo.CurrentCulture = inv;
+                System.Globalization.CultureInfo.CurrentUICulture = inv;
+                var utf8 = new System.Text.UTF8Encoding(false);
+                var stdout = new System.IO.StreamWriter(System.Console.OpenStandardOutput(), utf8, 1 << 16);
+                stdout.AutoFlush = false;
+                System.Console.SetOut(stdout);
+                System.Console.SetIn(new System.IO.StreamReader(System.Console.OpenStandardInput(), utf8, false, 1 << 16));
+                System.AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { System.Console.Out.Flush(); } catch { } };
+                System.AppDomain.CurrentDomain.UnhandledException += (_, _) => { try { System.Console.Out.Flush(); } catch { } };
+            }
+        }
+        """;
+
+    static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
+
+    public CSharpParseOptions ParseOptions { get; } = new(LanguageVersion.Latest);
+
+    public CSharpCompilationOptions Options { get; } =
+        new CSharpCompilationOptions(OutputKind.ConsoleApplication)
+            .WithOptimizationLevel(OptimizationLevel.Release)
+            .WithNullableContextOptions(NullableContextOptions.Disable)
+            .WithAllowUnsafe(true)
+            .WithConcurrentBuild(true);
+
+    public ImmutableArray<MetadataReference> References { get; }
+    public string ReferenceSource { get; }
+    public string DotnetRoot { get; }
+
+    readonly CSharpCompilation _emitBase;
+    readonly CSharpCompilation _emitBaseDebug;
+    readonly CSharpCompilation _analysisBase;
+
+    public CompilerService(ILogger<CompilerService> log)
+    {
+        DotnetRoot = FindDotnetRoot();
+        (References, ReferenceSource) = LoadReferences(DotnetRoot);
+        log.LogInformation("Roslyn references: {Count} from {Src}", References.Length, ReferenceSource);
+
+        var usings = CSharpSyntaxTree.ParseText(GlobalUsingsSource, ParseOptions, path: "GlobalUsings.g.cs", encoding: Encoding.UTF8);
+        var boot = CSharpSyntaxTree.ParseText(BootstrapSource, ParseOptions, path: "Bootstrap.g.cs", encoding: Encoding.UTF8);
+
+        _analysisBase = CSharpCompilation.Create("UserCode", new[] { usings }, References, Options);
+        _emitBase = CSharpCompilation.Create("UserCode", new[] { usings, boot }, References, Options);
+        // Debug: точные номера строк в ошибках при ручном запуске (проверка тестами идет в Release)
+        _emitBaseDebug = _emitBase.WithOptions(Options.WithOptimizationLevel(OptimizationLevel.Debug));
+
+        // Прогрев, чтобы первый запуск не ждал загрузки метаданных
+        Task.Run(() =>
+        {
+            try { Compile("Console.WriteLine(1);"); } catch { }
+        });
+    }
+
+    public SyntaxTree Parse(string code) =>
+        CSharpSyntaxTree.ParseText(code ?? "", ParseOptions, path: UserFile, encoding: Encoding.UTF8);
+
+    public CSharpCompilation ForAnalysis(SyntaxTree userTree) => _analysisBase.AddSyntaxTrees(userTree);
+
+    public CompileResult Compile(string code, bool debug = false)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var tree = Parse(code);
+        var comp = (debug ? _emitBaseDebug : _emitBase).AddSyntaxTrees(tree);
+        using var ms = new MemoryStream();
+        // Встроенный PDB: в тексте исключения будет номер строки (Program.cs:line 5)
+        var emit = comp.Emit(ms, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(
+            debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.Embedded));
+        var diags = ToDtos(emit.Diagnostics, tree);
+        sw.Stop();
+        return new CompileResult(emit.Success, emit.Success ? ms.ToArray() : null, diags, sw.ElapsedMilliseconds);
+    }
+
+    public static List<DiagnosticDto> ToDtos(IEnumerable<Diagnostic> diagnostics, SyntaxTree userTree)
+    {
+        var list = new List<DiagnosticDto>();
+        foreach (var d in diagnostics)
+        {
+            if (d.Severity < DiagnosticSeverity.Warning) continue;
+            if (d.IsSuppressed) continue;
+            var loc = d.Location;
+            bool inUser = loc.IsInSource && loc.SourceTree == userTree;
+            // Ошибки без места в коде (например, нет Main) тоже показываем
+            if (!inUser && d.Severity != DiagnosticSeverity.Error) continue;
+
+            int line = 1, col = 1, endLine = 1, endCol = 2;
+            if (inUser)
+            {
+                var span = loc.GetLineSpan();
+                line = span.StartLinePosition.Line + 1;
+                col = span.StartLinePosition.Character + 1;
+                endLine = span.EndLinePosition.Line + 1;
+                endCol = span.EndLinePosition.Character + 1;
+                if (endLine == line && endCol <= col) endCol = col + 1;
+            }
+            list.Add(new DiagnosticDto(
+                d.Severity == DiagnosticSeverity.Error ? "error" : "warning",
+                d.Id, d.GetMessage(Ru), line, col, endLine, endCol));
+        }
+        return list
+            .OrderBy(d => d.Severity == "error" ? 0 : 1)
+            .ThenBy(d => d.Line).ThenBy(d => d.Column)
+            .ToList();
+    }
+
+    static string FindDotnetRoot()
+    {
+        // .../dotnet/shared/Microsoft.NETCore.App/10.0.x/
+        var runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
+        return Path.GetFullPath(Path.Combine(runtimeDir, "..", "..", ".."));
+    }
+
+    static (ImmutableArray<MetadataReference>, string) LoadReferences(string dotnetRoot)
+    {
+        var ver = Environment.Version;
+        var tfm = $"net{ver.Major}.{ver.Minor}";
+
+        // 1) Reference-сборки из SDK: в них есть XML-документация для подсказок
+        var refPackRoot = Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Ref");
+        if (Directory.Exists(refPackRoot))
+        {
+            var dir = Directory.GetDirectories(refPackRoot)
+                .Select(d => (dir: d, v: Version.TryParse(Path.GetFileName(d).Split('-')[0], out var pv) ? pv : null))
+                .Where(x => x.v != null && x.v.Major == ver.Major && x.v.Minor == ver.Minor)
+                .OrderByDescending(x => x.v)
+                .Select(x => Path.Combine(x.dir, "ref", tfm))
+                .FirstOrDefault(Directory.Exists);
+
+            if (dir != null)
+            {
+                var refs = Directory.GetFiles(dir, "*.dll")
+                    .Select(p =>
+                    {
+                        var xml = Path.ChangeExtension(p, ".xml");
+                        DocumentationProvider doc = File.Exists(xml) ? new XmlDocProvider(xml) : null;
+                        return (MetadataReference)MetadataReference.CreateFromFile(p, documentation: doc);
+                    })
+                    .ToImmutableArray();
+                if (refs.Length > 0) return (refs, dir);
+            }
+        }
+
+        // 2) Запасной вариант: сборки самого рантайма (без документации)
+        var runtimeDir = Path.GetFullPath(RuntimeEnvironment.GetRuntimeDirectory());
+        var tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => string.Equals(
+                Path.GetFullPath(Path.GetDirectoryName(p) + Path.DirectorySeparatorChar),
+                runtimeDir, StringComparison.OrdinalIgnoreCase))
+            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
+            .ToImmutableArray();
+        return (tpa, runtimeDir);
+    }
+}
+
+/// <summary>Читает XML-документацию .NET (лениво, при первом обращении).</summary>
+sealed class XmlDocProvider(string path) : DocumentationProvider
+{
+    Dictionary<string, string> _members;
+    readonly object _lock = new();
+
+    protected override string GetDocumentationForSymbol(string documentationMemberID, CultureInfo preferredCulture,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (_members == null)
+            {
+                _members = new Dictionary<string, string>();
+                try
+                {
+                    var doc = System.Xml.Linq.XDocument.Load(path);
+                    foreach (var m in doc.Descendants("member"))
+                    {
+                        var name = (string)m.Attribute("name");
+                        if (name != null) _members[name] = m.ToString();
+                    }
+                }
+                catch { }
+            }
+            return _members.TryGetValue(documentationMemberID, out var xml) ? xml : "";
+        }
+    }
+
+    public override bool Equals(object obj) => obj is XmlDocProvider o && o.Path == Path;
+    public override int GetHashCode() => Path.GetHashCode();
+    string Path => path;
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>SharpLearn - учим C#</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="theme-dark">
+  <header id="topbar">
+    <button id="btnSidebar" class="icon" title="Показать/скрыть курс">&#9776;</button>
+    <a class="logo" href="#/"><span class="logo-mark">C#</span><span>SharpLearn</span></a>
+    <div id="crumb"></div>
+    <div class="spacer"></div>
+    <div id="progressBox" title="Решено задач">
+      <div class="pbar"><div id="pfill"></div></div>
+      <span id="ptext">0 / 0</span>
+    </div>
+    <button id="btnSandbox" title="Свободный код без задачи">Песочница</button>
+    <button id="btnCheat" title="Сниппеты по Tab и горячие клавиши">Tab-шпаргалка</button>
+    <button id="btnSettings" class="icon" title="Настройки">&#9881;</button>
+  </header>
+
+  <div id="app">
+    <aside id="sidebar">
+      <div id="course"></div>
+    </aside>
+
+    <main id="main">
+      <section id="left">
+        <div id="content"><div class="loading">Загрузка...</div></div>
+      </section>
+      <div class="splitter v" id="split1"></div>
+      <section id="right">
+        <div id="toolbar">
+          <span id="fileName">Program.cs</span>
+          <span id="saveState"></span>
+          <span class="spacer"></span>
+          <button id="btnReset" title="Вернуть стартовый код (Ctrl+Z отменит)">Сбросить</button>
+          <button id="btnRun" class="run" title="Ctrl+Enter">&#9654; Запустить</button>
+          <button id="btnSubmit" class="submit" title="Ctrl+Shift+Enter">&#10003; Отправить</button>
+        </div>
+        <div id="editor"></div>
+        <div class="splitter h" id="split2"></div>
+        <div id="panel">
+          <div id="inputBox">
+            <div class="panel-title">Ввод <span class="muted">(stdin)</span></div>
+            <textarea id="stdin" spellcheck="false" placeholder="Входные данные для запуска (то, что прочитает Console.ReadLine)"></textarea>
+          </div>
+          <div class="splitter v small" id="split3"></div>
+          <div id="outBox">
+            <div class="tabs">
+              <button data-tab="output" class="active">Вывод</button>
+              <button data-tab="judge">Проверка</button>
+              <button data-tab="problems">Ошибки <span id="errCount" class="badge" hidden></span></button>
+            </div>
+            <div class="tabbody active" id="tab-output"><div class="placeholder">Нажми &laquo;Запустить&raquo; (Ctrl+Enter)</div></div>
+            <div class="tabbody" id="tab-judge"><div class="placeholder">Нажми &laquo;Отправить&raquo;, чтобы проверить решение на всех тестах</div></div>
+            <div class="tabbody" id="tab-problems"><div class="placeholder">Ошибок нет</div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close icon" title="Закрыть">&times;</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+  <div id="toast" hidden></div>
+
+  <script src="lib/marked.umd.js"></script>
+  <script src="lib/monaco/vs/loader.js"></script>
+  <script src="snippets.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

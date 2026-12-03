@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SharpLearn</RootNamespace>
+    <!-- Запустится и на более новом .NET, если 10 не установлен -->
+    <RollForward>Major</RollForward>
+    <!-- Русские сообщения компилятора (CS0103 и т.д.) -->
+    <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Обычная сборка: Roslyn берется из NuGet -->
+  <ItemGroup Condition="'$(LocalRoslynDir)' == ''">
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+  </ItemGroup>
+
+  <!-- Только для разработки без доступа к NuGet: dotnet build -p:LocalRoslynDir=/path -->
+  <ItemGroup Condition="'$(LocalRoslynDir)' != ''">
+    <Reference Include="Microsoft.CodeAnalysis">
+      <HintPath>$(LocalRoslynDir)/Microsoft.CodeAnalysis.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>$(LocalRoslynDir)/Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="data/**" />
+    <Content Remove="data/**" />
+  </ItemGroup>
+
+</Project>

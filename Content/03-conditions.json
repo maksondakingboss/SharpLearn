@@ -1,0 +1,477 @@
+{
+ "id": "m03",
+ "title": "Условия",
+ "description": "if, else, логические операторы, switch",
+ "lessons": [
+  {
+   "id": "m03-l1",
+   "title": "Ветвления: if, else, switch",
+   "md": "В жизни мы постоянно решаем по условию: **если** идет дождь, **то** берем зонт, **иначе** идем так.\nВ программе то же самое делает `if`.\n\n```csharp\nint t = int.Parse(Console.ReadLine());\nif (t < 0)\n{\n    Console.WriteLine(\"Мороз\");\n}\nelse if (t < 15)\n{\n    Console.WriteLine(\"Прохладно\");\n}\nelse\n{\n    Console.WriteLine(\"Тепло\");\n}\n```\n\nУсловие в скобках должно быть типа `bool`. Ветки проверяются сверху вниз, выполняется **первая**\nподходящая, остальные пропускаются.\n\n## Операторы сравнения и логики\n\n| Оператор | Смысл |\n|---|---|\n| `==`, `!=` | равно, не равно |\n| `<`, `<=`, `>`, `>=` | сравнения |\n| `&&` | И (оба условия истинны) |\n| `\\|\\|` | ИЛИ (хотя бы одно) |\n| `!` | НЕ |\n\n```csharp\nint age = 20;\nbool hasTicket = true;\nif (age >= 18 && hasTicket) Console.WriteLine(\"Проходите\");\nif (age < 7 || age > 65) Console.WriteLine(\"Льгота\");\n```\n\nЕсли в ветке одна инструкция, фигурные скобки можно не ставить, но со скобками надежнее.\n\n## Тернарный оператор\n\nКороткое \"если-иначе\", которое **возвращает значение**:\n\n```csharp\nint n = 7;\nstring kind = n % 2 == 0 ? \"четное\" : \"нечетное\";\nConsole.WriteLine(kind);\n```\n\n## switch\n\nКогда сравниваем одну переменную со многими значениями:\n\n```csharp\nint day = 3;\nswitch (day)\n{\n    case 6:\n    case 7:\n        Console.WriteLine(\"Выходной\");\n        break;\n    default:\n        Console.WriteLine(\"Будний день\");\n        break;\n}\n\n// Современная форма: switch-выражение с шаблонами\nint score = 82;\nstring mark = score switch\n{\n    >= 90 => \"A\",\n    >= 75 => \"B\",\n    >= 60 => \"C\",\n    _ => \"F\"      // _ значит \"все остальное\"\n};\nConsole.WriteLine(mark);\n```\n\n> **Частая ошибка новичка.** `if (x = 5)` вместо `if (x == 5)`. Один знак `=` это присваивание,\n> C# такое не скомпилирует для `int`. Вторая ловушка: точка с запятой сразу после условия\n> `if (x > 0);` делает пустую ветку, и код в скобках ниже выполнится **всегда**.\n\n> **Ловушка с отрицательными числами.** В C# `-7 % 2` равно `-1`, а не `1`. Поэтому проверка\n> нечетности `n % 2 == 1` ошибается на отрицательных числах. Надежно: `n % 2 != 0`.\n\n## Проверь себя\n\nЧто выведет код?\n\n```csharp\nint x = 10;\nif (x > 5) Console.WriteLine(\"A\");\nelse if (x > 8) Console.WriteLine(\"B\");\nelse Console.WriteLine(\"C\");\n```\n\n<details><summary>Ответ</summary>\n\nТолько `A`. Первое же истинное условие срабатывает, до `x > 8` очередь не доходит.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: Операторы выбора (if, switch)",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/selection-statements"
+    },
+    {
+     "title": "Metanit: Условные выражения",
+     "url": "https://metanit.com/sharp/tutorial/2.24.php"
+    },
+    {
+     "title": "Metanit: if..else и тернарная операция",
+     "url": "https://metanit.com/sharp/tutorial/2.5.php"
+    },
+    {
+     "title": "Metanit: Конструкция switch",
+     "url": "https://metanit.com/sharp/tutorial/3.45.php"
+    }
+   ],
+   "starter": null
+  }
+ ],
+ "problems": [
+  {
+   "id": "m03-max2",
+   "title": "Большее из двух",
+   "difficulty": 1,
+   "statement": "Даны два целых числа. Выведи большее из них (если числа равны, выведи любое).",
+   "inputFormat": "Два целых числа через пробел, по модулю не больше 10⁹.",
+   "outputFormat": "Одно число.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Сравни `a > b` в `if`. Можно и `Math.Max(a, b)`, но попробуй сначала через `if`."
+   ],
+   "solution": "var p = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries);\nint a = int.Parse(p[0]), b = int.Parse(p[1]);\nif (a > b)\n    Console.WriteLine(a);\nelse\n    Console.WriteLine(b);\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "3 7\n",
+     "out": "7\n",
+     "sample": true
+    },
+    {
+     "in": "10 -2\n",
+     "out": "10\n",
+     "sample": true
+    },
+    {
+     "in": "5 5\n",
+     "out": "5\n",
+     "sample": false
+    },
+    {
+     "in": "-3 -8\n",
+     "out": "-3\n",
+     "sample": false
+    },
+    {
+     "in": "-1000000000 1000000000\n",
+     "out": "1000000000\n",
+     "sample": false
+    },
+    {
+     "in": "-52755707 -484745487\n",
+     "out": "-52755707\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m03-even-odd",
+   "title": "Четное или нечетное",
+   "difficulty": 1,
+   "statement": "Определи, четное ли число. Выведи `EVEN` для четного и `ODD` для нечетного.",
+   "inputFormat": "Одно целое число `n` (−10⁹ ≤ n ≤ 10⁹).",
+   "outputFormat": "`EVEN` или `ODD`.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Число четное, если остаток от деления на 2 равен нулю: `n % 2 == 0`.",
+    "Если проверяешь `n % 2 == 1`, то для `-3` получишь неправильный ответ: в C# `-3 % 2 == -1`."
+   ],
+   "solution": "int n = int.Parse(Console.ReadLine());\nConsole.WriteLine(n % 2 == 0 ? \"EVEN\" : \"ODD\");\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "4\n",
+     "out": "EVEN\n",
+     "sample": true
+    },
+    {
+     "in": "7\n",
+     "out": "ODD\n",
+     "sample": true
+    },
+    {
+     "in": "0\n",
+     "out": "EVEN\n",
+     "sample": false
+    },
+    {
+     "in": "-3\n",
+     "out": "ODD\n",
+     "sample": false
+    },
+    {
+     "in": "-8\n",
+     "out": "EVEN\n",
+     "sample": false
+    },
+    {
+     "in": "1000000000\n",
+     "out": "EVEN\n",
+     "sample": false
+    },
+    {
+     "in": "-999999999\n",
+     "out": "ODD\n",
+     "sample": false
+    },
+    {
+     "in": "1\n",
+     "out": "ODD\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m03-leap",
+   "title": "Високосный год",
+   "difficulty": 1,
+   "statement": "Год високосный, если он делится на 4, но не делится на 100, **или** если он делится на 400. Например, 2024 и 2000 високосные, а 1900 и 2023 нет.",
+   "inputFormat": "Одно целое число: год (1 ≤ y ≤ 10⁵).",
+   "outputFormat": "`YES`, если год високосный, иначе `NO`.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Переведи правило из условия дословно в `&&` и `||`.",
+    "Скобки: `(y % 4 == 0 && y % 100 != 0) || y % 400 == 0`."
+   ],
+   "solution": "int y = int.Parse(Console.ReadLine());\nbool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;\nConsole.WriteLine(leap ? \"YES\" : \"NO\");\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "2024\n",
+     "out": "YES\n",
+     "sample": true
+    },
+    {
+     "in": "1900\n",
+     "out": "NO\n",
+     "sample": true
+    },
+    {
+     "in": "2000\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "2023\n",
+     "out": "NO\n",
+     "sample": false
+    },
+    {
+     "in": "4\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "100\n",
+     "out": "NO\n",
+     "sample": false
+    },
+    {
+     "in": "400\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "2100\n",
+     "out": "NO\n",
+     "sample": false
+    },
+    {
+     "in": "1600\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "1\n",
+     "out": "NO\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m03-triangle",
+   "title": "Существует ли треугольник",
+   "difficulty": 2,
+   "statement": "Даны три длины отрезков. Можно ли из них составить невырожденный треугольник? Это возможно, если каждая сторона строго меньше суммы двух других.",
+   "inputFormat": "Три натуральных числа `a b c` через пробел (1 ≤ a, b, c ≤ 2·10⁹).",
+   "outputFormat": "`YES` или `NO`.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Проверь три условия через `&&`.",
+    "Посмотри на ограничения: сумма двух сторон может достигать 4·10⁹, а это больше `int` (максимум 2 147 483 647). Читай числа в `long`."
+   ],
+   "solution": "long[] s = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToArray();\nlong a = s[0], b = s[1], c = s[2];\nbool ok = a + b > c && a + c > b && b + c > a;\nConsole.WriteLine(ok ? \"YES\" : \"NO\");\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "3 4 5\n",
+     "out": "YES\n",
+     "sample": true
+    },
+    {
+     "in": "1 2 3\n",
+     "out": "NO\n",
+     "sample": true
+    },
+    {
+     "in": "1 1 1\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "10 1 1\n",
+     "out": "NO\n",
+     "sample": false
+    },
+    {
+     "in": "2000000000 2000000000 2000000000\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "2000000000 1 1999999999\n",
+     "out": "NO\n",
+     "sample": false
+    },
+    {
+     "in": "5 5 9\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "1 10 10\n",
+     "out": "YES\n",
+     "sample": false
+    },
+    {
+     "in": "5443530 1318993655 173352761\n",
+     "out": "NO\n",
+     "sample": false
+    },
+    {
+     "in": "4 10 4\n",
+     "out": "NO\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m03-grade",
+   "title": "Оценка по баллам",
+   "difficulty": 1,
+   "statement": "По количеству баллов выставь оценку: 90-100 это `A`, 75-89 это `B`, 60-74 это `C`, меньше 60 это `F`.",
+   "inputFormat": "Целое число баллов от 0 до 100.",
+   "outputFormat": "Одна буква.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Подойдет цепочка `if / else if`. А можно `switch`-выражение с шаблонами `>= 90 => \"A\"` (см. урок).",
+    "Проверяй от большего порога к меньшему, тогда не нужны двойные условия."
+   ],
+   "solution": "int score = int.Parse(Console.ReadLine());\nstring mark = score switch\n{\n    >= 90 => \"A\",\n    >= 75 => \"B\",\n    >= 60 => \"C\",\n    _ => \"F\"\n};\nConsole.WriteLine(mark);\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "95\n",
+     "out": "A\n",
+     "sample": true
+    },
+    {
+     "in": "75\n",
+     "out": "B\n",
+     "sample": true
+    },
+    {
+     "in": "74\n",
+     "out": "C\n",
+     "sample": false
+    },
+    {
+     "in": "60\n",
+     "out": "C\n",
+     "sample": false
+    },
+    {
+     "in": "59\n",
+     "out": "F\n",
+     "sample": false
+    },
+    {
+     "in": "0\n",
+     "out": "F\n",
+     "sample": false
+    },
+    {
+     "in": "100\n",
+     "out": "A\n",
+     "sample": false
+    },
+    {
+     "in": "89\n",
+     "out": "B\n",
+     "sample": false
+    },
+    {
+     "in": "90\n",
+     "out": "A\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m03-sort3",
+   "title": "Упорядочить три числа",
+   "difficulty": 2,
+   "statement": "Даны три целых числа. Выведи их по возрастанию. Попробуй решить **без массивов и сортировки**, только условиями.",
+   "inputFormat": "Три целых числа через пробел, по модулю не больше 10⁹.",
+   "outputFormat": "Три числа по возрастанию через пробел.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Если `a > b`, поменяй их местами. Обмен: `(a, b) = (b, a);`",
+    "Три обмена подряд: a и b, b и c, снова a и b."
+   ],
+   "solution": "var p = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries);\nint a = int.Parse(p[0]), b = int.Parse(p[1]), c = int.Parse(p[2]);\n// \"пузырек\" на трех элементах: обмены через кортеж\nif (a > b) (a, b) = (b, a);\nif (b > c) (b, c) = (c, b);\nif (a > b) (a, b) = (b, a);\nConsole.WriteLine($\"{a} {b} {c}\");\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "3 1 2\n",
+     "out": "1 2 3\n",
+     "sample": true
+    },
+    {
+     "in": "1 2 3\n",
+     "out": "1 2 3\n",
+     "sample": true
+    },
+    {
+     "in": "3 2 1\n",
+     "out": "1 2 3\n",
+     "sample": false
+    },
+    {
+     "in": "5 5 1\n",
+     "out": "1 5 5\n",
+     "sample": false
+    },
+    {
+     "in": "-1 -1 -1\n",
+     "out": "-1 -1 -1\n",
+     "sample": false
+    },
+    {
+     "in": "2 3 1\n",
+     "out": "1 2 3\n",
+     "sample": false
+    },
+    {
+     "in": "1 3 2\n",
+     "out": "1 2 3\n",
+     "sample": false
+    },
+    {
+     "in": "2 1 3\n",
+     "out": "1 2 3\n",
+     "sample": false
+    },
+    {
+     "in": "-34373591 -975327924 749689547\n",
+     "out": "-975327924 -34373591 749689547\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m03-quadrant",
+   "title": "Координатная четверть",
+   "difficulty": 1,
+   "statement": "Даны координаты точки. Определи номер координатной четверти (1-4). Если точка лежит на оси, выведи `0`.",
+   "inputFormat": "Два целых числа `x y` через пробел (по модулю не больше 1000).",
+   "outputFormat": "Одно число: 1, 2, 3, 4 или 0.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Сначала обработай случай оси: `x == 0 || y == 0`.",
+    "Первая четверть: оба положительные. Вторая: x < 0, y > 0. Третья: оба отрицательные."
+   ],
+   "solution": "var p = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries);\nint x = int.Parse(p[0]), y = int.Parse(p[1]);\nint q;\nif (x == 0 || y == 0) q = 0;\nelse if (x > 0 && y > 0) q = 1;\nelse if (x < 0 && y > 0) q = 2;\nelse if (x < 0) q = 3;\nelse q = 4;\nConsole.WriteLine(q);\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "1 1\n",
+     "out": "1\n",
+     "sample": true
+    },
+    {
+     "in": "-2 3\n",
+     "out": "2\n",
+     "sample": true
+    },
+    {
+     "in": "-1 -1\n",
+     "out": "3\n",
+     "sample": false
+    },
+    {
+     "in": "5 -5\n",
+     "out": "4\n",
+     "sample": false
+    },
+    {
+     "in": "0 7\n",
+     "out": "0\n",
+     "sample": false
+    },
+    {
+     "in": "3 0\n",
+     "out": "0\n",
+     "sample": false
+    },
+    {
+     "in": "0 0\n",
+     "out": "0\n",
+     "sample": false
+    },
+    {
+     "in": "-1000 1\n",
+     "out": "2\n",
+     "sample": false
+    },
+    {
+     "in": "1000 -1000\n",
+     "out": "4\n",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

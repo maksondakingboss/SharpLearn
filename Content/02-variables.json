@@ -1,0 +1,410 @@
+{
+ "id": "m02",
+ "title": "Переменные, типы и ввод",
+ "description": "int, double, string, арифметика, чтение данных",
+ "lessons": [
+  {
+   "id": "m02-l1",
+   "title": "Переменные и типы данных",
+   "md": "Переменная похожа на **подписанную коробку**: у нее есть имя (надпись), тип (какого размера и формы\nвещи туда помещаются) и значение (что лежит внутри сейчас).\n\n```csharp\nint age = 19;            // целое число\ndouble height = 1.82;    // дробное число (через ТОЧКУ)\nstring name = \"Max\";     // текст\nbool isStudent = true;   // да/нет\nchar grade = 'A';        // один символ (одинарные кавычки)\n\nConsole.WriteLine(name);\nConsole.WriteLine(age + 1);\n```\n\n## Основные типы\n\n| Тип | Что хранит | Пример |\n|---|---|---|\n| `int` | целое от -2 147 483 648 до 2 147 483 647 (примерно ±2·10⁹) | `42` |\n| `long` | целое примерно до ±9·10¹⁸ | `10000000000L` |\n| `double` | дробное, около 15-16 значащих цифр | `3.14` |\n| `decimal` | точное дробное для денег | `19.99m` |\n| `bool` | `true` или `false` | `true` |\n| `char` | один символ | `'x'` |\n| `string` | строка | `\"текст\"` |\n\n`var` просит компилятор самому вывести тип по значению: `var n = 5;` это `int`, `var s = \"hi\";` это `string`.\nТип при этом все равно строгий и не меняется.\n\n## Арифметика\n\n```csharp\nint a = 17, b = 5;\nConsole.WriteLine(a + b);   // 22\nConsole.WriteLine(a - b);   // 12\nConsole.WriteLine(a * b);   // 85\nConsole.WriteLine(a / b);   // 3   <- целочисленное деление!\nConsole.WriteLine(a % b);   // 2   остаток от деления\nConsole.WriteLine(17.0 / 5); // 3.4\n```\n\nЕсли **оба** числа целые, `/` отбрасывает дробную часть. Чтобы получить дробный результат,\nхотя бы одно число должно быть `double`: `(double)a / b` или `a / 5.0`.\n\nОстаток `%` очень полезен: `n % 10` это последняя цифра числа, `n / 10` это число без последней цифры,\n`n % 2 == 0` проверяет четность.\n\nСокращения: `x += 5` то же, что `x = x + 5`; `x++` увеличивает на 1.\n\n## Переполнение\n\n```csharp\nint big = 2_000_000_000;\nConsole.WriteLine(big + big);   // -294967296 !\nlong ok = 2_000_000_000L;\nConsole.WriteLine(ok + ok);     // 4000000000\n```\n\n`int` не помещает числа больше ~2,1 миллиарда и молча \"перекручивается\". Если в задаче числа\nпорядка 10⁹ и их надо складывать или умножать, бери `long`.\n\n## Math\n\n```csharp\nConsole.WriteLine(Math.Sqrt(16));      // 4\nConsole.WriteLine(Math.Pow(2, 10));    // 1024\nConsole.WriteLine(Math.Abs(-7));       // 7\nConsole.WriteLine(Math.Max(3, 8));     // 8\nConsole.WriteLine(Math.Round(2.567, 2)); // 2.57\n```\n\nНапиши в редакторе `Math.` и посмотри, что еще есть.\n\n> **Частая ошибка новичка.** `double avg = (a + b + c) / 3;` при целых `a, b, c` дает целое\n> число, а потом уже превращается в `double`. Правильно: `(a + b + c) / 3.0`.\n\n## Проверь себя\n\nЧему равно `7 / 2 * 2` и `7 % 3`?\n\n<details><summary>Ответ</summary>\n\n`7 / 2` это `3` (целое деление), `3 * 2 = 6`. А `7 % 3 = 1`.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: Встроенные типы",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/builtin-types/built-in-types"
+    },
+    {
+     "title": "Microsoft Learn: Арифметические операторы",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/operators/arithmetic-operators"
+    },
+    {
+     "title": "Metanit: Переменные и константы",
+     "url": "https://metanit.com/sharp/tutorial/2.25.php"
+    },
+    {
+     "title": "Metanit: Типы данных",
+     "url": "https://metanit.com/sharp/tutorial/2.1.php"
+    },
+    {
+     "title": "Metanit: Арифметические операции",
+     "url": "https://metanit.com/sharp/tutorial/2.3.php"
+    }
+   ],
+   "starter": null
+  },
+  {
+   "id": "m02-l2",
+   "title": "Ввод данных и форматированный вывод",
+   "md": "Задачи здесь устроены как на олимпиадных сайтах (e-olymp, Codeforces): программа **читает входные данные**\nсо стандартного ввода и **печатает ответ**. При проверке входные данные подставляются автоматически,\nа при ручном запуске берутся из поля **Ввод** под редактором.\n\n## Чтение строки и числа\n\n`Console.ReadLine()` читает одну строку целиком и всегда возвращает **строку** (`string`).\nЧтобы получить число, строку надо **распарсить**:\n\n```csharp\nstring name = Console.ReadLine();          // \"Max\"\nint age = int.Parse(Console.ReadLine());   // \"19\" -> 19\ndouble h = double.Parse(Console.ReadLine()); // \"1.82\" -> 1.82\nConsole.WriteLine(name + \" \" + age + \" \" + h);\n```\n\nДля этого примера в поле \"Ввод\" напиши три строки: `Max`, `19`, `1.82`.\n\n## Несколько чисел в одной строке\n\nОчень частый формат: `3 7` в одной строке. Один `ReadLine` прочитает всю строку `\"3 7\"`,\nи ее надо разрезать по пробелам методом `Split`:\n\n```csharp\nstring[] parts = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries);\nint a = int.Parse(parts[0]);\nint b = int.Parse(parts[1]);\nConsole.WriteLine(a + b);\n```\n\n`StringSplitOptions.RemoveEmptyEntries` выкидывает пустые куски, если пробелов было несколько подряд.\nВ редакторе это готовый сниппет: набери `r2` и нажми <kbd>Tab</kbd>.\n\nКороткий способ прочитать всю строку чисел в массив (подробнее про `Select` в модуле про LINQ):\n\n```csharp\nint[] nums = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();\n```\n\nСниппет: `rints` + <kbd>Tab</kbd>.\n\n## Интерполяция и формат чисел\n\nПеред строкой ставится `$`, а в фигурных скобках можно писать выражения:\n\n```csharp\nstring name = \"Max\";\ndouble avg = 4.56789;\nint minutes = 5;\nConsole.WriteLine($\"{name}: средний балл {avg:F2}\");  // Max: средний балл 4.57\nConsole.WriteLine($\"Время 12:{minutes:D2}\");           // Время 12:05\n```\n\n| Формат | Смысл | Пример |\n|---|---|---|\n| `F2` | 2 знака после точки | `3.14159` -> `3.14` |\n| `D2` | целое минимум из 2 цифр, с ведущим нулем | `5` -> `05` |\n| `N0` | разделители тысяч | `1234567` -> `1,234,567` |\n\nТот же формат работает и через метод: `avg.ToString(\"F2\")`.\n\n> В этом тренажере дробные числа всегда читаются и печатаются **через точку** (`3.14`),\n> как на олимпиадных проверялках. В обычной консоли Windows с украинской или русской локалью\n> `double.Parse(\"3.14\")` может упасть, там ожидается запятая. В своих проектах для этого используют\n> `CultureInfo.InvariantCulture`.\n\n> **Частая ошибка новичка.** Числа даны в одной строке (`3 7`), а программа делает два `ReadLine`:\n> первый прочитает `\"3 7\"`, `int.Parse` упадет с `FormatException`, а второго ввода вообще нет.\n> Всегда смотри, **как** данные расположены по строкам.\n\n## Проверь себя\n\nВвод: одна строка `10 20 30`. Сколько раз нужно вызвать `Console.ReadLine()`?\n\n<details><summary>Ответ</summary>\n\nОдин раз, а потом `Split(' ')`, чтобы получить три кусочка.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Metanit: Консольный ввод-вывод",
+     "url": "https://metanit.com/sharp/tutorial/2.15.php"
+    },
+    {
+     "title": "Metanit: Преобразования базовых типов",
+     "url": "https://metanit.com/sharp/tutorial/2.2.php"
+    },
+    {
+     "title": "Microsoft Learn: Интерполяция строк",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/tokens/interpolated"
+    }
+   ],
+   "starter": "string name = Console.ReadLine();\nint age = int.Parse(Console.ReadLine());\nConsole.WriteLine($\"Привет, {name}! Через год тебе будет {age + 1}.\");\n"
+  }
+ ],
+ "problems": [
+  {
+   "id": "m02-a-plus-b",
+   "title": "A + B",
+   "difficulty": 1,
+   "statement": "Даны два целых числа `a` и `b`. Выведи их сумму.",
+   "inputFormat": "В одной строке через пробел два целых числа `a` и `b` (−2·10⁹ ≤ a, b ≤ 2·10⁹).",
+   "outputFormat": "Одно число: `a + b`.",
+   "notes": null,
+   "starter": "// Прочитай a и b из одной строки и выведи сумму\n\n",
+   "hints": [
+    "Оба числа в **одной** строке: прочитай ее и раздели `Split(' ')`. Сниппет `r2` + Tab.",
+    "Посмотри на ограничения: 2·10⁹ + 2·10⁹ = 4·10⁹, а `int` вмещает только до 2 147 483 647. Используй `long`."
+   ],
+   "solution": "var parts = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries);\nlong a = long.Parse(parts[0]);\nlong b = long.Parse(parts[1]);\nConsole.WriteLine(a + b);\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "2 3\n",
+     "out": "5\n",
+     "sample": true
+    },
+    {
+     "in": "-5 12\n",
+     "out": "7\n",
+     "sample": true
+    },
+    {
+     "in": "2000000000 2000000000\n",
+     "out": "4000000000\n",
+     "sample": false
+    },
+    {
+     "in": "-2000000000 -2000000000\n",
+     "out": "-4000000000\n",
+     "sample": false
+    },
+    {
+     "in": "0 0\n",
+     "out": "0\n",
+     "sample": false
+    },
+    {
+     "in": "1999999999 1\n",
+     "out": "2000000000\n",
+     "sample": false
+    },
+    {
+     "in": "-7 7\n",
+     "out": "0\n",
+     "sample": false
+    },
+    {
+     "in": "1500000000 700000000\n",
+     "out": "2200000000\n",
+     "sample": false
+    },
+    {
+     "in": "-1488383975 -627824528\n",
+     "out": "-2116208503\n",
+     "sample": false
+    },
+    {
+     "in": "158288730 198261819\n",
+     "out": "356550549\n",
+     "sample": false
+    },
+    {
+     "in": "779694999 1693674384\n",
+     "out": "2473369383\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m02-rect",
+   "title": "Прямоугольник",
+   "difficulty": 1,
+   "statement": "Даны длина и ширина прямоугольника. Найди его площадь и периметр.",
+   "inputFormat": "Два целых числа `a` и `b` через пробел (1 ≤ a, b ≤ 10⁴).",
+   "outputFormat": "В первой строке площадь, во второй периметр.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Площадь `a * b`, периметр `2 * (a + b)`. Скобки важны: без них умножится только `a`."
+   ],
+   "solution": "var p = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries);\nint a = int.Parse(p[0]);\nint b = int.Parse(p[1]);\nConsole.WriteLine(a * b);\nConsole.WriteLine(2 * (a + b));\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "3 5\n",
+     "out": "15\n16\n",
+     "sample": true
+    },
+    {
+     "in": "1 1\n",
+     "out": "1\n4\n",
+     "sample": true
+    },
+    {
+     "in": "10000 10000\n",
+     "out": "100000000\n40000\n",
+     "sample": false
+    },
+    {
+     "in": "7 2\n",
+     "out": "14\n18\n",
+     "sample": false
+    },
+    {
+     "in": "1682 3659\n",
+     "out": "6154438\n10682\n",
+     "sample": false
+    },
+    {
+     "in": "9848 9119\n",
+     "out": "89803912\n37934\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m02-digits3",
+   "title": "Сумма цифр трехзначного числа",
+   "difficulty": 1,
+   "statement": "Дано трехзначное число. Найди сумму его цифр.",
+   "inputFormat": "Одно трехзначное число `n` (100 ≤ n ≤ 999).",
+   "outputFormat": "Сумма цифр.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Последняя цифра: `n % 10`. Первая: `n / 100` (целое деление).",
+    "Средняя цифра: сначала отрежь последнюю (`n / 10`), потом возьми последнюю у результата (`% 10`)."
+   ],
+   "solution": "int n = int.Parse(Console.ReadLine());\nint hundreds = n / 100;\nint tens = n / 10 % 10;\nint ones = n % 10;\nConsole.WriteLine(hundreds + tens + ones);\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "123\n",
+     "out": "6\n",
+     "sample": true
+    },
+    {
+     "in": "999\n",
+     "out": "27\n",
+     "sample": true
+    },
+    {
+     "in": "100\n",
+     "out": "1\n",
+     "sample": false
+    },
+    {
+     "in": "505\n",
+     "out": "10\n",
+     "sample": false
+    },
+    {
+     "in": "470\n",
+     "out": "11\n",
+     "sample": false
+    },
+    {
+     "in": "530\n",
+     "out": "8\n",
+     "sample": false
+    },
+    {
+     "in": "902\n",
+     "out": "11\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m02-clock",
+   "title": "Электронные часы",
+   "difficulty": 2,
+   "statement": "С начала суток прошло `n` секунд. Что показывают электронные часы в формате `H:MM:SS`? Часы выводятся без ведущего нуля, минуты и секунды всегда двумя цифрами.",
+   "inputFormat": "Одно целое число `n` (0 ≤ n < 86400).",
+   "outputFormat": "Время в формате `H:MM:SS`.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Часы: `n / 3600`. Минуты: сначала всего минут `n / 60`, потом остаток от деления на 60.",
+    "Для двух цифр с ведущим нулем используй формат: `$\"{m:D2}\"`."
+   ],
+   "solution": "int n = int.Parse(Console.ReadLine());\nint h = n / 3600;\nint m = n / 60 % 60;\nint s = n % 60;\nConsole.WriteLine($\"{h}:{m:D2}:{s:D2}\");\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "3661\n",
+     "out": "1:01:01\n",
+     "sample": true
+    },
+    {
+     "in": "0\n",
+     "out": "0:00:00\n",
+     "sample": true
+    },
+    {
+     "in": "86399\n",
+     "out": "23:59:59\n",
+     "sample": false
+    },
+    {
+     "in": "45296\n",
+     "out": "12:34:56\n",
+     "sample": false
+    },
+    {
+     "in": "59\n",
+     "out": "0:00:59\n",
+     "sample": false
+    },
+    {
+     "in": "3600\n",
+     "out": "1:00:00\n",
+     "sample": false
+    },
+    {
+     "in": "75047\n",
+     "out": "20:50:47\n",
+     "sample": false
+    },
+    {
+     "in": "71802\n",
+     "out": "19:56:42\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m02-avg3",
+   "title": "Среднее арифметическое",
+   "difficulty": 1,
+   "statement": "Даны три целых числа. Выведи их среднее арифметическое ровно с двумя знаками после точки.",
+   "inputFormat": "Три целых числа через пробел, каждое по модулю не больше 10⁶.",
+   "outputFormat": "Среднее с двумя знаками после точки, например `2.33`.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Если разделить сумму целых на `3`, получится целое число. Дели на `3.0`.",
+    "Два знака после точки: `avg.ToString(\"F2\")` или `$\"{avg:F2}\"`."
+   ],
+   "solution": "int[] a = Console.ReadLine().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();\ndouble avg = (a[0] + a[1] + a[2]) / 3.0;\nConsole.WriteLine(avg.ToString(\"F2\"));\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "1 2 4\n",
+     "out": "2.33\n",
+     "sample": true
+    },
+    {
+     "in": "5 5 5\n",
+     "out": "5.00\n",
+     "sample": true
+    },
+    {
+     "in": "-1 0 0\n",
+     "out": "-0.33\n",
+     "sample": false
+    },
+    {
+     "in": "1000000 1000000 999999\n",
+     "out": "999999.67\n",
+     "sample": false
+    },
+    {
+     "in": "0 0 1\n",
+     "out": "0.33\n",
+     "sample": false
+    },
+    {
+     "in": "766644 532051 628590\n",
+     "out": "642428.33\n",
+     "sample": false
+    },
+    {
+     "in": "610854 29501 575015\n",
+     "out": "405123.33\n",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m02-fahrenheit",
+   "title": "Градусы Фаренгейта",
+   "difficulty": 1,
+   "statement": "Переведи температуру из градусов Цельсия в градусы Фаренгейта по формуле F = C · 9 / 5 + 32.",
+   "inputFormat": "Одно дробное число C (−100 ≤ C ≤ 100), записанное через точку, например `36.6`.",
+   "outputFormat": "Температура в Фаренгейтах ровно с двумя знаками после точки.",
+   "notes": null,
+   "starter": "// Прочитай входные данные, реши задачу и выведи ответ\n\n",
+   "hints": [
+    "Читай через `double.Parse`, иначе дробные числа не прочитаются."
+   ],
+   "solution": "double c = double.Parse(Console.ReadLine());\ndouble f = c * 9 / 5 + 32;\nConsole.WriteLine($\"{f:F2}\");\n",
+   "checker": "lines",
+   "eps": 1e-06,
+   "timeLimitMs": 2000,
+   "tests": [
+    {
+     "in": "36.6\n",
+     "out": "97.88\n",
+     "sample": true
+    },
+    {
+     "in": "0\n",
+     "out": "32.00\n",
+     "sample": true
+    },
+    {
+     "in": "-40\n",
+     "out": "-40.00\n",
+     "sample": false
+    },
+    {
+     "in": "100\n",
+     "out": "212.00\n",
+     "sample": false
+    },
+    {
+     "in": "-17.8\n",
+     "out": "-0.04\n",
+     "sample": false
+    },
+    {
+     "in": "21.5\n",
+     "out": "70.70\n",
+     "sample": false
+    },
+    {
+     "in": "58.3\n",
+     "out": "136.94\n",
+     "sample": false
+    },
+    {
+     "in": "20.1\n",
+     "out": "68.18\n",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}
