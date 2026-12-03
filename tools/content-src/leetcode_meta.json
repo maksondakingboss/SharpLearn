@@ -328,5 +328,25 @@
   "title": "Convert the Temperature",
   "slug": "convert-the-temperature",
   "difficulty": "Easy"
+ },
+ "155": {
+  "title": "Min Stack",
+  "slug": "min-stack",
+  "difficulty": "Medium"
+ },
+ "225": {
+  "title": "Implement Stack using Queues",
+  "slug": "implement-stack-using-queues",
+  "difficulty": "Easy"
+ },
+ "706": {
+  "title": "Design HashMap",
+  "slug": "design-hashmap",
+  "difficulty": "Easy"
+ },
+ "284": {
+  "title": "Peeking Iterator",
+  "slug": "peeking-iterator",
+  "difficulty": "Medium"
  }
 }
