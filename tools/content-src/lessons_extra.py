@@ -26,6 +26,7 @@ LEETCODE = {
     'm10-l1': [(1365, '## Группировка'), (1491, '## Группировка'), (1636, '## Синтаксис запросов')],
     'm13-l1': [(225, '## Проверь себя'), (155, '## Проверь себя')],
     'm13-l2': [(706, '> **Частая ошибка новичка.** Сравнивать `T`')],
+    'm15-l3': [(284, '## Своя коллекция в foreach')],
 }
 
 # lesson id -> [(якорь, id, название, автор, длительность)]
@@ -62,6 +63,14 @@ VIDEOS = {
                ('> **Частая ошибка новичка.** Сравнивать два обычных класса', 'j-fYT4MHNDk', 'Class vs. Struct vs. Record', 'tutorialsEU (англ.)', '')],
     'm12-l3': [('## Nullable reference types', 'KQqLnc1cKqM', 'C# Nullables: how to create and when to use them', 'tutorialsEU (англ.)', '')],
     'm13-l1': [('## default(T)', 'aNTDJ9bnRU4', 'C# generics', BRO, '')],
+    'm14-l1': [('## Интерфейс', '06BrbJm7Sho', 'C# abstract classes', BRO, ''),
+               ('## Проверка роли через is', '5p415gz2KBY', 'C# interfaces vs. abstract classes', 'tutorialsEU (англ.)', '')],
+    'm14-l2': [('## S: Single Responsibility', 'kF7rQmSRlq0', 'SOLID Principles: Do You Really Understand Them?', 'Alex Hyett (англ.)', ''),
+               ('## Шпаргалка', '4XLQPh3leg4', 'Understanding the SOLID Principles in 10 Minutes', 'The Serious CTO (англ.)', '')],
+    'm15-l1': [('## Метод как значение', 'uAhVpw8zzm4', 'C# delegates in 8 minutes', 'tutorialsEU (англ.)', '')],
+    'm15-l2': [('## Чем событие отличается', 'wbzQ8qnumdw', 'Delegates & Events in C#', 'LogicUnboxed (англ.)', '')],
+    'm15-l3': [('## Ленивость (отложенное выполнение)', 'uv74SZ5MX5Q', 'C# yield: creating iterators for beginners', 'tutorialsEU (англ.)', '')],
+    'm15-l4': [('## Свой IDisposable', 'SxP_ac0cu90', 'Using IDisposable in C#', 'Everything C# (англ.)', '')],
     'm13-l2': [('## Виды ограничений', 'u3a_7Ii3axE', 'C# Generic Constraints Explained', 'Developer Thing (англ.)', '')],
 }
 

@@ -274,5 +274,18 @@ namespace Xunit
             catch (Exception e) { thrown = e; }
             return CheckThrows<T>(thrown, true);
         }
+
+        public static async Task<T> ThrowsAnyAsync<T>(Func<Task> testCode) where T : Exception
+        {
+            Exception thrown = null;
+            try { await testCode(); }
+            catch (Exception e) { thrown = e; }
+            return CheckThrows<T>(thrown, false);
+        }
+
+        public static void NotSame(object expected, object actual)
+        {
+            if (ReferenceEquals(expected, actual)) Fail("Assert.NotSame: ожидались разные объекты", "");
+        }
     }
 }

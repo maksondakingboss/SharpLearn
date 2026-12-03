@@ -1,0 +1,475 @@
+{
+ "id": "m15",
+ "title": "Делегаты, события, IEnumerable, IDisposable",
+ "description": "Func и Action, события, yield return, using и освобождение ресурсов",
+ "lessons": [
+  {
+   "id": "m15-l1",
+   "title": "Делегаты: Func, Action и свои",
+   "md": "Представь, что ты оставляешь на складе записку: \"когда привезут молоко, позвони вот по этому номеру\". Ты передаешь не\nсам звонок, а **инструкцию, что сделать потом**. Делегат в C# это переменная, в которой лежит **метод**.\n\nВ модуле 10 ты уже передавал лямбды в LINQ: `Where(x => x > 0)`. Там параметр имел тип делегата `Func<int, bool>`.\n\n## Готовые делегаты\n\n| Тип | Что за метод | Пример |\n|---|---|---|\n| `Action` | без параметров, ничего не возвращает | `Action hello = () => Console.WriteLine(\"привет\");` |\n| `Action<T>` | принимает `T`, ничего не возвращает | `Action<string> log = s => Console.WriteLine(s);` |\n| `Func<TResult>` | без параметров, возвращает `TResult` | `Func<int> dice = () => Random.Shared.Next(1, 7);` |\n| `Func<T, TResult>` | принимает `T`, возвращает `TResult` | `Func<int, int> twice = x => x * 2;` |\n| `Func<T1, T2, TResult>` | два параметра | `Func<int, int, int> add = (a, b) => a + b;` |\n| `Predicate<T>` | принимает `T`, возвращает `bool` | `Predicate<int> isEven = x => x % 2 == 0;` |\n\nПоследний параметр типа у `Func` всегда **результат**. Вызывается делегат как обычный метод:\n\n```csharp\nFunc<decimal, decimal> withVat = price => price * 1.2m;\nConsole.WriteLine(withVat(100m));   // 120.0\n```\n\n[[video:uAhVpw8zzm4|C# delegates in 8 minutes|tutorialsEU (англ.)|8:01]]\n\n## Метод как значение\n\nВ делегат можно положить не только лямбду, но и обычный метод (без скобок, это называется **method group**):\n\n```csharp\nFunc<string, int> parse = int.Parse;\nAction<string> print = Console.WriteLine;\nprint(parse(\"42\").ToString());\n\nvar steps = new List<Func<int, int>> { x => x + 1, Square, x => -x };\nint value = 3;\nforeach (var step in steps) value = step(value);\nConsole.WriteLine(value);   // -16\n\nstatic int Square(int x) => x * x;\n```\n\n## Свой тип делегата\n\nИногда удобно дать делегату имя, чтобы было понятно, что он значит:\n\n```csharp\npublic delegate string? Rule(Product p);   // правило проверки: вернуть ошибку или null\n\nRule positivePrice = p => p.Price > 0 ? null : \"цена должна быть больше 0\";\n```\n\n`Rule` это то же самое, что `Func<Product, string?>`, только с говорящим именем.\n\n## Замыкания\n\nЛямбда может использовать переменные снаружи себя. Она **запоминает саму переменную**, а не ее значение\nв момент создания. Так можно делать \"фабрики\" функций:\n\n```csharp\nFunc<int, bool> MoreThan(int limit) => x => x > limit;   // limit запомнился внутри лямбды\n\nvar bigOrders = MoreThan(1000);\nConsole.WriteLine(bigOrders(1500));   // True\n```\n\n## Несколько методов в одном делегате\n\nДелегат может хранить **цепочку** методов: `+=` добавляет, `-=` убирает. При вызове они выполнятся по очереди:\n\n```csharp\nAction<string> log = s => Console.WriteLine($\"консоль: {s}\");\nlog += s => File.AppendAllText(\"log.txt\", s + \"\\n\");\nlog(\"отгрузка A1\");   // выполнятся оба\n```\n\nНа этом построены события, о них следующий урок.\n\n> **Частая ошибка новичка.** Вызывать делегат, в котором ничего нет: `Action a = null; a();` дает\n> `NullReferenceException`. Безопасный вызов: `a?.Invoke();`.\n\n## Проверь себя\n\nКакой тип у лямбды `(string s, int n) => s.Length > n`?\n\n<details><summary>Ответ</summary>\n\n`Func<string, int, bool>`: два параметра и результат `bool` последним.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: делегаты",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/delegates/"
+    },
+    {
+     "title": "METANIT: делегаты",
+     "url": "https://metanit.com/sharp/tutorial/3.13.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m15-l2",
+   "title": "События",
+   "md": "Ты подписываешься на рассылку магазина: магазин не знает, кто ты и что ты будешь делать с письмом, он просто\nотправляет всем подписчикам. Ты в любой момент можешь отписаться. **Событие (event)** в C# работает так же.\n\n## Объявление и вызов\n\n```csharp\nvar inventory = new Inventory(threshold: 5);\ninventory.LowStock += (sender, e) => Console.WriteLine($\"Мало {e.Sku}: {e.Quantity}\");   // подписка\ninventory.Add(\"A1\", 10);\ninventory.Remove(\"A1\", 7);   // Мало A1: 3\n\npublic class LowStockEventArgs : EventArgs\n{\n    public string Sku { get; }\n    public int Quantity { get; }\n    public LowStockEventArgs(string sku, int quantity) { Sku = sku; Quantity = quantity; }\n}\n\npublic class Inventory\n{\n    private readonly Dictionary<string, int> _stock = new();\n    private readonly int _threshold;\n    public Inventory(int threshold) => _threshold = threshold;\n\n    public event EventHandler<LowStockEventArgs>? LowStock;   // событие\n\n    public void Add(string sku, int qty) => _stock[sku] = _stock.GetValueOrDefault(sku) + qty;\n\n    public bool Remove(string sku, int qty)\n    {\n        int have = _stock.GetValueOrDefault(sku);\n        if (have < qty) return false;\n        _stock[sku] = have - qty;\n        if (_stock[sku] < _threshold)\n            LowStock?.Invoke(this, new LowStockEventArgs(sku, _stock[sku]));   // оповестить подписчиков\n        return true;\n    }\n}\n```\n\n[[video:wbzQ8qnumdw|Delegates & Events in C#|LogicUnboxed (англ.)|5:25]]\n\n## Чем событие отличается от обычного делегата\n\nСлово `event` ограничивает, что можно делать **снаружи** класса:\n\n| Действие | Публичное поле-делегат | Событие (`event`) |\n|---|---|---|\n| подписаться `+=` и отписаться `-=` | да | да |\n| вызвать | да, кто угодно | **только сам класс** |\n| перезаписать `= null` и стереть чужие подписки | да | нет |\n\nПоэтому для оповещений всегда используют `event`.\n\n## Соглашения .NET\n\n* тип события `EventHandler` или `EventHandler<TEventArgs>`, где аргументы наследуются от `EventArgs`;\n* обработчик получает `sender` (кто вызвал) и `e` (данные события);\n* вызов через `?.Invoke(...)`, потому что подписчиков может не быть;\n* для простых случаев часто используют и `event Action<T>`.\n\n## Отписка\n\nОтписаться можно только от **того же самого** делегата, поэтому обработчик, от которого планируют отписываться,\nсохраняют в переменную или делают методом:\n\n```csharp\nEventHandler<LowStockEventArgs> handler = (s, e) => Console.WriteLine(e.Sku);\ninventory.LowStock += handler;\ninventory.LowStock -= handler;   // работает\ninventory.LowStock -= (s, e) => Console.WriteLine(e.Sku);   // ничего не отпишет: это новая лямбда\n```\n\n> **Частая ошибка новичка.** Подписаться и забыть отписаться. Пока объект-источник жив, он держит ссылки на всех\n> подписчиков, и сборщик мусора не может их удалить. Это классическая утечка памяти в .NET.\n\n## Проверь себя\n\nПочему снаружи класса нельзя написать `inventory.LowStock(...)`, если `LowStock` объявлен как `event`?\n\n<details><summary>Ответ</summary>\n\nКлючевое слово `event` разрешает внешнему коду только подписываться и отписываться (`+=` и `-=`). Вызывать событие\nможет только класс, который его объявил: так никто посторонний не \"соврет\" подписчикам.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: события",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/programming-guide/events/"
+    },
+    {
+     "title": "METANIT: события",
+     "url": "https://metanit.com/sharp/tutorial/3.14.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m15-l3",
+   "title": "IEnumerable и yield",
+   "md": "Есть два способа отдать покупателю 1000 коробок. Можно сначала **сложить все на поддон** и выдать поддон целиком\n(это `List`). А можно поставить **конвейер**: коробка появляется, только когда покупатель готов ее забрать\n(это `IEnumerable` с `yield`). Конвейер не требует места под все сразу и может вообще не заканчиваться.\n\n## Что делает foreach\n\n`foreach` работает с любым объектом, у которого есть `GetEnumerator()`. Под капотом он делает примерно так:\n\n```csharp\nIEnumerator<int> e = numbers.GetEnumerator();\nwhile (e.MoveNext())          // перейти к следующему элементу; false, если их больше нет\n{\n    int x = e.Current;         // текущий элемент\n    Console.WriteLine(x);\n}\n```\n\n`IEnumerable<T>` это \"то, по чему можно пройти\", а `IEnumerator<T>` это \"курсор\", который идет по элементам.\n\n## yield return\n\nПисать курсор руками долго. C# умеет делать это сам: метод с `yield return` превращается в генератор.\n\n```csharp\nforeach (var x in Evens(10)) Console.Write(x + \" \");   // 0 2 4 6 8\n\nstatic IEnumerable<int> Evens(int limit)\n{\n    for (int i = 0; i < limit; i += 2)\n        yield return i;      // отдать элемент и \"заморозиться\" до следующего запроса\n}\n```\n\n`yield break` досрочно завершает последовательность.\n\n[[video:uv74SZ5MX5Q|C# yield: creating iterators for beginners|tutorialsEU (англ.)|5:52]]\n\n## Ленивость (отложенное выполнение)\n\nКод метода с `yield` **не выполняется при вызове**. Он идет ровно настолько, сколько элементов у него попросили.\nПоэтому можно писать бесконечные последовательности:\n\n```csharp\nforeach (var n in Naturals().Where(x => x % 7 == 0).Take(3))\n    Console.WriteLine(n);    // 7 14 21, и программа не зависнет\n\nstatic IEnumerable<int> Naturals()\n{\n    int i = 1;\n    while (true) yield return i++;\n}\n```\n\nLINQ устроен так же: `Where`, `Select`, `Take` ленивые, а `ToList`, `Count`, `Sum`, `First` заставляют пройти\nпоследовательность.\n\n## Ловушка: повторный проход\n\nЛенивая последовательность выполняется **каждый раз заново**, когда по ней идут:\n\n```csharp\nvar query = products.Where(p => SlowCheck(p));   // ничего не выполнилось\nint count = query.Count();       // прошли все товары\nvar first = query.First();       // прошли еще раз\nvar list = query.ToList();       // и еще раз\n```\n\nЕсли результат нужен несколько раз, сохрани его один раз: `var list = query.ToList();`.\n\n## Проверка аргументов в генераторе\n\nИз-за ленивости проверка аргументов в методе с `yield` сработает только при первом `MoveNext`, а не при вызове.\nЧтобы ошибка была сразу, метод делят на два: обычный проверяет аргументы, а внутренний делает `yield`:\n\n```csharp\npublic static IEnumerable<T> EveryNth<T>(IEnumerable<T> source, int n)\n{\n    if (n <= 0) throw new ArgumentOutOfRangeException(nameof(n));   // сработает сразу\n    return Iterate();\n\n    IEnumerable<T> Iterate()\n    {\n        int i = 0;\n        foreach (var x in source)\n            if (i++ % n == 0) yield return x;\n    }\n}\n```\n\n[[lc:284]]\n\n## Своя коллекция в foreach\n\nЧтобы по твоему классу можно было пройти `foreach` и применять LINQ, реализуй `IEnumerable<T>`:\n\n```csharp\npublic class Shelf : IEnumerable<Product>\n{\n    private readonly List<Product> _items = new();\n    public void Add(Product p) => _items.Add(p);\n\n    public IEnumerator<Product> GetEnumerator()\n    {\n        foreach (var p in _items) yield return p;\n    }\n\n    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();\n}\n```\n\nВторая строчка с `GetEnumerator` нужна для старого необобщенного интерфейса: это **явная реализация** из модуля 14.\nБонус: класс с `Add` и `IEnumerable` поддерживает инициализатор `new Shelf { milk, bread }`.\n\n> **Частая ошибка новичка.** Возвращать из метода `List<T>`, хотя вызывающему нужно только пройти по элементам.\n> Принимай и возвращай самый простой подходящий интерфейс: `IEnumerable<T>` или `IReadOnlyList<T>`.\n\n## Проверь себя\n\nСколько раз выполнится `SlowCheck`, если в `products` 10 товаров и код такой?\n\n```csharp\nvar q = products.Where(p => SlowCheck(p));\nvar a = q.Count();\nvar b = q.Any();\n```\n\n<details><summary>Ответ</summary>\n\n`Count` проверит все 10. `Any` пойдет заново и остановится на первом подходящем, то есть от 1 до 10 проверок.\nИтого от 11 до 20.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: итераторы",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/iterators"
+    },
+    {
+     "title": "Microsoft Learn: yield",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/yield"
+    },
+    {
+     "title": "METANIT: итераторы и yield",
+     "url": "https://metanit.com/sharp/tutorial/4.11.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": [
+    {
+     "num": 284,
+     "title": "Peeking Iterator",
+     "slug": "peeking-iterator",
+     "difficulty": "Medium"
+    }
+   ]
+  },
+  {
+   "id": "m15-l4",
+   "title": "IDisposable и using",
+   "md": "В библиотеке книгу надо **вернуть**, когда дочитал. Если все будут держать книги дома \"пока не понадобятся\nкому-то еще\", полки опустеют. Файлы, сетевые соединения, подключения к базе данных это такие же \"книги\": их\nвыдает операционная система, и их надо возвращать явно.\n\n## Почему не хватает сборщика мусора\n\nСборщик мусора (GC) освобождает **память** объектов, но делает это когда сам решит. А открытый файл или соединение\nс базой это ресурс операционной системы, и держать его до прихода GC плохо: файл остается заблокированным,\nсоединений в пуле не хватает.\n\nПоэтому такие классы реализуют интерфейс `IDisposable` с одним методом `Dispose()`: \"я закончил, освободи ресурс\".\n\n## using\n\n`using` гарантирует вызов `Dispose()`, даже если внутри случилось исключение:\n\n```csharp\nusing (var writer = new StreamWriter(\"report.txt\"))\n{\n    writer.WriteLine(\"Отчет по складу\");\n}   // здесь вызовется writer.Dispose(), файл закроется\n\n// короткая форма: Dispose вызовется в конце текущего блока (метода)\nusing var reader = new StreamReader(\"report.txt\");\nConsole.WriteLine(reader.ReadLine());\n```\n\nЭто то же самое, что:\n\n```csharp\nvar writer = new StreamWriter(\"report.txt\");\ntry\n{\n    writer.WriteLine(\"Отчет по складу\");\n}\nfinally\n{\n    writer.Dispose();\n}\n```\n\n[[video:SxP_ac0cu90|Using IDisposable in C#|Everything C# (англ.)|4:48]]\n\n## Свой IDisposable\n\nШаблон `using` полезен не только для файлов. Его используют везде, где есть пара действий \"начать и обязательно закончить\":\nтранзакция, блокировка, замер времени.\n\n```csharp\npublic class StockTransaction : IDisposable\n{\n    private bool _disposed;\n    private bool _committed;\n\n    public void Commit()\n    {\n        ObjectDisposedException.ThrowIf(_disposed, this);   // после Dispose пользоваться нельзя\n        _committed = true;\n    }\n\n    public void Dispose()\n    {\n        if (_disposed) return;          // повторный Dispose ничего не делает\n        if (!_committed) Rollback();    // не подтвердили: откатываем\n        _disposed = true;\n    }\n\n    private void Rollback() { /* ... */ }\n}\n```\n\nПравила хорошего `Dispose`:\n\n* его можно вызывать **несколько раз** без ошибок;\n* после него методы объекта бросают `ObjectDisposedException`;\n* он не должен бросать исключения сам.\n\n> **Частая ошибка новичка.** Создать `HttpClient`, `SqlConnection` или `FileStream` и не вызвать `Dispose`.\n> Программа работает, пока ресурсов хватает, а потом падает на нагрузке. Видишь `IDisposable`, пиши `using`.\n\n## Проверь себя\n\nВызовется ли `Dispose`, если внутри блока `using` выбросилось исключение?\n\n<details><summary>Ответ</summary>\n\nДа. `using` разворачивается в `try ... finally`, а `finally` выполняется всегда.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: using",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/statements/using"
+    },
+    {
+     "title": "Microsoft Learn: реализация Dispose",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/standard/garbage-collection/implementing-dispose"
+    },
+    {
+     "title": "METANIT: IDisposable",
+     "url": "https://metanit.com/sharp/tutorial/8.2.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  }
+ ],
+ "problems": [
+  {
+   "id": "m15-pipeline",
+   "title": "Конвейер преобразований",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Напиши класс `Pipeline`, который хранит шаги-функции `Func<int, int>` и применяет их по очереди:\n\n* `Pipeline Add(Func<int, int> step)` добавляет шаг и возвращает **этот же** конвейер, чтобы можно было писать цепочкой;\n* `int Run(int input)` прогоняет число через все шаги по порядку (без шагов вернет само число);\n* свойство `int Count` количество шагов.\n\nЕще нужен статический метод `Funcs.Compose(params Func<int, int>[] steps)`, который возвращает **одну** функцию, равную всем шагам подряд.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class Pipeline\n{\n    public int Count => throw new NotImplementedException();\n    public Pipeline Add(Func<int, int> step) => throw new NotImplementedException();\n    public int Run(int input) => throw new NotImplementedException();\n}\n\npublic static class Funcs\n{\n    public static Func<int, int> Compose(params Func<int, int>[] steps) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Храни шаги в `List<Func<int, int>>`, а вызывай как обычный метод: `step(value)`.",
+    "`return this;` в конце `Add` позволяет писать `new Pipeline().Add(...).Add(...)`.",
+    "`Compose` возвращает лямбду, внутри которой цикл по `steps`: лямбда \"запомнит\" массив."
+   ],
+   "solution": "public class Pipeline\n{\n    private readonly List<Func<int, int>> _steps = new();\n\n    public int Count => _steps.Count;\n\n    public Pipeline Add(Func<int, int> step)\n    {\n        _steps.Add(step);\n        return this;\n    }\n\n    public int Run(int input)\n    {\n        foreach (var step in _steps) input = step(input);\n        return input;\n    }\n}\n\npublic static class Funcs\n{\n    public static Func<int, int> Compose(params Func<int, int>[] steps) => x =>\n    {\n        foreach (var s in steps) x = s(x);\n        return x;\n    };\n}\n",
+   "testsSource": "public class PipelineTests\n{\n    static int Square(int x) => x * x;\n\n    [Fact]\n    public void Пустой_конвейер()\n    {\n        var p = new Pipeline();\n        Assert.Equal(0, p.Count);\n        Assert.Equal(7, p.Run(7));\n    }\n\n    [Fact]\n    public void Шаги_по_порядку()\n    {\n        var p = new Pipeline().Add(x => x + 1).Add(Square).Add(x => -x);\n        Assert.Equal(3, p.Count);\n        Assert.Equal(-16, p.Run(3));\n        Assert.Equal(-1, p.Run(0));\n    }\n\n    [Fact]\n    public void Add_возвращает_тот_же_объект()\n    {\n        var p = new Pipeline();\n        Assert.Same(p, p.Add(x => x));\n    }\n\n    [Fact]\n    public void Конвейер_можно_запускать_много_раз()\n    {\n        var p = new Pipeline().Add(x => x * 10);\n        Assert.Equal(10, p.Run(1));\n        Assert.Equal(20, p.Run(2));\n    }\n\n    [Fact]\n    public void Композиция()\n    {\n        Func<int, int> f = Funcs.Compose(x => x * 2, x => x + 3);\n        Assert.Equal(13, f(5));\n        Assert.Equal(4, Funcs.Compose()(4));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Пустой конвейер",
+     "sample": false
+    },
+    {
+     "name": "Шаги по порядку",
+     "sample": false
+    },
+    {
+     "name": "Add возвращает тот же объект",
+     "sample": false
+    },
+    {
+     "name": "Конвейер можно запускать много раз",
+     "sample": false
+    },
+    {
+     "name": "Композиция",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-validators",
+   "title": "Правила проверки на делегатах",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Объяви свой тип делегата `public delegate string? Rule(Product p);`: правило возвращает текст ошибки или `null`, если все хорошо. `Product` это `record Product(string Name, decimal Price, int Qty)`.\n\n* `ProductValidator` с методами `void AddRule(Rule rule)` и `IReadOnlyList<string> Validate(Product p)`: ошибки всех правил в порядке добавления;\n* статический класс `Rules` с готовыми правилами: поле или свойство `NameRequired` (`нет названия` для пустого или из пробелов названия), `PositivePrice` (`цена должна быть больше 0`) и метод-фабрика `Rule MaxQty(int max)` (`количество больше <max>`).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public record Product(string Name, decimal Price, int Qty);\n\n// TODO: объяви делегат Rule\n\npublic class ProductValidator\n{\n    // TODO: AddRule и Validate\n}\n\npublic static class Rules\n{\n    // TODO: NameRequired, PositivePrice, MaxQty(int max)\n}\n",
+   "hints": [
+    "Объявление делегата похоже на сигнатуру метода со словом `delegate`: `public delegate string? Rule(Product p);`.",
+    "Готовое правило можно хранить в статическом свойстве: `public static Rule PositivePrice { get; } = p => ...;`.",
+    "`MaxQty` возвращает лямбду, которая использует параметр `max`: это замыкание."
+   ],
+   "solution": "public record Product(string Name, decimal Price, int Qty);\n\npublic delegate string? Rule(Product p);\n\npublic class ProductValidator\n{\n    private readonly List<Rule> _rules = new();\n\n    public void AddRule(Rule rule) => _rules.Add(rule);\n\n    public IReadOnlyList<string> Validate(Product p)\n    {\n        var errors = new List<string>();\n        foreach (var rule in _rules)\n        {\n            var error = rule(p);\n            if (error is not null) errors.Add(error);\n        }\n        return errors;\n    }\n}\n\npublic static class Rules\n{\n    public static Rule NameRequired { get; } = p => string.IsNullOrWhiteSpace(p.Name) ? \"нет названия\" : null;\n    public static Rule PositivePrice { get; } = p => p.Price > 0 ? null : \"цена должна быть больше 0\";\n    public static Rule MaxQty(int max) => p => p.Qty > max ? $\"количество больше {max}\" : null;\n}\n",
+   "testsSource": "public class ValidatorTests\n{\n    [Fact]\n    public void Rule_это_делегат()\n    {\n        Assert.True(typeof(Rule).IsSubclassOf(typeof(Delegate)));\n    }\n\n    [Fact]\n    public void Без_правил_ошибок_нет()\n    {\n        Assert.Empty(new ProductValidator().Validate(new Product(\"\", -1m, 0)));\n    }\n\n    [Fact]\n    public void Готовые_правила()\n    {\n        var v = new ProductValidator();\n        v.AddRule(Rules.NameRequired);\n        v.AddRule(Rules.PositivePrice);\n        v.AddRule(Rules.MaxQty(100));\n        Assert.Empty(v.Validate(new Product(\"Молоко\", 42m, 100)));\n        Assert.Equal(new[] { \"нет названия\", \"цена должна быть больше 0\", \"количество больше 100\" },\n                     v.Validate(new Product(\"  \", 0m, 101)));\n    }\n\n    [Fact]\n    public void Фабрика_запоминает_параметр()\n    {\n        Rule small = Rules.MaxQty(5), big = Rules.MaxQty(500);\n        var p = new Product(\"Сыр\", 10m, 50);\n        Assert.Equal(\"количество больше 5\", small(p));\n        Assert.Null(big(p));\n    }\n\n    [Fact]\n    public void Свое_правило_лямбдой()\n    {\n        var v = new ProductValidator();\n        v.AddRule(p => p.Name.StartsWith(\"Тест\") ? \"тестовый товар\" : null);\n        v.AddRule(Rules.PositivePrice);\n        Assert.Equal(new[] { \"тестовый товар\" }, v.Validate(new Product(\"Тест-1\", 5m, 1)));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Rule это делегат",
+     "sample": false
+    },
+    {
+     "name": "Без правил ошибок нет",
+     "sample": false
+    },
+    {
+     "name": "Готовые правила",
+     "sample": false
+    },
+    {
+     "name": "Фабрика запоминает параметр",
+     "sample": false
+    },
+    {
+     "name": "Свое правило лямбдой",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-low-stock-event",
+   "title": "Событие \"мало товара\"",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сделай класс `Inventory(int threshold)` с событием\n\n```csharp\npublic event EventHandler<LowStockEventArgs>? LowStock;\n```\n\nи классом аргументов `LowStockEventArgs : EventArgs` со свойствами `Sku` и `Quantity`. Методы:\n\n* `void Add(string sku, int qty)`;\n* `bool Remove(string sku, int qty)`: если товара не хватает, вернуть `false` и ничего не менять; иначе уменьшить остаток и, если он стал меньше порога, вызвать событие (отправитель это сам склад);\n* `int Quantity(string sku)` (неизвестный артикул дает 0).\n\nЕсли подписчиков нет, ничего падать не должно.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class LowStockEventArgs\n{\n    // TODO: наследование от EventArgs, свойства Sku и Quantity\n    public string Sku => throw new NotImplementedException();\n    public int Quantity => throw new NotImplementedException();\n}\n\npublic class Inventory\n{\n    public Inventory(int threshold) { }\n\n    // TODO: событие LowStock\n\n    public void Add(string sku, int qty) => throw new NotImplementedException();\n    public bool Remove(string sku, int qty) => throw new NotImplementedException();\n    public int Quantity(string sku) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Безопасный вызов события: `LowStock?.Invoke(this, new LowStockEventArgs(sku, left));`.",
+    "Вызывай событие только после успешного списания.",
+    "Для `Quantity` подойдет `_stock.GetValueOrDefault(sku)`."
+   ],
+   "solution": "public class LowStockEventArgs : EventArgs\n{\n    public string Sku { get; }\n    public int Quantity { get; }\n    public LowStockEventArgs(string sku, int quantity) { Sku = sku; Quantity = quantity; }\n}\n\npublic class Inventory\n{\n    private readonly Dictionary<string, int> _stock = new();\n    private readonly int _threshold;\n\n    public Inventory(int threshold) => _threshold = threshold;\n\n    public event EventHandler<LowStockEventArgs>? LowStock;\n\n    public void Add(string sku, int qty) => _stock[sku] = Quantity(sku) + qty;\n\n    public int Quantity(string sku) => _stock.GetValueOrDefault(sku);\n\n    public bool Remove(string sku, int qty)\n    {\n        int have = Quantity(sku);\n        if (have < qty) return false;\n        _stock[sku] = have - qty;\n        if (have - qty < _threshold) LowStock?.Invoke(this, new LowStockEventArgs(sku, have - qty));\n        return true;\n    }\n}\n",
+   "testsSource": "public class EventTests\n{\n    [Fact]\n    public void LowStock_это_событие()\n    {\n        Assert.NotNull(typeof(Inventory).GetEvent(\"LowStock\"));\n        Assert.True(typeof(LowStockEventArgs).IsSubclassOf(typeof(EventArgs)));\n    }\n\n    [Fact]\n    public void Остатки()\n    {\n        var inv = new Inventory(5);\n        inv.Add(\"A1\", 10);\n        inv.Add(\"A1\", 2);\n        Assert.Equal(12, inv.Quantity(\"A1\"));\n        Assert.Equal(0, inv.Quantity(\"B2\"));\n        Assert.True(inv.Remove(\"A1\", 2));\n        Assert.False(inv.Remove(\"A1\", 11));\n        Assert.Equal(10, inv.Quantity(\"A1\"));\n    }\n\n    [Fact]\n    public void Без_подписчиков_не_падает()\n    {\n        var inv = new Inventory(5);\n        inv.Add(\"A1\", 3);\n        Assert.True(inv.Remove(\"A1\", 1));\n    }\n\n    [Fact]\n    public void Событие_при_малом_остатке()\n    {\n        var inv = new Inventory(5);\n        var got = new List<(object? Sender, string Sku, int Qty)>();\n        inv.LowStock += (s, e) => got.Add((s, e.Sku, e.Quantity));\n        inv.Add(\"A1\", 10);\n        inv.Remove(\"A1\", 5);      // осталось 5: не меньше порога\n        Assert.Empty(got);\n        inv.Remove(\"A1\", 2);      // осталось 3\n        inv.Remove(\"A1\", 1);      // осталось 2\n        Assert.Equal(2, got.Count);\n        Assert.Same(inv, got[0].Sender);\n        Assert.Equal(\"A1\", got[0].Sku);\n        Assert.Equal(3, got[0].Qty);\n        Assert.Equal(2, got[1].Qty);\n    }\n\n    [Fact]\n    public void Неудачное_списание_не_вызывает_событие()\n    {\n        var inv = new Inventory(5);\n        int calls = 0;\n        inv.LowStock += (s, e) => calls++;\n        inv.Add(\"A1\", 2);\n        inv.Remove(\"A1\", 3);\n        Assert.Equal(0, calls);\n    }\n\n    [Fact]\n    public void Несколько_подписчиков_и_отписка()\n    {\n        var inv = new Inventory(10);\n        int a = 0, b = 0;\n        EventHandler<LowStockEventArgs> ha = (s, e) => a++;\n        inv.LowStock += ha;\n        inv.LowStock += (s, e) => b++;\n        inv.Add(\"X\", 5);\n        inv.Remove(\"X\", 1);\n        inv.LowStock -= ha;\n        inv.Remove(\"X\", 1);\n        Assert.Equal(1, a);\n        Assert.Equal(2, b);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "LowStock это событие",
+     "sample": false
+    },
+    {
+     "name": "Остатки",
+     "sample": false
+    },
+    {
+     "name": "Без подписчиков не падает",
+     "sample": false
+    },
+    {
+     "name": "Событие при малом остатке",
+     "sample": false
+    },
+    {
+     "name": "Неудачное списание не вызывает событие",
+     "sample": false
+    },
+    {
+     "name": "Несколько подписчиков и отписка",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-countdown",
+   "title": "Обратный отсчет с событиями",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Сделай класс `Countdown(int seconds)` с двумя событиями на готовых делегатах:\n\n* `public event Action<int>? Tick;` вызывается для каждого оставшегося числа секунд: `seconds`, `seconds - 1`, ..., `1`;\n* `public event Action? Finished;` вызывается один раз в конце.\n\nМетод `void Run()` проводит отсчет (без реальных пауз). Если `seconds <= 0`, конструктор бросает `ArgumentOutOfRangeException`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class Countdown\n{\n    public Countdown(int seconds) { }\n\n    // TODO: события Tick и Finished\n\n    public void Run() => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Событие на готовом делегате: `public event Action<int>? Tick;`.",
+    "Отписка работает, потому что тест убирает **ту же самую** переменную `handler`."
+   ],
+   "solution": "public class Countdown\n{\n    private readonly int _seconds;\n\n    public Countdown(int seconds)\n    {\n        if (seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));\n        _seconds = seconds;\n    }\n\n    public event Action<int>? Tick;\n    public event Action? Finished;\n\n    public void Run()\n    {\n        for (int s = _seconds; s >= 1; s--) Tick?.Invoke(s);\n        Finished?.Invoke();\n    }\n}\n",
+   "testsSource": "public class CountdownTests\n{\n    [Fact]\n    public void Тики_и_финиш()\n    {\n        var c = new Countdown(3);\n        var log = new List<string>();\n        c.Tick += n => log.Add(n.ToString());\n        c.Finished += () => log.Add(\"старт!\");\n        c.Run();\n        Assert.Equal(new[] { \"3\", \"2\", \"1\", \"старт!\" }, log);\n    }\n\n    [Fact]\n    public void Без_подписчиков()\n    {\n        new Countdown(2).Run();\n    }\n\n    [Fact]\n    public void Отписка()\n    {\n        var c = new Countdown(2);\n        int ticks = 0;\n        Action<int> handler = n => ticks++;\n        c.Tick += handler;\n        c.Run();\n        c.Tick -= handler;\n        c.Run();\n        Assert.Equal(2, ticks);\n    }\n\n    [Fact]\n    public void Это_события()\n    {\n        Assert.NotNull(typeof(Countdown).GetEvent(\"Tick\"));\n        Assert.NotNull(typeof(Countdown).GetEvent(\"Finished\"));\n    }\n\n    [Fact]\n    public void Неверное_число()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => new Countdown(0));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Тики и финиш",
+     "sample": false
+    },
+    {
+     "name": "Без подписчиков",
+     "sample": false
+    },
+    {
+     "name": "Отписка",
+     "sample": false
+    },
+    {
+     "name": "Это события",
+     "sample": false
+    },
+    {
+     "name": "Неверное число",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-sequences",
+   "title": "Генераторы на yield",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Напиши статический класс `Sequences` с тремя методами на `yield return`:\n\n* `IEnumerable<int> Range(int start, int count, int step)`: `count` чисел, начиная со `start`, с шагом `step`;\n* `IEnumerable<long> Fibonacci()`: **бесконечная** последовательность 0, 1, 1, 2, 3, 5, ...;\n* `IEnumerable<T> EveryNth<T>(IEnumerable<T> source, int n)`: элементы с индексами 0, n, 2n, ...\n\nВсе методы должны быть ленивыми: тесты проверят, что они не читают лишнего.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public static class Sequences\n{\n    public static IEnumerable<int> Range(int start, int count, int step) => throw new NotImplementedException();\n\n    public static IEnumerable<long> Fibonacci() => throw new NotImplementedException();\n\n    public static IEnumerable<T> EveryNth<T>(IEnumerable<T> source, int n) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Бесконечный генератор это `while (true) { yield return ...; }`: он не зависнет, потому что выполняется по запросу.",
+    "Обмен двух переменных одной строкой: `(a, b) = (b, a + b);`.",
+    "Тест на ленивость упадет, если сначала сделать `source.ToList()`: нельзя читать весь источник заранее."
+   ],
+   "solution": "public static class Sequences\n{\n    public static IEnumerable<int> Range(int start, int count, int step)\n    {\n        for (int i = 0; i < count; i++)\n            yield return start + i * step;\n    }\n\n    public static IEnumerable<long> Fibonacci()\n    {\n        long a = 0, b = 1;\n        while (true)\n        {\n            yield return a;\n            (a, b) = (b, a + b);\n        }\n    }\n\n    public static IEnumerable<T> EveryNth<T>(IEnumerable<T> source, int n)\n    {\n        int i = 0;\n        foreach (var x in source)\n        {\n            if (i % n == 0) yield return x;\n            i++;\n        }\n    }\n}\n",
+   "testsSource": "public class SequencesTests\n{\n    static IEnumerable<int> CountReads(int[] data, List<int> reads)\n    {\n        foreach (var x in data) { reads.Add(x); yield return x; }\n    }\n\n    [Fact]\n    public void Диапазон()\n    {\n        Assert.Equal(new[] { 5, 8, 11, 14 }, Sequences.Range(5, 4, 3));\n        Assert.Equal(new[] { 0, -2 }, Sequences.Range(0, 2, -2));\n        Assert.Empty(Sequences.Range(1, 0, 1));\n    }\n\n    [Fact]\n    public void Фибоначчи_бесконечный()\n    {\n        Assert.Equal(new long[] { 0, 1, 1, 2, 3, 5, 8, 13, 21, 34 }, Sequences.Fibonacci().Take(10));\n        Assert.Equal(12586269025L, Sequences.Fibonacci().Skip(50).First());\n    }\n\n    [Fact]\n    public void Каждый_n_й()\n    {\n        Assert.Equal(new[] { \"a\", \"d\", \"g\" }, Sequences.EveryNth(new[] { \"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\" }, 3));\n        Assert.Equal(new[] { 1, 2, 3 }, Sequences.EveryNth(new[] { 1, 2, 3 }, 1));\n    }\n\n    [Fact]\n    public void Ленивость()\n    {\n        var reads = new List<int>();\n        var q = Sequences.EveryNth(CountReads(new[] { 10, 20, 30, 40, 50 }, reads), 2);\n        Assert.Empty(reads);                     // при вызове ничего не прочитано\n        Assert.Equal(10, q.First());\n        Assert.Equal(new[] { 10 }, reads);      // прочитан ровно один элемент\n    }\n\n    [Fact]\n    public void Range_тоже_ленивый()\n    {\n        Assert.Equal(new[] { 0, 1, 2 }, Sequences.Range(0, int.MaxValue, 1).Take(3));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Диапазон",
+     "sample": false
+    },
+    {
+     "name": "Фибоначчи бесконечный",
+     "sample": false
+    },
+    {
+     "name": "Каждый n й",
+     "sample": false
+    },
+    {
+     "name": "Ленивость",
+     "sample": false
+    },
+    {
+     "name": "Range тоже ленивый",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-batch",
+   "title": "Пачки элементов (свой Chunk)",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "На склад приходят тысячи строк, а отправлять их в базу надо пачками. Напиши метод-расширение\n\n```csharp\npublic static IEnumerable<T[]> Batch<T>(this IEnumerable<T> source, int size)\n```\n\nв статическом классе `BatchExtensions`. Он отдает элементы массивами по `size` штук, последняя пачка может быть меньше. Метод ленивый (работает даже с бесконечным источником), но неверный `size` (≤ 0) должен вызывать `ArgumentOutOfRangeException` **сразу при вызове**, а не когда начнут перебирать результат. Готовый `Chunk` не используй.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public static class BatchExtensions\n{\n    public static IEnumerable<T[]> Batch<T>(this IEnumerable<T> source, int size)\n    {\n        throw new NotImplementedException();\n    }\n}\n",
+   "hints": [
+    "Метод-расширение: статический метод в статическом классе, первый параметр со словом `this`.",
+    "Чтобы ошибка была сразу, а перебор ленивый, раздели метод: проверка снаружи, `yield` во внутренней локальной функции.",
+    "Каждую пачку отдавай новым массивом (`ToArray()`), иначе все пачки окажутся одним и тем же объектом."
+   ],
+   "solution": "public static class BatchExtensions\n{\n    public static IEnumerable<T[]> Batch<T>(this IEnumerable<T> source, int size)\n    {\n        if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));\n        return Iterate();\n\n        IEnumerable<T[]> Iterate()\n        {\n            var bucket = new List<T>(size);\n            foreach (var item in source)\n            {\n                bucket.Add(item);\n                if (bucket.Count == size)\n                {\n                    yield return bucket.ToArray();\n                    bucket.Clear();\n                }\n            }\n            if (bucket.Count > 0) yield return bucket.ToArray();\n        }\n    }\n}\n",
+   "testsSource": "public class BatchTests\n{\n    static IEnumerable<int> Endless()\n    {\n        int i = 0;\n        while (true) yield return i++;\n    }\n\n    [Fact]\n    public void Ровные_пачки()\n    {\n        var b = new[] { 1, 2, 3, 4, 5, 6 }.Batch(2).ToList();\n        Assert.Equal(3, b.Count);\n        Assert.Equal(new[] { 5, 6 }, b[2]);\n    }\n\n    [Fact]\n    public void Последняя_пачка_меньше()\n    {\n        var b = new[] { \"a\", \"b\", \"c\", \"d\", \"e\" }.Batch(3).ToList();\n        Assert.Equal(new[] { \"a\", \"b\", \"c\" }, b[0]);\n        Assert.Equal(new[] { \"d\", \"e\" }, b[1]);\n    }\n\n    [Fact]\n    public void Пустой_источник()\n    {\n        Assert.Empty(new int[0].Batch(4));\n    }\n\n    [Fact]\n    public void Бесконечный_источник()\n    {\n        var b = Endless().Batch(3).Skip(2).First();\n        Assert.Equal(new[] { 6, 7, 8 }, b);\n    }\n\n    [Fact]\n    public void Ошибка_сразу()\n    {\n        var source = new[] { 1, 2, 3 };\n        Assert.Throws<ArgumentOutOfRangeException>(() => source.Batch(0));\n        Assert.Throws<ArgumentOutOfRangeException>(() => source.Batch(-5));\n    }\n\n    [Fact]\n    public void Пачки_независимые()\n    {\n        var b = Enumerable.Range(1, 4).Batch(2).ToList();\n        b[0][0] = 100;\n        Assert.Equal(3, b[1][0]);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Ровные пачки",
+     "sample": false
+    },
+    {
+     "name": "Последняя пачка меньше",
+     "sample": false
+    },
+    {
+     "name": "Пустой источник",
+     "sample": false
+    },
+    {
+     "name": "Бесконечный источник",
+     "sample": false
+    },
+    {
+     "name": "Ошибка сразу",
+     "sample": false
+    },
+    {
+     "name": "Пачки независимые",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-shelf",
+   "title": "Своя коллекция в foreach",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Сделай класс `Shelf`, по которому можно пройти `foreach` и применять LINQ: он реализует `IEnumerable<Product>`. `Product` это `record Product(string Name, decimal Price)`.\n\n* `void Add(Product p)` и свойство `int Count`;\n* перебор отдает товары в порядке добавления;\n* `IEnumerable<Product> CheaperThan(decimal price)`: ленивый перебор товаров дешевле `price` (через `yield`).\n\nЕсли все сделано правильно, заработает и инициализатор коллекции `new Shelf { a, b }`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "using System.Collections;\n\npublic record Product(string Name, decimal Price);\n\npublic class Shelf   // TODO: : IEnumerable<Product>\n{\n    public int Count => throw new NotImplementedException();\n    public void Add(Product p) => throw new NotImplementedException();\n    public IEnumerable<Product> CheaperThan(decimal price) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Нужны два `GetEnumerator`: обобщенный публичный и явная реализация необобщенного `IEnumerable.GetEnumerator()`.",
+    "Внутри `GetEnumerator` достаточно `foreach (var p in _items) yield return p;`."
+   ],
+   "solution": "using System.Collections;\n\npublic record Product(string Name, decimal Price);\n\npublic class Shelf : IEnumerable<Product>\n{\n    private readonly List<Product> _items = new();\n\n    public int Count => _items.Count;\n\n    public void Add(Product p) => _items.Add(p);\n\n    public IEnumerable<Product> CheaperThan(decimal price)\n    {\n        foreach (var p in _items)\n            if (p.Price < price) yield return p;\n    }\n\n    public IEnumerator<Product> GetEnumerator()\n    {\n        foreach (var p in _items) yield return p;\n    }\n\n    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();\n}\n",
+   "testsSource": "public class ShelfTests\n{\n    static readonly Product Milk = new(\"Молоко\", 42m), Bread = new(\"Хлеб\", 20m), Cheese = new(\"Сыр\", 310m);\n\n    [Fact]\n    public void Реализует_IEnumerable()\n    {\n        Assert.True(typeof(IEnumerable<Product>).IsAssignableFrom(typeof(Shelf)));\n    }\n\n    [Fact]\n    public void Foreach_в_порядке_добавления()\n    {\n        var shelf = new Shelf();\n        shelf.Add(Milk);\n        shelf.Add(Bread);\n        var names = new List<string>();\n        foreach (var p in shelf) names.Add(p.Name);\n        Assert.Equal(new[] { \"Молоко\", \"Хлеб\" }, names);\n        Assert.Equal(2, shelf.Count);\n    }\n\n    [Fact]\n    public void Инициализатор_и_LINQ()\n    {\n        var shelf = new Shelf { Milk, Bread, Cheese };\n        Assert.Equal(372m, shelf.Sum(p => p.Price));\n        Assert.Equal(\"Сыр\", shelf.OrderByDescending(p => p.Price).First().Name);\n    }\n\n    [Fact]\n    public void Дешевле()\n    {\n        var shelf = new Shelf { Milk, Bread, Cheese };\n        Assert.Equal(new[] { Milk, Bread }, shelf.CheaperThan(100m));\n        Assert.Empty(shelf.CheaperThan(10m));\n    }\n\n    [Fact]\n    public void Пустая_полка()\n    {\n        Assert.Empty(new Shelf());\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Реализует IEnumerable",
+     "sample": false
+    },
+    {
+     "name": "Foreach в порядке добавления",
+     "sample": false
+    },
+    {
+     "name": "Инициализатор и LINQ",
+     "sample": false
+    },
+    {
+     "name": "Дешевле",
+     "sample": false
+    },
+    {
+     "name": "Пустая полка",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-stock-transaction",
+   "title": "Транзакция склада через using",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Изменения остатков должны применяться **все вместе или никак**. Сделай:\n\n* класс `Stock` с методами `int Quantity(string sku)`, `void Set(string sku, int qty)` и `StockTransaction Begin()`;\n* класс `StockTransaction : IDisposable` с методами `void Change(string sku, int delta)` и `void Commit()`.\n\nПравила:\n\n* `Change` только запоминает изменение, на складе ничего не меняется до `Commit`;\n* `Commit` применяет все изменения. Если хоть один остаток стал бы отрицательным, бросает `InvalidOperationException` и **ничего не применяет**. Повторный `Commit` тоже дает `InvalidOperationException`;\n* `Dispose` без `Commit` просто отбрасывает изменения. `Dispose` можно вызывать много раз;\n* после `Dispose` методы `Change` и `Commit` бросают `ObjectDisposedException`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class Stock\n{\n    public int Quantity(string sku) => throw new NotImplementedException();\n    public void Set(string sku, int qty) => throw new NotImplementedException();\n    public StockTransaction Begin() => throw new NotImplementedException();\n}\n\npublic class StockTransaction   // TODO: : IDisposable\n{\n    public void Change(string sku, int delta) => throw new NotImplementedException();\n    public void Commit() => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Изменения удобно копить в словаре `sku -> суммарная дельта`.",
+    "Сначала проверь **все** изменения, и только если проблем нет, применяй. Так получится \"все или ничего\".",
+    "`ObjectDisposedException.ThrowIf(_disposed, this);` одной строкой проверяет, не закрыт ли объект."
+   ],
+   "solution": "public class Stock\n{\n    private readonly Dictionary<string, int> _qty = new();\n    public int Quantity(string sku) => _qty.GetValueOrDefault(sku);\n    public void Set(string sku, int qty) => _qty[sku] = qty;\n    public StockTransaction Begin() => new StockTransaction(this);\n}\n\npublic class StockTransaction : IDisposable\n{\n    private readonly Stock _stock;\n    private readonly Dictionary<string, int> _changes = new();\n    private bool _committed, _disposed;\n\n    public StockTransaction(Stock stock) => _stock = stock;\n\n    public void Change(string sku, int delta)\n    {\n        ObjectDisposedException.ThrowIf(_disposed, this);\n        _changes[sku] = _changes.GetValueOrDefault(sku) + delta;\n    }\n\n    public void Commit()\n    {\n        ObjectDisposedException.ThrowIf(_disposed, this);\n        if (_committed) throw new InvalidOperationException(\"Транзакция уже подтверждена\");\n        foreach (var (sku, delta) in _changes)\n            if (_stock.Quantity(sku) + delta < 0)\n                throw new InvalidOperationException($\"Остаток {sku} станет отрицательным\");\n        foreach (var (sku, delta) in _changes)\n            _stock.Set(sku, _stock.Quantity(sku) + delta);\n        _committed = true;\n    }\n\n    public void Dispose()\n    {\n        if (_disposed) return;\n        _changes.Clear();\n        _disposed = true;\n    }\n}\n",
+   "testsSource": "public class TransactionTests\n{\n    static Stock Make()\n    {\n        var s = new Stock();\n        s.Set(\"A1\", 10);\n        s.Set(\"B2\", 3);\n        return s;\n    }\n\n    [Fact]\n    public void Это_IDisposable()\n    {\n        Assert.True(typeof(IDisposable).IsAssignableFrom(typeof(StockTransaction)));\n    }\n\n    [Fact]\n    public void Применяется_только_после_Commit()\n    {\n        var stock = Make();\n        using (var tx = stock.Begin())\n        {\n            tx.Change(\"A1\", -4);\n            tx.Change(\"C3\", 7);\n            Assert.Equal(10, stock.Quantity(\"A1\"));\n            tx.Commit();\n        }\n        Assert.Equal(6, stock.Quantity(\"A1\"));\n        Assert.Equal(7, stock.Quantity(\"C3\"));\n    }\n\n    [Fact]\n    public void Без_Commit_откат()\n    {\n        var stock = Make();\n        using (var tx = stock.Begin())\n        {\n            tx.Change(\"A1\", -4);\n        }\n        Assert.Equal(10, stock.Quantity(\"A1\"));\n    }\n\n    [Fact]\n    public void Все_или_ничего()\n    {\n        var stock = Make();\n        var tx = stock.Begin();\n        tx.Change(\"A1\", -5);\n        tx.Change(\"B2\", -4);\n        Assert.Throws<InvalidOperationException>(() => tx.Commit());\n        Assert.Equal(10, stock.Quantity(\"A1\"));\n        Assert.Equal(3, stock.Quantity(\"B2\"));\n    }\n\n    [Fact]\n    public void Несколько_изменений_одного_товара()\n    {\n        var stock = Make();\n        var tx = stock.Begin();\n        tx.Change(\"B2\", -3);\n        tx.Change(\"B2\", 5);\n        tx.Commit();\n        Assert.Equal(5, stock.Quantity(\"B2\"));\n    }\n\n    [Fact]\n    public void Повторный_Commit()\n    {\n        var tx = Make().Begin();\n        tx.Commit();\n        Assert.Throws<InvalidOperationException>(() => tx.Commit());\n    }\n\n    [Fact]\n    public void После_Dispose_нельзя()\n    {\n        var tx = Make().Begin();\n        tx.Dispose();\n        tx.Dispose();\n        Assert.Throws<ObjectDisposedException>(() => tx.Change(\"A1\", 1));\n        Assert.Throws<ObjectDisposedException>(() => tx.Commit());\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Это IDisposable",
+     "sample": false
+    },
+    {
+     "name": "Применяется только после Commit",
+     "sample": false
+    },
+    {
+     "name": "Без Commit откат",
+     "sample": false
+    },
+    {
+     "name": "Все или ничего",
+     "sample": false
+    },
+    {
+     "name": "Несколько изменений одного товара",
+     "sample": false
+    },
+    {
+     "name": "Повторный Commit",
+     "sample": false
+    },
+    {
+     "name": "После Dispose нельзя",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m15-connection-pool",
+   "title": "Пул соединений",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Склад ходит в базу данных через ограниченное число соединений. Сделай:\n\n* `ConnectionPool(int maxConnections)` со свойством `int OpenCount` и методом `Connection Open()`. Если открыто уже `maxConnections`, `Open` бросает `InvalidOperationException`;\n* `Connection : IDisposable` с методом `string Send(string query)`, который возвращает `#<номер>: <query>` (номер соединения в пуле: 1, 2, 3, ... по порядку открытия);\n* `Dispose` возвращает соединение в пул (уменьшает `OpenCount`) **ровно один раз**, сколько бы его ни вызывали. После `Dispose` метод `Send` бросает `ObjectDisposedException`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class ConnectionPool\n{\n    public ConnectionPool(int maxConnections) { }\n    public int OpenCount => throw new NotImplementedException();\n    public Connection Open() => throw new NotImplementedException();\n}\n\npublic class Connection   // TODO: : IDisposable\n{\n    public string Send(string query) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Соединение должно знать свой пул, чтобы в `Dispose` вернуть себя: передай пул в конструктор соединения.",
+    "Флаг `_disposed` защищает от двойного уменьшения счетчика.",
+    "Модификатор `internal` делает конструктор доступным внутри проекта, но не снаружи библиотеки."
+   ],
+   "solution": "public class ConnectionPool\n{\n    private readonly int _max;\n    private int _nextId;\n\n    public ConnectionPool(int maxConnections) => _max = maxConnections;\n\n    public int OpenCount { get; private set; }\n\n    public Connection Open()\n    {\n        if (OpenCount >= _max) throw new InvalidOperationException(\"Нет свободных соединений\");\n        OpenCount++;\n        return new Connection(this, ++_nextId);\n    }\n\n    internal void Release() => OpenCount--;\n}\n\npublic class Connection : IDisposable\n{\n    private readonly ConnectionPool _pool;\n    private readonly int _id;\n    private bool _disposed;\n\n    internal Connection(ConnectionPool pool, int id) { _pool = pool; _id = id; }\n\n    public string Send(string query)\n    {\n        ObjectDisposedException.ThrowIf(_disposed, this);\n        return $\"#{_id}: {query}\";\n    }\n\n    public void Dispose()\n    {\n        if (_disposed) return;\n        _disposed = true;\n        _pool.Release();\n    }\n}\n",
+   "testsSource": "public class PoolTests\n{\n    [Fact]\n    public void Открытие_и_закрытие()\n    {\n        var pool = new ConnectionPool(2);\n        using (var c = pool.Open())\n        {\n            Assert.Equal(1, pool.OpenCount);\n            Assert.Equal(\"#1: SELECT 1\", c.Send(\"SELECT 1\"));\n        }\n        Assert.Equal(0, pool.OpenCount);\n    }\n\n    [Fact]\n    public void Лимит()\n    {\n        var pool = new ConnectionPool(2);\n        var a = pool.Open();\n        var b = pool.Open();\n        Assert.Equal(\"#2: x\", b.Send(\"x\"));\n        Assert.Throws<InvalidOperationException>(() => pool.Open());\n        a.Dispose();\n        using var c = pool.Open();\n        Assert.Equal(\"#3: y\", c.Send(\"y\"));\n    }\n\n    [Fact]\n    public void Двойной_Dispose()\n    {\n        var pool = new ConnectionPool(3);\n        var a = pool.Open();\n        pool.Open();\n        a.Dispose();\n        a.Dispose();\n        Assert.Equal(1, pool.OpenCount);\n    }\n\n    [Fact]\n    public void После_Dispose_нельзя()\n    {\n        var pool = new ConnectionPool(1);\n        var a = pool.Open();\n        a.Dispose();\n        Assert.Throws<ObjectDisposedException>(() => a.Send(\"q\"));\n    }\n\n    [Fact]\n    public void Using_и_исключение()\n    {\n        var pool = new ConnectionPool(1);\n        try\n        {\n            using var c = pool.Open();\n            throw new Exception(\"сбой\");\n        }\n        catch (Exception) { }\n        Assert.Equal(0, pool.OpenCount);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Открытие и закрытие",
+     "sample": false
+    },
+    {
+     "name": "Лимит",
+     "sample": false
+    },
+    {
+     "name": "Двойной Dispose",
+     "sample": false
+    },
+    {
+     "name": "После Dispose нельзя",
+     "sample": false
+    },
+    {
+     "name": "Using и исключение",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}

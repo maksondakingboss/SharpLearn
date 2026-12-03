@@ -1,0 +1,463 @@
+{
+ "id": "m14",
+ "title": "ООП глубже и SOLID",
+ "description": "Абстрактный класс или интерфейс, принципы SOLID, зависимости через конструктор",
+ "lessons": [
+  {
+   "id": "m14-l1",
+   "title": "Абстрактный класс или интерфейс",
+   "md": "В модуле 9 ты уже видел наследование, абстрактные классы и интерфейсы. Теперь главный вопрос, который любят на\nсобеседованиях: **когда что выбирать**.\n\nПример из жизни. **Интерфейс** это должностная инструкция: \"кладовщик умеет принять товар и выдать товар\". Кто ее\nвыполняет и как, не важно, а один человек может совмещать несколько должностей. **Абстрактный класс** это\nнедостроенный дом от застройщика: стены и коммуникации уже есть (общий код), а планировку квартиры доделывает\nкаждый жилец сам (абстрактные методы).\n\n## Абстрактный класс\n\n```csharp\npublic abstract class Delivery\n{\n    public decimal Cost(double weightKg)                 // общий код для всех наследников\n    {\n        if (weightKg <= 0) throw new ArgumentOutOfRangeException(nameof(weightKg));\n        return Math.Max(MinCost, BaseCost(weightKg));\n    }\n\n    protected abstract decimal BaseCost(double weightKg);   // каждый наследник считает по-своему\n    protected virtual decimal MinCost => 0m;                // можно переопределить, а можно оставить\n}\n\npublic class Courier : Delivery\n{\n    protected override decimal BaseCost(double kg) => 80m + 10m * (decimal)kg;\n}\n```\n\n* создать объект `new Delivery()` нельзя, только наследника;\n* может хранить **поля и состояние**, иметь конструкторы и готовые методы;\n* класс наследуется **только от одного** базового класса.\n\nПрием выше называется **шаблонный метод (Template Method)**: общий алгоритм `Cost` записан один раз, а изменяемый\nшаг `BaseCost` отдан наследникам.\n\n[[video:06BrbJm7Sho|C# abstract classes|Bro Code (англ.)|2:36]]\n\n## Интерфейс\n\n```csharp\npublic interface IPriced { decimal Price { get; } }\npublic interface IWeighted { double WeightKg { get; } }\n\npublic class Milk : IPriced, IWeighted            // сколько угодно интерфейсов\n{\n    public decimal Price { get; }\n    public double WeightKg { get; }\n    public Milk(decimal price, double weightKg) { Price = price; WeightKg = weightKg; }\n}\n```\n\n* это **контракт**: набор методов и свойств без состояния;\n* класс (и даже `struct`) может реализовать **много** интерфейсов;\n* с C# 8 в интерфейсе можно написать метод с реализацией по умолчанию, но полей в нем по-прежнему нет.\n\n## Как выбирать\n\n| Вопрос | Интерфейс | Абстрактный класс |\n|---|---|---|\n| Нужен общий код или поля? | нет | да |\n| Типы родственные (\"является\")? | не обязательно | да, общий предок |\n| Нужно несколько \"ролей\" у одного класса? | да | нет, базовый класс один |\n| Будут подменять в тестах? | очень удобно | можно, но сложнее |\n\nПрактическое правило: **начинай с интерфейса**. Абстрактный класс добавляй, когда у реализаций появляется\nповторяющийся код. Часто используют оба: интерфейс как контракт и абстрактный класс как \"заготовку\" для реализаций.\n\n[[video:5p415gz2KBY|C# interfaces vs. abstract classes|tutorialsEU (англ.)|5:28]]\n\n## Проверка роли через is\n\nКогда объекты лежат в общей коллекции, проверить, умеет ли объект что-то, можно через `is`:\n\n```csharp\ndouble weight = 0;\nforeach (object item in items)\n    if (item is IWeighted w) weight += w.WeightKg;   // берем только то, что можно взвесить\n```\n\n## Явная реализация интерфейса\n\nЕсли два интерфейса требуют метод с одинаковым именем, а смысл разный, используют **явную реализацию**:\nметод доступен только через ссылку на интерфейс.\n\n```csharp\nvar t = new Thermometer(20);\nConsole.WriteLine(((ICelsius)t).Read());      // 20\nConsole.WriteLine(((IFahrenheit)t).Read());   // 68\n// t.Read();   // не скомпилируется: у самого класса публичного Read нет\n\npublic interface ICelsius { double Read(); }\npublic interface IFahrenheit { double Read(); }\n\npublic class Thermometer : ICelsius, IFahrenheit\n{\n    private readonly double _c;\n    public Thermometer(double c) => _c = c;\n    double ICelsius.Read() => _c;\n    double IFahrenheit.Read() => _c * 9 / 5 + 32;\n}\n```\n\n## Композиция вместо наследования\n\nНаследование это самая сильная связь между классами: наследник зависит от всех деталей родителя. Часто лучше\n**включить** объект внутрь (композиция, \"имеет\" вместо \"является\"):\n\n```csharp\n// Плохо: Warehouse \"является\" списком товаров, и снаружи можно вызвать любой метод List, например Clear()\npublic class Warehouse : List<Product> { }\n\n// Хорошо: Warehouse \"имеет\" список и сам решает, что разрешить\npublic class Warehouse\n{\n    private readonly List<Product> _products = new();\n    public void Receive(Product p) => _products.Add(p);\n    public int Count => _products.Count;\n}\n```\n\n> **Частая ошибка новичка.** Строить длинные цепочки наследования ради повторного использования кода\n> (`Product -> FoodProduct -> DairyProduct -> Milk`). Через полгода любое изменение базового класса ломает всех.\n> Наследуй, только если наследник **действительно является** родителем и может его заменить.\n\n## Проверь себя\n\nПочему в C# класс может реализовать несколько интерфейсов, но наследоваться только от одного класса?\n\n<details><summary>Ответ</summary>\n\nИнтерфейс не содержит состояния (полей), поэтому нет конфликта, чьи данные и чью реализацию брать. При множественном\nнаследовании классов возникает \"проблема ромба\": два родителя с одинаковым методом или полем, и непонятно, какое\nиспользовать. C# ее избегает.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: интерфейсы",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/fundamentals/types/interfaces"
+    },
+    {
+     "title": "Microsoft Learn: абстрактные классы",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/csharp/language-reference/keywords/abstract"
+    },
+    {
+     "title": "METANIT: абстрактные классы",
+     "url": "https://metanit.com/sharp/tutorial/3.6.php"
+    },
+    {
+     "title": "METANIT: явная реализация интерфейсов",
+     "url": "https://metanit.com/sharp/tutorial/3.47.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m14-l2",
+   "title": "Принципы SOLID",
+   "md": "SOLID это пять правил, которые помогают писать код, который легко менять. На собеседовании на стажировку почти\nвсегда просят их назвать и привести пример. Разберем каждый на примере склада: сначала как плохо, потом как лучше.\n\n[[video:kF7rQmSRlq0|SOLID Principles: Do You Really Understand Them?|Alex Hyett (англ.)|7:04]]\n\n## S: Single Responsibility (единственная ответственность)\n\n**У класса должна быть одна причина для изменения.**\n\nПлохо: класс и проверяет заказ, и считает сумму, и формирует текст отчета. Поменялся формат отчета, и ты\nлезешь в класс, где лежит расчет денег.\n\n```csharp\npublic class OrderReport\n{\n    public string Build(List<OrderLine> lines)\n    {\n        // 20 строк проверок, 10 строк расчета, 15 строк форматирования...\n    }\n}\n```\n\nЛучше: три класса, каждый про одно. `OrderReport` только собирает их вместе.\n\n```csharp\npublic class OrderValidator { public IReadOnlyList<string> Validate(IReadOnlyList<OrderLine> lines) { ... } }\npublic class PriceCalculator { public decimal Total(IReadOnlyList<OrderLine> lines) { ... } }\npublic class ReportFormatter { public string Format(IReadOnlyList<OrderLine> lines, decimal total) { ... } }\n```\n\n## O: Open/Closed (открыт для расширения, закрыт для изменения)\n\n**Новое поведение добавляется новым кодом, а не правкой старого.**\n\nПлохо: каждая новая скидка это новая ветка `switch` в методе `Checkout`. Его приходится менять и заново проверять.\n\nЛучше: скидка это интерфейс, `Checkout` работает с любым набором правил:\n\n```csharp\npublic interface IDiscountRule { decimal GetDiscount(Cart cart); }\n\npublic class Checkout\n{\n    private readonly IReadOnlyList<IDiscountRule> _rules;\n    public Checkout(IEnumerable<IDiscountRule> rules) => _rules = rules.ToList();\n    public decimal Total(Cart cart) => Math.Max(0, cart.Subtotal - _rules.Sum(r => r.GetDiscount(cart)));\n}\n```\n\nНовая акция это новый класс, `Checkout` не меняется.\n\n## L: Liskov Substitution (подстановка Лисков)\n\n**Наследника можно подставить везде, где ожидается родитель, и ничего не сломается.**\n\nКлассический пример нарушения: `Square : Rectangle`. Квадрат вроде бы прямоугольник, но если у прямоугольника\nможно отдельно поменять ширину, квадрат обязан менять и высоту. Код, который рассчитывал \"увеличу ширину вдвое,\nплощадь вырастет вдвое\", на квадрате выдаст в четыре раза больше.\n\n```csharp\nvoid Stretch(Rectangle r) { r.Width *= 2; }   // для Square сломает ожидания\n```\n\nРешение: не наследовать `Square` от `Rectangle`, а сделать общий интерфейс `IShape` и неизменяемые фигуры.\nПризнак нарушения LSP: наследник бросает `NotSupportedException` или \"молча\" меняет смысл метода родителя.\n\n## I: Interface Segregation (разделение интерфейсов)\n\n**Лучше несколько маленьких интерфейсов, чем один толстый.**\n\nПлохо: `IMachine { Print(); Scan(); Fax(); }`, и простой принтер вынужден реализовать `Scan` через\n`throw new NotSupportedException()` (это заодно и нарушение LSP).\n\nЛучше: `IPrinter`, `IScanner`, `IFax`. Простой принтер реализует только `IPrinter`, МФУ все три.\n\n## D: Dependency Inversion (инверсия зависимостей)\n\n**Классы зависят от абстракций (интерфейсов), а не от конкретных реализаций.**\n\nПлохо: `StockService` внутри себя делает `new SmtpEmailSender()`. Его нельзя проверить без настоящей почты и нельзя\nзаменить почту на Telegram.\n\nЛучше: сервис получает интерфейс снаружи, через конструктор:\n\n```csharp\npublic class StockService\n{\n    private readonly IStockRepository _repo;\n    private readonly INotifier _notifier;\n\n    public StockService(IStockRepository repo, INotifier notifier)\n    {\n        _repo = repo;\n        _notifier = notifier;\n    }\n}\n```\n\nЭто и есть основа **внедрения зависимостей (DI)**, на которой построен ASP.NET Core. В следующем уроке разберем,\nкак это помогает тестам.\n\n[[video:4XLQPh3leg4|Understanding the SOLID Principles in 10 Minutes|The Serious CTO (англ.)|10:10]]\n\n## Шпаргалка\n\n| Буква | Принцип | Одной фразой |\n|---|---|---|\n| S | Single Responsibility | одна причина для изменения |\n| O | Open/Closed | расширяй новым классом, а не правкой |\n| L | Liskov Substitution | наследник честно заменяет родителя |\n| I | Interface Segregation | маленькие интерфейсы под конкретные роли |\n| D | Dependency Inversion | зависимость от интерфейсов, передача через конструктор |\n\n> **Частая ошибка новичка.** Применять SOLID \"до упора\": интерфейс на каждый класс, по классу на каждую строку.\n> Принципы нужны, чтобы код было **легче менять**. Если стало сложнее, ты перестарался.\n\n## Проверь себя\n\nМетод `Pay(string method)` содержит `switch (method) { case \"card\": ... case \"cash\": ... }`, и в него постоянно\nдобавляют новые способы оплаты. Какой принцип нарушен и как исправить?\n\n<details><summary>Ответ</summary>\n\nOpen/Closed. Сделать интерфейс `IPaymentMethod` с методом `Pay`, по классу на способ оплаты, и передавать нужный\nобъект. Новый способ оплаты это новый класс, а старый код не меняется. Заодно это паттерн Strategy из модуля 16.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: принципы архитектуры",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+    },
+    {
+     "title": "METANIT: принципы SOLID",
+     "url": "https://metanit.com/sharp/patterns/5.1.php"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  },
+  {
+   "id": "m14-l3",
+   "title": "Зависимости через конструктор и тесты",
+   "md": "Представь, что ты проверяешь сигнализацию на складе. Ждать настоящего вора долго и опасно, поэтому проверяют\n**имитацией**: нажимают тестовую кнопку и смотрят, пришло ли сообщение. В программировании так же: чтобы проверить\n`StockService`, не нужна настоящая база данных и настоящая почта, достаточно **подставных объектов (fakes)**.\n\nЭто работает, только если сервис зависит от интерфейсов (принцип D из SOLID).\n\n## Подставные реализации\n\n```csharp\n// Реальная программа\nvar service = new StockService(new SqlStockRepository(...), new EmailNotifier(...), lowStockThreshold: 5);\n\n// Тест\nvar repo = new InMemoryStockRepository();\nrepo.SetQuantity(\"A1\", 10);\nvar notifier = new FakeNotifier();\nvar service = new StockService(repo, notifier, lowStockThreshold: 5);\n\nservice.Ship(\"A1\", 7);\n\nAssert.Equal(3, repo.GetQuantity(\"A1\"));\nAssert.Single(notifier.Messages);   // проверили, что уведомление ушло\n\npublic class FakeNotifier : INotifier\n{\n    public List<string> Messages { get; } = new();\n    public void Send(string to, string message) => Messages.Add(message);\n}\n```\n\n## Как читать юнит-тест\n\nПочти каждый тест состоит из трех частей, их называют **Arrange, Act, Assert** (подготовка, действие, проверка):\n\n```csharp\n[Fact]\npublic void Отгрузка_уменьшает_остаток()\n{\n    // Arrange\n    var repo = new InMemoryStockRepository();\n    repo.SetQuantity(\"A1\", 10);\n    var service = new StockService(repo, new FakeNotifier(), 5);\n\n    // Act\n    bool ok = service.Ship(\"A1\", 4);\n\n    // Assert\n    Assert.True(ok);\n    Assert.Equal(6, repo.GetQuantity(\"A1\"));\n}\n```\n\n`[Fact]` помечает метод-тест, а `Assert.Equal(ожидание, факт)` падает с понятным сообщением, если значения не совпали.\nТак устроены задачи с юнит-тестами в этом и следующих модулях: тесты уже написаны, а классы пишешь ты.\nПеред решением полезно прочитать тесты: в них точно видно, как будут вызываться твои методы.\n\n## Почему именно конструктор\n\nЗависимость можно получить тремя способами: создать внутри (`new`), взять из статического поля или получить снаружи.\nПередача через конструктор лучше всего:\n\n* по конструктору сразу видно, что классу нужно для работы;\n* объект нельзя создать \"наполовину\", без нужных зависимостей;\n* в тестах легко подставить fake.\n\nВ ASP.NET Core объекты с зависимостями создает **DI-контейнер**: ты один раз говоришь \"для `INotifier` используй\n`EmailNotifier`\", а дальше он сам передает нужные объекты в конструкторы. Это будет в проекте склада.\n\n> **Частая ошибка новичка.** Сделать зависимость `static` (например, `static Database Db`) \"для удобства\".\n> Такой код невозможно протестировать по отдельности, и все классы оказываются незаметно связаны друг с другом.\n\n## Проверь себя\n\nЧто в тесте означают Arrange, Act и Assert?\n\n<details><summary>Ответ</summary>\n\nArrange: подготовка объектов и данных. Act: одно действие, которое проверяем. Assert: проверка результата.\n\n</details>\n",
+   "links": [
+    {
+     "title": "Microsoft Learn: модульное тестирование в .NET",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/core/testing/unit-testing-best-practices"
+    },
+    {
+     "title": "Microsoft Learn: внедрение зависимостей",
+     "url": "https://learn.microsoft.com/ru-ru/dotnet/core/extensions/dependency-injection"
+    }
+   ],
+   "starter": null,
+   "leetcode": []
+  }
+ ],
+ "problems": [
+  {
+   "id": "m14-shapes",
+   "title": "Фигуры на абстрактном классе",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Сделай абстрактный класс `Shape` с абстрактными методами `double Area()` и `double Perimeter()`, абстрактным свойством `string Name` и **обычным** методом `string Describe()`, который возвращает `\"<Name>: площадь <S>\"` (площадь с двумя знаками после точки). Наследники:\n\n* `Circle(double radius)` с названием `Круг`;\n* `Rectangle(double width, double height)` с названием `Прямоугольник`;\n* `Square(double side)` с названием `Квадрат` (наследуется от `Rectangle`: фигуры неизменяемые, поэтому здесь это честно).\n\nЕще нужен статический метод `ShapeTools.TotalArea(IEnumerable<Shape> shapes)`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class Shape\n{\n    // TODO: сделай класс абстрактным, добавь Name, Area(), Perimeter() и Describe()\n    public virtual string Name => throw new NotImplementedException();\n    public virtual double Area() => throw new NotImplementedException();\n    public virtual double Perimeter() => throw new NotImplementedException();\n    public string Describe() => throw new NotImplementedException();\n}\n\npublic class Circle : Shape\n{\n    public Circle(double radius) { }\n}\n\npublic class Rectangle : Shape\n{\n    public Rectangle(double width, double height) { }\n}\n\npublic class Square : Rectangle\n{\n    public Square(double side) : base(side, side) { }\n}\n\npublic static class ShapeTools\n{\n    public static double TotalArea(IEnumerable<Shape> shapes) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "`public abstract double Area();` объявляет метод без тела, наследник обязан написать `public override double Area()`.",
+    "В `Describe` можно вызывать абстрактные `Name` и `Area()`: в момент вызова это будут методы конкретного наследника.",
+    "Конструктор `Square` просто передает сторону дважды: `public Square(double side) : base(side, side) { }`."
+   ],
+   "solution": "public abstract class Shape\n{\n    public abstract string Name { get; }\n    public abstract double Area();\n    public abstract double Perimeter();\n    public string Describe() => $\"{Name}: площадь {Area():F2}\";\n}\n\npublic class Circle : Shape\n{\n    private readonly double _r;\n    public Circle(double radius) => _r = radius;\n    public override string Name => \"Круг\";\n    public override double Area() => Math.PI * _r * _r;\n    public override double Perimeter() => 2 * Math.PI * _r;\n}\n\npublic class Rectangle : Shape\n{\n    protected readonly double W, H;\n    public Rectangle(double width, double height) { W = width; H = height; }\n    public override string Name => \"Прямоугольник\";\n    public override double Area() => W * H;\n    public override double Perimeter() => 2 * (W + H);\n}\n\npublic class Square : Rectangle\n{\n    public Square(double side) : base(side, side) { }\n    public override string Name => \"Квадрат\";\n}\n\npublic static class ShapeTools\n{\n    public static double TotalArea(IEnumerable<Shape> shapes) => shapes.Sum(s => s.Area());\n}\n",
+   "testsSource": "public class ShapesTests\n{\n    [Fact]\n    public void Shape_абстрактный()\n    {\n        Assert.True(typeof(Shape).IsAbstract);\n        Assert.True(typeof(Shape).GetMethod(\"Area\")!.IsAbstract);\n        Assert.False(typeof(Shape).GetMethod(\"Describe\")!.IsAbstract);\n    }\n\n    [Fact]\n    public void Круг()\n    {\n        var c = new Circle(2);\n        Assert.Equal(Math.PI * 4, c.Area(), 6);\n        Assert.Equal(Math.PI * 4, c.Perimeter(), 6);\n        Assert.Equal(\"Круг\", c.Name);\n    }\n\n    [Fact]\n    public void Прямоугольник()\n    {\n        var r = new Rectangle(3, 4.5);\n        Assert.Equal(13.5, r.Area(), 6);\n        Assert.Equal(15, r.Perimeter(), 6);\n        Assert.Equal(\"Прямоугольник\", r.Name);\n    }\n\n    [Fact]\n    public void Квадрат_это_прямоугольник()\n    {\n        var s = new Square(5);\n        Assert.Equal(25, s.Area(), 6);\n        Assert.Equal(20, s.Perimeter(), 6);\n        Assert.Equal(\"Квадрат\", s.Name);\n        Assert.IsAssignableFrom<Rectangle>(s);\n    }\n\n    [Fact]\n    public void Describe_общий_для_всех()\n    {\n        Assert.Equal(\"Круг: площадь 3.14\", new Circle(1).Describe());\n        Assert.Equal(\"Квадрат: площадь 2.25\", new Square(1.5).Describe());\n    }\n\n    [Fact]\n    public void Суммарная_площадь()\n    {\n        var shapes = new List<Shape> { new Circle(1), new Rectangle(2, 3), new Square(2) };\n        Assert.Equal(Math.PI + 6 + 4, ShapeTools.TotalArea(shapes), 6);\n        Assert.Equal(0, ShapeTools.TotalArea(new List<Shape>()), 6);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Shape абстрактный",
+     "sample": false
+    },
+    {
+     "name": "Круг",
+     "sample": false
+    },
+    {
+     "name": "Прямоугольник",
+     "sample": false
+    },
+    {
+     "name": "Квадрат это прямоугольник",
+     "sample": false
+    },
+    {
+     "name": "Describe общий для всех",
+     "sample": false
+    },
+    {
+     "name": "Суммарная площадь",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-roles",
+   "title": "Роли товаров через интерфейсы",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "На складе лежат разные вещи. У всех есть цена, но не все можно взвесить, и не у всех есть срок годности. Опиши три интерфейса и три класса:\n\n* `IPriced { decimal Price { get; } }`, `IWeighted { double WeightKg { get; } }`, `IPerishable { DateOnly ExpiresOn { get; } }`;\n* `Milk(decimal price, double weightKg, DateOnly expiresOn)` реализует все три;\n* `Hammer(decimal price, double weightKg)` реализует `IPriced` и `IWeighted`;\n* `GiftCard(decimal price)` реализует только `IPriced`.\n\nИ статический класс `Warehouse`:\n\n* `decimal TotalPrice(IEnumerable<IPriced> items)`;\n* `double TotalWeight(IEnumerable<object> items)` суммирует вес только тех объектов, которые можно взвесить;\n* `List<IPerishable> Expired(IEnumerable<object> items, DateOnly today)` возвращает просроченные (срок строго раньше `today`) в исходном порядке.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface IPriced { decimal Price { get; } }\npublic interface IWeighted { double WeightKg { get; } }\npublic interface IPerishable { DateOnly ExpiresOn { get; } }\n\n// TODO: классы должны реализовать нужные интерфейсы\n\npublic class Milk\n{\n    public Milk(decimal price, double weightKg, DateOnly expiresOn) { }\n}\n\npublic class Hammer\n{\n    public Hammer(decimal price, double weightKg) { }\n}\n\npublic class GiftCard\n{\n    public GiftCard(decimal price) { }\n}\n\npublic static class Warehouse\n{\n    // TODO: TotalPrice, TotalWeight, Expired\n}\n",
+   "hints": [
+    "Класс перечисляет интерфейсы через запятую: `public class Milk : IPriced, IWeighted, IPerishable`.",
+    "`if (item is IWeighted w)` одновременно проверяет и приводит тип.",
+    "`items.OfType<IPerishable>()` оставляет только объекты нужного типа."
+   ],
+   "solution": "public interface IPriced { decimal Price { get; } }\npublic interface IWeighted { double WeightKg { get; } }\npublic interface IPerishable { DateOnly ExpiresOn { get; } }\n\npublic class Milk : IPriced, IWeighted, IPerishable\n{\n    public decimal Price { get; }\n    public double WeightKg { get; }\n    public DateOnly ExpiresOn { get; }\n    public Milk(decimal price, double weightKg, DateOnly expiresOn) { Price = price; WeightKg = weightKg; ExpiresOn = expiresOn; }\n}\n\npublic class Hammer : IPriced, IWeighted\n{\n    public decimal Price { get; }\n    public double WeightKg { get; }\n    public Hammer(decimal price, double weightKg) { Price = price; WeightKg = weightKg; }\n}\n\npublic class GiftCard : IPriced\n{\n    public decimal Price { get; }\n    public GiftCard(decimal price) => Price = price;\n}\n\npublic static class Warehouse\n{\n    public static decimal TotalPrice(IEnumerable<IPriced> items) => items.Sum(x => x.Price);\n\n    public static double TotalWeight(IEnumerable<object> items)\n    {\n        double sum = 0;\n        foreach (var item in items)\n            if (item is IWeighted w) sum += w.WeightKg;\n        return sum;\n    }\n\n    public static List<IPerishable> Expired(IEnumerable<object> items, DateOnly today) =>\n        items.OfType<IPerishable>().Where(p => p.ExpiresOn < today).ToList();\n}\n",
+   "testsSource": "public class RolesTests\n{\n    static readonly DateOnly Today = new(2026, 12, 3);\n\n    [Fact]\n    public void Классы_реализуют_нужные_интерфейсы()\n    {\n        var milk = new Milk(42m, 1.0, Today);\n        Assert.IsAssignableFrom<IPriced>(milk);\n        Assert.IsAssignableFrom<IWeighted>(milk);\n        Assert.IsAssignableFrom<IPerishable>(milk);\n        object hammer = new Hammer(300m, 0.8);\n        Assert.True(hammer is IWeighted);\n        Assert.False(hammer is IPerishable);\n        object card = new GiftCard(500m);\n        Assert.True(card is IPriced);\n        Assert.False(card is IWeighted);\n    }\n\n    [Fact]\n    public void Интерфейсы_это_интерфейсы()\n    {\n        Assert.True(typeof(IPriced).IsInterface);\n        Assert.True(typeof(IWeighted).IsInterface);\n        Assert.True(typeof(IPerishable).IsInterface);\n    }\n\n    [Fact]\n    public void Общая_цена()\n    {\n        var items = new IPriced[] { new Milk(42.5m, 1, Today), new Hammer(300m, 0.8), new GiftCard(500m) };\n        Assert.Equal(842.5m, Warehouse.TotalPrice(items));\n    }\n\n    [Fact]\n    public void Вес_только_у_того_что_взвешивается()\n    {\n        var items = new object[] { new Milk(42m, 1.0, Today), new GiftCard(500m), new Hammer(300m, 0.75), \"просто строка\" };\n        Assert.Equal(1.75, Warehouse.TotalWeight(items), 9);\n        Assert.Equal(0, Warehouse.TotalWeight(new object[] { new GiftCard(1m) }), 9);\n    }\n\n    [Fact]\n    public void Просрочка()\n    {\n        var old1 = new Milk(40m, 1, Today.AddDays(-2));\n        var fresh = new Milk(40m, 1, Today);\n        var old2 = new Milk(41m, 1, Today.AddDays(-1));\n        var items = new object[] { old1, new Hammer(1m, 1), fresh, old2 };\n        var expired = Warehouse.Expired(items, Today);\n        Assert.Equal(2, expired.Count);\n        Assert.Same(old1, expired[0]);\n        Assert.Same(old2, expired[1]);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Классы реализуют нужные интерфейсы",
+     "sample": false
+    },
+    {
+     "name": "Интерфейсы это интерфейсы",
+     "sample": false
+    },
+    {
+     "name": "Общая цена",
+     "sample": false
+    },
+    {
+     "name": "Вес только у того что взвешивается",
+     "sample": false
+    },
+    {
+     "name": "Просрочка",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-explicit",
+   "title": "Явная реализация интерфейса",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Термометр на складе должен работать и с европейской системой (`ICelsius`), и с американской (`IFahrenheit`). Оба интерфейса требуют метод `double Read()`, но возвращать он должен разное.\n\nНапиши `Thermometer(double celsius)`, который реализует оба интерфейса **явно**: у самого класса не должно быть публичного метода `Read`. Градусы Фаренгейта: `C * 9 / 5 + 32`. Еще нужен публичный метод `string Display()`, который возвращает, например, `21.5 °C / 70.7 °F` (по одному знаку после точки).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public interface ICelsius { double Read(); }\npublic interface IFahrenheit { double Read(); }\n\npublic class Thermometer : ICelsius, IFahrenheit\n{\n    public Thermometer(double celsius) { }\n\n    // TODO: так у класса появился публичный Read, а нужно две явные реализации\n    public double Read() => throw new NotImplementedException();\n\n    public string Display() => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Явная реализация пишется без `public` и с именем интерфейса: `double ICelsius.Read() => ...`.",
+    "Внутри класса вызвать явную реализацию можно через приведение: `((IFahrenheit)this).Read()`."
+   ],
+   "solution": "public interface ICelsius { double Read(); }\npublic interface IFahrenheit { double Read(); }\n\npublic class Thermometer : ICelsius, IFahrenheit\n{\n    private readonly double _celsius;\n    public Thermometer(double celsius) => _celsius = celsius;\n\n    double ICelsius.Read() => _celsius;\n    double IFahrenheit.Read() => _celsius * 9 / 5 + 32;\n\n    public string Display() => $\"{_celsius:F1} °C / {((IFahrenheit)this).Read():F1} °F\";\n}\n",
+   "testsSource": "public class ExplicitTests\n{\n    [Fact]\n    public void Цельсий()\n    {\n        ICelsius t = new Thermometer(21.5);\n        Assert.Equal(21.5, t.Read(), 9);\n    }\n\n    [Fact]\n    public void Фаренгейт()\n    {\n        IFahrenheit t = new Thermometer(100);\n        Assert.Equal(212, t.Read(), 9);\n        Assert.Equal(-40, ((IFahrenheit)new Thermometer(-40)).Read(), 9);\n    }\n\n    [Fact]\n    public void Нет_публичного_Read()\n    {\n        Assert.Null(typeof(Thermometer).GetMethod(\"Read\"));\n    }\n\n    [Fact]\n    public void Оба_интерфейса()\n    {\n        object t = new Thermometer(0);\n        Assert.True(t is ICelsius);\n        Assert.True(t is IFahrenheit);\n    }\n\n    [Fact]\n    public void Display()\n    {\n        Assert.Equal(\"21.5 °C / 70.7 °F\", new Thermometer(21.5).Display());\n        Assert.Equal(\"-10.0 °C / 14.0 °F\", new Thermometer(-10).Display());\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Цельсий",
+     "sample": false
+    },
+    {
+     "name": "Фаренгейт",
+     "sample": false
+    },
+    {
+     "name": "Нет публичного Read",
+     "sample": false
+    },
+    {
+     "name": "Оба интерфейса",
+     "sample": false
+    },
+    {
+     "name": "Display",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-template-method",
+   "title": "Доставка: общий код в абстрактном классе",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Есть три способа доставки, и у всех одинаковые правила: вес должен быть больше нуля, стоимость не меньше минимальной, результат округляется до копеек. Различается только базовая формула. Сделай абстрактный класс `Delivery`:\n\n* `public decimal Cost(double weightKg)`: **не виртуальный**, общий для всех. Если вес ≤ 0, бросает `ArgumentOutOfRangeException`. Иначе возвращает `Math.Round(Math.Max(MinCost, BaseCost(weightKg)), 2)`;\n* `protected abstract decimal BaseCost(double weightKg)`;\n* `protected virtual decimal MinCost => 0m;`.\n\nНаследники:\n\n| Класс | BaseCost | MinCost |\n|---|---|---|\n| `Courier` | 80 + 10 за кг | 0 |\n| `Post` | 30 + 5 за кг | 50 |\n| `Pickup` | 0 | 0 |\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public abstract class Delivery\n{\n    // TODO: общий метод Cost, абстрактный BaseCost, виртуальное MinCost\n    public decimal Cost(double weightKg) => throw new NotImplementedException();\n}\n\npublic class Courier : Delivery { }\npublic class Post : Delivery { }\npublic class Pickup : Delivery { }\n",
+   "hints": [
+    "`protected` значит \"видно только этому классу и наследникам\": снаружи `BaseCost` вызвать нельзя, только через `Cost`.",
+    "Вес приходит как `double`, а считать надо в `decimal`: `(decimal)weightKg`.",
+    "Переопределить свойство можно так же, как метод: `protected override decimal MinCost => 50m;`."
+   ],
+   "solution": "public abstract class Delivery\n{\n    public decimal Cost(double weightKg)\n    {\n        if (weightKg <= 0) throw new ArgumentOutOfRangeException(nameof(weightKg), \"Вес должен быть больше нуля\");\n        return Math.Round(Math.Max(MinCost, BaseCost(weightKg)), 2);\n    }\n\n    protected abstract decimal BaseCost(double weightKg);\n    protected virtual decimal MinCost => 0m;\n}\n\npublic class Courier : Delivery\n{\n    protected override decimal BaseCost(double weightKg) => 80m + 10m * (decimal)weightKg;\n}\n\npublic class Post : Delivery\n{\n    protected override decimal BaseCost(double weightKg) => 30m + 5m * (decimal)weightKg;\n    protected override decimal MinCost => 50m;\n}\n\npublic class Pickup : Delivery\n{\n    protected override decimal BaseCost(double weightKg) => 0m;\n}\n",
+   "testsSource": "public class DeliveryTests\n{\n    [Fact]\n    public void Delivery_абстрактный_и_Cost_не_виртуальный()\n    {\n        Assert.True(typeof(Delivery).IsAbstract);\n        var cost = typeof(Delivery).GetMethod(\"Cost\")!;\n        Assert.False(cost.IsVirtual);\n        Assert.True(typeof(Courier).IsSubclassOf(typeof(Delivery)));\n        Assert.True(typeof(Post).IsSubclassOf(typeof(Delivery)));\n        Assert.True(typeof(Pickup).IsSubclassOf(typeof(Delivery)));\n    }\n\n    [Fact]\n    public void Курьер()\n    {\n        Assert.Equal(100m, new Courier().Cost(2));\n        Assert.Equal(82.35m, new Courier().Cost(0.235));\n    }\n\n    [Fact]\n    public void Почта_с_минимальной_стоимостью()\n    {\n        Assert.Equal(50m, new Post().Cost(1));\n        Assert.Equal(80m, new Post().Cost(10));\n    }\n\n    [Fact]\n    public void Самовывоз_бесплатно()\n    {\n        Assert.Equal(0m, new Pickup().Cost(25));\n    }\n\n    [Fact]\n    public void Неверный_вес()\n    {\n        Assert.Throws<ArgumentOutOfRangeException>(() => new Courier().Cost(0));\n        Assert.Throws<ArgumentOutOfRangeException>(() => new Post().Cost(-1));\n    }\n\n    [Fact]\n    public void Работает_через_базовый_тип()\n    {\n        var all = new List<Delivery> { new Courier(), new Post(), new Pickup() };\n        Assert.Equal(new[] { 130m, 55m, 0m }, all.Select(d => d.Cost(5)).ToArray());\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Delivery абстрактный и Cost не виртуальный",
+     "sample": false
+    },
+    {
+     "name": "Курьер",
+     "sample": false
+    },
+    {
+     "name": "Почта с минимальной стоимостью",
+     "sample": false
+    },
+    {
+     "name": "Самовывоз бесплатно",
+     "sample": false
+    },
+    {
+     "name": "Неверный вес",
+     "sample": false
+    },
+    {
+     "name": "Работает через базовый тип",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-srp-report",
+   "title": "SRP: разделить отчет по заказу",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "В заготовке класс `OrderReport` делает все сразу: проверяет строки заказа, считает сумму и форматирует текст. Он работает, но любая правка формата задевает расчет денег. Разнеси обязанности по трем классам, а `OrderReport` пусть только собирает их вместе (получает через конструктор):\n\n* `OrderValidator.Validate(IReadOnlyList<OrderLine> lines)` возвращает список ошибок `IReadOnlyList<string>`. Пустой заказ дает одну ошибку `заказ пустой`. Для каждой строки по порядку (номер с 1) проверяются: пустое название (`строка N: нет названия`), цена ≤ 0 (`строка N: цена должна быть больше 0`), количество ≤ 0 (`строка N: количество должно быть больше 0`);\n* `PriceCalculator.Total(lines)`: сумма цена × количество, при сумме от 1000 скидка 5%, результат округлен до копеек;\n* `ReportFormatter.Format(lines, total)`: строки `<название> x<кол-во> = <сумма F2>` и последняя `Итого: <total F2>`, через `\\n`;\n* `OrderReport.Build(lines)`: если есть ошибки, `Ошибки:` и ошибки с новой строки, иначе отчет.\n\nЛогика в заготовке уже правильная, ее надо **перенести**, а не придумать заново.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public record OrderLine(string Name, decimal Price, int Qty);\n\n// БЫЛО: один класс делает все. Перенеси куски в OrderValidator, PriceCalculator и ReportFormatter.\npublic class OrderReport\n{\n    public OrderReport(OrderValidator validator, PriceCalculator calculator, ReportFormatter formatter)\n    {\n        // TODO: сохрани зависимости в поля\n    }\n\n    public string Build(IReadOnlyList<OrderLine> lines)\n    {\n        var errors = new List<string>();\n        if (lines.Count == 0) errors.Add(\"заказ пустой\");\n        for (int i = 0; i < lines.Count; i++)\n        {\n            var l = lines[i];\n            if (string.IsNullOrWhiteSpace(l.Name)) errors.Add($\"строка {i + 1}: нет названия\");\n            if (l.Price <= 0) errors.Add($\"строка {i + 1}: цена должна быть больше 0\");\n            if (l.Qty <= 0) errors.Add($\"строка {i + 1}: количество должно быть больше 0\");\n        }\n        if (errors.Count > 0) return \"Ошибки:\\n\" + string.Join(\"\\n\", errors);\n\n        decimal sum = lines.Sum(l => l.Price * l.Qty);\n        if (sum >= 1000m) sum *= 0.95m;\n        decimal total = Math.Round(sum, 2);\n\n        return string.Join(\"\\n\", lines.Select(l => $\"{l.Name} x{l.Qty} = {l.Price * l.Qty:F2}\")) + $\"\\nИтого: {total:F2}\";\n    }\n}\n\npublic class OrderValidator\n{\n    public IReadOnlyList<string> Validate(IReadOnlyList<OrderLine> lines) => throw new NotImplementedException();\n}\n\npublic class PriceCalculator\n{\n    public decimal Total(IReadOnlyList<OrderLine> lines) => throw new NotImplementedException();\n}\n\npublic class ReportFormatter\n{\n    public string Format(IReadOnlyList<OrderLine> lines, decimal total) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Начни с переноса: каждый из трех кусков `Build` целиком уходит в свой класс.",
+    "Поля для зависимостей принято делать `private readonly`: их задают один раз в конструкторе.",
+    "После переноса `Build` должен стать коротким: проверить, посчитать, отформатировать."
+   ],
+   "solution": "public record OrderLine(string Name, decimal Price, int Qty);\n\npublic class OrderValidator\n{\n    public IReadOnlyList<string> Validate(IReadOnlyList<OrderLine> lines)\n    {\n        var errors = new List<string>();\n        if (lines.Count == 0) errors.Add(\"заказ пустой\");\n        for (int i = 0; i < lines.Count; i++)\n        {\n            var l = lines[i];\n            if (string.IsNullOrWhiteSpace(l.Name)) errors.Add($\"строка {i + 1}: нет названия\");\n            if (l.Price <= 0) errors.Add($\"строка {i + 1}: цена должна быть больше 0\");\n            if (l.Qty <= 0) errors.Add($\"строка {i + 1}: количество должно быть больше 0\");\n        }\n        return errors;\n    }\n}\n\npublic class PriceCalculator\n{\n    public decimal Total(IReadOnlyList<OrderLine> lines)\n    {\n        decimal sum = lines.Sum(l => l.Price * l.Qty);\n        if (sum >= 1000m) sum *= 0.95m;\n        return Math.Round(sum, 2);\n    }\n}\n\npublic class ReportFormatter\n{\n    public string Format(IReadOnlyList<OrderLine> lines, decimal total) =>\n        string.Join(\"\\n\", lines.Select(l => $\"{l.Name} x{l.Qty} = {l.Price * l.Qty:F2}\")) + $\"\\nИтого: {total:F2}\";\n}\n\npublic class OrderReport\n{\n    private readonly OrderValidator _validator;\n    private readonly PriceCalculator _calculator;\n    private readonly ReportFormatter _formatter;\n\n    public OrderReport(OrderValidator validator, PriceCalculator calculator, ReportFormatter formatter)\n    {\n        _validator = validator;\n        _calculator = calculator;\n        _formatter = formatter;\n    }\n\n    public string Build(IReadOnlyList<OrderLine> lines)\n    {\n        var errors = _validator.Validate(lines);\n        if (errors.Count > 0) return \"Ошибки:\\n\" + string.Join(\"\\n\", errors);\n        return _formatter.Format(lines, _calculator.Total(lines));\n    }\n}\n",
+   "testsSource": "public class SrpTests\n{\n    static List<OrderLine> Lines() => new()\n    {\n        new OrderLine(\"Молоко\", 42.50m, 2),\n        new OrderLine(\"Сыр\", 310m, 3)\n    };\n\n    [Fact]\n    public void Валидатор_пустой_заказ()\n    {\n        Assert.Equal(new[] { \"заказ пустой\" }, new OrderValidator().Validate(new List<OrderLine>()));\n    }\n\n    [Fact]\n    public void Валидатор_ошибки_по_строкам()\n    {\n        var lines = new List<OrderLine>\n        {\n            new OrderLine(\"Хлеб\", 20m, 1),\n            new OrderLine(\" \", 0m, 1),\n            new OrderLine(\"Чай\", 50m, -2)\n        };\n        Assert.Equal(new[]\n        {\n            \"строка 2: нет названия\",\n            \"строка 2: цена должна быть больше 0\",\n            \"строка 3: количество должно быть больше 0\"\n        }, new OrderValidator().Validate(lines));\n        Assert.Empty(new OrderValidator().Validate(Lines()));\n    }\n\n    [Fact]\n    public void Калькулятор_без_скидки()\n    {\n        Assert.Equal(999.99m, new PriceCalculator().Total(new List<OrderLine> { new OrderLine(\"A\", 333.33m, 3) }));\n    }\n\n    [Fact]\n    public void Калькулятор_скидка_от_1000()\n    {\n        Assert.Equal(964.25m, new PriceCalculator().Total(Lines()));   // (85 + 930) * 0.95\n        Assert.Equal(950m, new PriceCalculator().Total(new List<OrderLine> { new OrderLine(\"A\", 1000m, 1) }));\n    }\n\n    [Fact]\n    public void Форматирование()\n    {\n        Assert.Equal(\"Молоко x2 = 85.00\\nСыр x3 = 930.00\\nИтого: 964.25\", new ReportFormatter().Format(Lines(), 964.25m));\n    }\n\n    [Fact]\n    public void Отчет_собирает_части()\n    {\n        var report = new OrderReport(new OrderValidator(), new PriceCalculator(), new ReportFormatter());\n        Assert.Equal(\"Молоко x2 = 85.00\\nСыр x3 = 930.00\\nИтого: 964.25\", report.Build(Lines()));\n        Assert.Equal(\"Ошибки:\\nзаказ пустой\", report.Build(new List<OrderLine>()));\n    }\n\n    [Fact]\n    public void Зависимости_через_конструктор()\n    {\n        var ctors = typeof(OrderReport).GetConstructors();\n        Assert.Single(ctors);\n        Assert.Equal(3, ctors[0].GetParameters().Length);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Валидатор пустой заказ",
+     "sample": false
+    },
+    {
+     "name": "Валидатор ошибки по строкам",
+     "sample": false
+    },
+    {
+     "name": "Калькулятор без скидки",
+     "sample": false
+    },
+    {
+     "name": "Калькулятор скидка от 1000",
+     "sample": false
+    },
+    {
+     "name": "Форматирование",
+     "sample": false
+    },
+    {
+     "name": "Отчет собирает части",
+     "sample": false
+    },
+    {
+     "name": "Зависимости через конструктор",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-ocp-discounts",
+   "title": "OCP: скидки без switch",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сейчас скидки считаются через `switch` по названию акции, и каждая новая акция это правка `Checkout`. Переделай по принципу открытости/закрытости:\n\n* `public interface IDiscountRule { decimal GetDiscount(Cart cart); }`;\n* `Checkout(IEnumerable<IDiscountRule> rules)` и метод `decimal Total(Cart cart)`: подытог минус сумма всех скидок, но не меньше 0;\n* правило `PercentOverThreshold(decimal threshold, decimal percent)`: если подытог ≥ `threshold`, скидка `percent` процентов от подытога;\n* правило `BuyNGetOneFree(string sku, int n)`: на каждые `n + 1` штук товара `sku` одна бесплатно.\n\n`Cart` уже есть в заготовке. Тесты проверят и то, что `Checkout` работает с правилом, **которого ты не писал** (оно объявлено прямо в тестах).\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "public class Cart\n{\n    private readonly List<(string Sku, decimal Price, int Qty)> _lines = new();\n    public IReadOnlyList<(string Sku, decimal Price, int Qty)> Lines => _lines;\n    public void Add(string sku, decimal price, int qty) => _lines.Add((sku, price, qty));\n    public decimal Subtotal => _lines.Sum(l => l.Price * l.Qty);\n}\n\npublic interface IDiscountRule\n{\n    decimal GetDiscount(Cart cart);\n}\n\n// БЫЛО: каждая акция это новая ветка switch\npublic class Checkout\n{\n    public Checkout(IEnumerable<IDiscountRule> rules) { }\n\n    public decimal Total(Cart cart) => throw new NotImplementedException();\n\n    public decimal TotalOld(Cart cart, string promo)\n    {\n        switch (promo)\n        {\n            case \"10% от 200\": return cart.Subtotal >= 200 ? cart.Subtotal * 0.9m : cart.Subtotal;\n            case \"молоко 2+1\": /* ... */ return cart.Subtotal;\n            default: return cart.Subtotal;\n        }\n    }\n}\n\npublic class PercentOverThreshold : IDiscountRule\n{\n    public PercentOverThreshold(decimal threshold, decimal percent) { }\n    public decimal GetDiscount(Cart cart) => throw new NotImplementedException();\n}\n\npublic class BuyNGetOneFree : IDiscountRule\n{\n    public BuyNGetOneFree(string sku, int n) { }\n    public decimal GetDiscount(Cart cart) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Каждое правило считает только **размер своей скидки**. Складывать скидки и вычитать из подытога это работа `Checkout`.",
+    "Число бесплатных штук: `qty / (n + 1)` (целочисленное деление).",
+    "Старый `TotalOld` после переделки можно удалить."
+   ],
+   "solution": "public class Cart\n{\n    private readonly List<(string Sku, decimal Price, int Qty)> _lines = new();\n    public IReadOnlyList<(string Sku, decimal Price, int Qty)> Lines => _lines;\n    public void Add(string sku, decimal price, int qty) => _lines.Add((sku, price, qty));\n    public decimal Subtotal => _lines.Sum(l => l.Price * l.Qty);\n}\n\npublic interface IDiscountRule\n{\n    decimal GetDiscount(Cart cart);\n}\n\npublic class PercentOverThreshold : IDiscountRule\n{\n    private readonly decimal _threshold, _percent;\n    public PercentOverThreshold(decimal threshold, decimal percent) { _threshold = threshold; _percent = percent; }\n    public decimal GetDiscount(Cart cart) => cart.Subtotal >= _threshold ? cart.Subtotal * _percent / 100m : 0m;\n}\n\npublic class BuyNGetOneFree : IDiscountRule\n{\n    private readonly string _sku;\n    private readonly int _n;\n    public BuyNGetOneFree(string sku, int n) { _sku = sku; _n = n; }\n    public decimal GetDiscount(Cart cart) =>\n        cart.Lines.Where(l => l.Sku == _sku).Sum(l => l.Qty / (_n + 1) * l.Price);\n}\n\npublic class Checkout\n{\n    private readonly List<IDiscountRule> _rules;\n    public Checkout(IEnumerable<IDiscountRule> rules) => _rules = rules.ToList();\n    public decimal Total(Cart cart) => Math.Max(0m, cart.Subtotal - _rules.Sum(r => r.GetDiscount(cart)));\n}\n",
+   "testsSource": "public class OcpTests\n{\n    static Cart MakeCart()\n    {\n        var c = new Cart();\n        c.Add(\"milk\", 40m, 5);\n        c.Add(\"bread\", 20m, 2);\n        return c;\n    }\n\n    // Правило, которого нет в решении: OCP означает, что Checkout его примет без изменений\n    class FixedCoupon : IDiscountRule\n    {\n        private readonly decimal _amount;\n        public FixedCoupon(decimal amount) => _amount = amount;\n        public decimal GetDiscount(Cart cart) => _amount;\n    }\n\n    [Fact]\n    public void Без_правил()\n    {\n        Assert.Equal(240m, new Checkout(new List<IDiscountRule>()).Total(MakeCart()));\n    }\n\n    [Fact]\n    public void Процент_от_порога()\n    {\n        Assert.Equal(216m, new Checkout(new IDiscountRule[] { new PercentOverThreshold(200m, 10m) }).Total(MakeCart()));\n        Assert.Equal(240m, new Checkout(new IDiscountRule[] { new PercentOverThreshold(241m, 10m) }).Total(MakeCart()));\n    }\n\n    [Fact]\n    public void Каждая_n_плюс_1_бесплатно()\n    {\n        Assert.Equal(200m, new Checkout(new IDiscountRule[] { new BuyNGetOneFree(\"milk\", 2) }).Total(MakeCart()));   // 5 шт: 1 бесплатно\n        Assert.Equal(160m, new Checkout(new IDiscountRule[] { new BuyNGetOneFree(\"milk\", 1) }).Total(MakeCart()));   // 2 бесплатно\n        Assert.Equal(240m, new Checkout(new IDiscountRule[] { new BuyNGetOneFree(\"tea\", 1) }).Total(MakeCart()));\n    }\n\n    [Fact]\n    public void Правила_складываются()\n    {\n        var rules = new IDiscountRule[] { new BuyNGetOneFree(\"milk\", 2), new PercentOverThreshold(200m, 10m) };\n        Assert.Equal(176m, new Checkout(rules).Total(MakeCart()));   // 40 + 24\n    }\n\n    [Fact]\n    public void Новое_правило_без_изменения_Checkout()\n    {\n        Assert.Equal(190m, new Checkout(new IDiscountRule[] { new FixedCoupon(50m) }).Total(MakeCart()));\n    }\n\n    [Fact]\n    public void Не_меньше_нуля()\n    {\n        Assert.Equal(0m, new Checkout(new IDiscountRule[] { new FixedCoupon(1000m) }).Total(MakeCart()));\n    }\n\n    [Fact]\n    public void IDiscountRule_это_интерфейс()\n    {\n        Assert.True(typeof(IDiscountRule).IsInterface);\n        Assert.True(typeof(IDiscountRule).IsAssignableFrom(typeof(PercentOverThreshold)));\n        Assert.True(typeof(IDiscountRule).IsAssignableFrom(typeof(BuyNGetOneFree)));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Без правил",
+     "sample": false
+    },
+    {
+     "name": "Процент от порога",
+     "sample": false
+    },
+    {
+     "name": "Каждая n плюс 1 бесплатно",
+     "sample": false
+    },
+    {
+     "name": "Правила складываются",
+     "sample": false
+    },
+    {
+     "name": "Новое правило без изменения Checkout",
+     "sample": false
+    },
+    {
+     "name": "Не меньше нуля",
+     "sample": false
+    },
+    {
+     "name": "IDiscountRule это интерфейс",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-lsp-shapes",
+   "title": "LSP: квадрат не прямоугольник",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "В заготовке `Square` наследуется от изменяемого `Rectangle` и переопределяет сеттеры так, чтобы стороны оставались равными. Из-за этого код, работающий с `Rectangle`, ломается на квадрате (это нарушение принципа подстановки Лисков).\n\nПеределай так:\n\n* `public interface IShape { double Area { get; } }`;\n* `Rectangle(double width, double height)` **неизменяемый**: свойства `Width` и `Height` только для чтения, метод `Rectangle WithWidth(double width)` возвращает новый прямоугольник;\n* `Square(double side)` **не наследуется** от `Rectangle`, реализует `IShape`, свойство `Side` и метод `Square WithSide(double side)`;\n* `static double Geometry.TotalArea(IEnumerable<IShape> shapes)`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "// БЫЛО: квадрат \"является\" изменяемым прямоугольником, и это ломает код, который растягивает прямоугольники\npublic interface IShape\n{\n    double Area { get; }\n}\n\npublic class Rectangle : IShape\n{\n    public Rectangle(double width, double height) { Width = width; Height = height; }\n    public virtual double Width { get; set; }\n    public virtual double Height { get; set; }\n    public double Area => Width * Height;\n    public Rectangle WithWidth(double width) => throw new NotImplementedException();\n}\n\npublic class Square : Rectangle\n{\n    public Square(double side) : base(side, side) { }\n    public override double Width { set { base.Width = value; base.Height = value; } }\n    public override double Height { set { base.Width = value; base.Height = value; } }\n    public double Side => Width;\n    public Square WithSide(double side) => throw new NotImplementedException();\n}\n\npublic static class Geometry\n{\n    public static double TotalArea(IEnumerable<IShape> shapes) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Свойство только для чтения: `public double Width { get; }`. Задать его можно только в конструкторе.",
+    "\"Изменение\" неизменяемого объекта это создание нового: `public Rectangle WithWidth(double width) => new(width, Height);`.",
+    "Убери у `Square` наследование и `override`, оставь `: IShape`."
+   ],
+   "solution": "public interface IShape\n{\n    double Area { get; }\n}\n\npublic class Rectangle : IShape\n{\n    public double Width { get; }\n    public double Height { get; }\n    public Rectangle(double width, double height) { Width = width; Height = height; }\n    public double Area => Width * Height;\n    public Rectangle WithWidth(double width) => new(width, Height);\n}\n\npublic class Square : IShape\n{\n    public double Side { get; }\n    public Square(double side) => Side = side;\n    public double Area => Side * Side;\n    public Square WithSide(double side) => new(side);\n}\n\npublic static class Geometry\n{\n    public static double TotalArea(IEnumerable<IShape> shapes) => shapes.Sum(s => s.Area);\n}\n",
+   "testsSource": "public class LspTests\n{\n    [Fact]\n    public void Квадрат_не_наследник_прямоугольника()\n    {\n        Assert.False(typeof(Square).IsSubclassOf(typeof(Rectangle)));\n        Assert.True(typeof(IShape).IsAssignableFrom(typeof(Square)));\n        Assert.True(typeof(IShape).IsAssignableFrom(typeof(Rectangle)));\n    }\n\n    [Fact]\n    public void Прямоугольник_неизменяемый()\n    {\n        Assert.False(typeof(Rectangle).GetProperty(\"Width\")!.SetMethod?.IsPublic ?? false);\n        Assert.False(typeof(Rectangle).GetProperty(\"Height\")!.SetMethod?.IsPublic ?? false);\n    }\n\n    [Fact]\n    public void Растянуть_вдвое_значит_площадь_вдвое()\n    {\n        var r = new Rectangle(3, 4);\n        var wide = r.WithWidth(r.Width * 2);\n        Assert.Equal(24, wide.Area, 9);\n        Assert.Equal(12, r.Area, 9);\n        Assert.Equal(4, wide.Height, 9);\n    }\n\n    [Fact]\n    public void Квадрат()\n    {\n        var s = new Square(3);\n        Assert.Equal(9, s.Area, 9);\n        var big = s.WithSide(5);\n        Assert.Equal(25, big.Area, 9);\n        Assert.Equal(3, s.Side, 9);\n    }\n\n    [Fact]\n    public void Общая_площадь()\n    {\n        var shapes = new IShape[] { new Rectangle(2, 5), new Square(3) };\n        Assert.Equal(19, Geometry.TotalArea(shapes), 9);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Квадрат не наследник прямоугольника",
+     "sample": false
+    },
+    {
+     "name": "Прямоугольник неизменяемый",
+     "sample": false
+    },
+    {
+     "name": "Растянуть вдвое значит площадь вдвое",
+     "sample": false
+    },
+    {
+     "name": "Квадрат",
+     "sample": false
+    },
+    {
+     "name": "Общая площадь",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-isp-devices",
+   "title": "ISP: разделить толстый интерфейс",
+   "difficulty": 1,
+   "kind": "xunit",
+   "statement": "Интерфейс `IMachine` требует от каждого устройства уметь печатать, сканировать и отправлять факс. Простой принтер вынужден бросать `NotSupportedException` в двух методах из трех. Раздели интерфейс:\n\n* `IPrinter { string Print(string document); }` возвращает `Печать: <document>`;\n* `IScanner { string Scan(); }` возвращает `Скан: страница N`, где N это номер сканирования этим устройством, с 1;\n* `IFax { string Fax(string document, string number); }` возвращает `Факс на <number>: <document>`.\n\n`SimplePrinter` реализует только `IPrinter`, `OfficeCombo` все три. Интерфейс `IMachine` удали. Еще нужен `static List<string> Office.PrintAll(IEnumerable<IPrinter> printers, string document)`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "// БЫЛО: один толстый интерфейс на все устройства\npublic interface IMachine\n{\n    string Print(string document);\n    string Scan();\n    string Fax(string document, string number);\n}\n\n// TODO: эти интерфейсы должны заменить IMachine\npublic interface IPrinter { string Print(string document); }\npublic interface IScanner { string Scan(); }\npublic interface IFax { string Fax(string document, string number); }\n\npublic class SimplePrinter : IMachine\n{\n    public string Print(string document) => $\"Печать: {document}\";\n    public string Scan() => throw new NotSupportedException();\n    public string Fax(string document, string number) => throw new NotSupportedException();\n}\n\npublic class OfficeCombo : IMachine\n{\n    public string Print(string document) => throw new NotImplementedException();\n    public string Scan() => throw new NotImplementedException();\n    public string Fax(string document, string number) => throw new NotImplementedException();\n}\n\npublic static class Office\n{\n    public static List<string> PrintAll(IEnumerable<IPrinter> printers, string document) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Метод `Print` из `IMachine` целиком переезжает в `IPrinter`, остальные в свои интерфейсы.",
+    "Счетчик сканирований это обычное поле объекта: у каждого `OfficeCombo` свое."
+   ],
+   "solution": "public interface IPrinter { string Print(string document); }\npublic interface IScanner { string Scan(); }\npublic interface IFax { string Fax(string document, string number); }\n\npublic class SimplePrinter : IPrinter\n{\n    public string Print(string document) => $\"Печать: {document}\";\n}\n\npublic class OfficeCombo : IPrinter, IScanner, IFax\n{\n    private int _scans;\n    public string Print(string document) => $\"Печать: {document}\";\n    public string Scan() => $\"Скан: страница {++_scans}\";\n    public string Fax(string document, string number) => $\"Факс на {number}: {document}\";\n}\n\npublic static class Office\n{\n    public static List<string> PrintAll(IEnumerable<IPrinter> printers, string document) =>\n        printers.Select(p => p.Print(document)).ToList();\n}\n",
+   "testsSource": "public class IspTests\n{\n    [Fact]\n    public void Простой_принтер_только_печатает()\n    {\n        object p = new SimplePrinter();\n        Assert.True(p is IPrinter);\n        Assert.False(p is IScanner);\n        Assert.False(p is IFax);\n        Assert.Equal(\"Печать: накладная\", ((IPrinter)p).Print(\"накладная\"));\n    }\n\n    [Fact]\n    public void МФУ_умеет_все()\n    {\n        var c = new OfficeCombo();\n        Assert.Equal(\"Печать: счет\", c.Print(\"счет\"));\n        Assert.Equal(\"Факс на 0441234567: акт\", c.Fax(\"акт\", \"0441234567\"));\n        Assert.Equal(\"Скан: страница 1\", c.Scan());\n        Assert.Equal(\"Скан: страница 2\", c.Scan());\n        Assert.Equal(\"Скан: страница 1\", new OfficeCombo().Scan());\n    }\n\n    [Fact]\n    public void Нет_толстого_интерфейса()\n    {\n        Assert.Empty(typeof(SimplePrinter).GetInterfaces().Where(i => i.GetMethods().Length > 1));\n        Assert.Equal(1, typeof(IPrinter).GetMethods().Length);\n        Assert.Equal(1, typeof(IScanner).GetMethods().Length);\n        Assert.Equal(1, typeof(IFax).GetMethods().Length);\n    }\n\n    [Fact]\n    public void Печать_на_всех()\n    {\n        var all = new IPrinter[] { new SimplePrinter(), new OfficeCombo() };\n        Assert.Equal(new[] { \"Печать: план\", \"Печать: план\" }, Office.PrintAll(all, \"план\"));\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Простой принтер только печатает",
+     "sample": false
+    },
+    {
+     "name": "МФУ умеет все",
+     "sample": false
+    },
+    {
+     "name": "Нет толстого интерфейса",
+     "sample": false
+    },
+    {
+     "name": "Печать на всех",
+     "sample": false
+    }
+   ]
+  },
+  {
+   "id": "m14-dip-stock",
+   "title": "DIP: сервис склада с подменяемыми зависимостями",
+   "difficulty": 2,
+   "kind": "xunit",
+   "statement": "Сервис отгрузки в заготовке сам создает себе хранилище и почту, поэтому его невозможно проверить без настоящих базы и почты. Переделай по принципу инверсии зависимостей:\n\n* `IStockRepository` с методами `int GetQuantity(string sku)` и `void SetQuantity(string sku, int qty)`;\n* `InMemoryStockRepository : IStockRepository` на словаре (неизвестный артикул дает 0);\n* `INotifier { void Send(string to, string message); }`;\n* `StockService(IStockRepository repo, INotifier notifier, int lowStockThreshold)` с методом `bool Ship(string sku, int qty)`.\n\n`Ship`: если `qty <= 0`, бросает `ArgumentOutOfRangeException`. Если товара не хватает, возвращает `false` и ничего не меняет. Иначе уменьшает остаток, и если остаток стал **меньше** порога, отправляет на `manager@sklad` сообщение `Мало товара <sku>: осталось <n>`.\n\nЭта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.",
+   "inputFormat": null,
+   "outputFormat": null,
+   "notes": null,
+   "starter": "// БЫЛО: сервис сам создает зависимости, подменить их нельзя\npublic class StockService\n{\n    private readonly Dictionary<string, int> _stock = new();   // \"база данных\"\n    private readonly SmtpMail _mail = new SmtpMail();          // \"настоящая почта\"\n\n    public StockService(IStockRepository repo, INotifier notifier, int lowStockThreshold) { }\n\n    public bool Ship(string sku, int qty) => throw new NotImplementedException();\n}\n\npublic class SmtpMail\n{\n    public void Send(string to, string message) => throw new Exception(\"Нет доступа к почтовому серверу\");\n}\n\npublic interface IStockRepository { }\npublic interface INotifier { }\n\npublic class InMemoryStockRepository : IStockRepository\n{\n    public int GetQuantity(string sku) => throw new NotImplementedException();\n    public void SetQuantity(string sku, int qty) => throw new NotImplementedException();\n}\n",
+   "hints": [
+    "Посмотри в тесты: там `FakeNotifier`, который просто складывает сообщения в список. Именно это и дает DIP.",
+    "`Dictionary.GetValueOrDefault(sku)` вернет 0 для неизвестного артикула.",
+    "Класс `SmtpMail` после переделки не нужен."
+   ],
+   "solution": "public interface IStockRepository\n{\n    int GetQuantity(string sku);\n    void SetQuantity(string sku, int qty);\n}\n\npublic class InMemoryStockRepository : IStockRepository\n{\n    private readonly Dictionary<string, int> _stock = new();\n    public int GetQuantity(string sku) => _stock.GetValueOrDefault(sku);\n    public void SetQuantity(string sku, int qty) => _stock[sku] = qty;\n}\n\npublic interface INotifier\n{\n    void Send(string to, string message);\n}\n\npublic class StockService\n{\n    private readonly IStockRepository _repo;\n    private readonly INotifier _notifier;\n    private readonly int _threshold;\n\n    public StockService(IStockRepository repo, INotifier notifier, int lowStockThreshold)\n    {\n        _repo = repo;\n        _notifier = notifier;\n        _threshold = lowStockThreshold;\n    }\n\n    public bool Ship(string sku, int qty)\n    {\n        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty));\n        int have = _repo.GetQuantity(sku);\n        if (have < qty) return false;\n        int left = have - qty;\n        _repo.SetQuantity(sku, left);\n        if (left < _threshold) _notifier.Send(\"manager@sklad\", $\"Мало товара {sku}: осталось {left}\");\n        return true;\n    }\n}\n",
+   "testsSource": "public class DipTests\n{\n    class FakeNotifier : INotifier\n    {\n        public List<(string To, string Message)> Sent { get; } = new();\n        public void Send(string to, string message) => Sent.Add((to, message));\n    }\n\n    static (StockService Service, InMemoryStockRepository Repo, FakeNotifier Notifier) Make(int qty, int threshold = 5)\n    {\n        var repo = new InMemoryStockRepository();\n        repo.SetQuantity(\"A1\", qty);\n        var notifier = new FakeNotifier();\n        return (new StockService(repo, notifier, threshold), repo, notifier);\n    }\n\n    [Fact]\n    public void Репозиторий_в_памяти()\n    {\n        var repo = new InMemoryStockRepository();\n        Assert.Equal(0, repo.GetQuantity(\"нет такого\"));\n        repo.SetQuantity(\"B2\", 7);\n        Assert.Equal(7, repo.GetQuantity(\"B2\"));\n        Assert.True(repo is IStockRepository);\n    }\n\n    [Fact]\n    public void Отгрузка_уменьшает_остаток()\n    {\n        var (service, repo, notifier) = Make(10);\n        Assert.True(service.Ship(\"A1\", 4));\n        Assert.Equal(6, repo.GetQuantity(\"A1\"));\n        Assert.Empty(notifier.Sent);\n    }\n\n    [Fact]\n    public void Не_хватает_товара()\n    {\n        var (service, repo, notifier) = Make(3);\n        Assert.False(service.Ship(\"A1\", 4));\n        Assert.Equal(3, repo.GetQuantity(\"A1\"));\n        Assert.Empty(notifier.Sent);\n    }\n\n    [Fact]\n    public void Уведомление_при_малом_остатке()\n    {\n        var (service, _, notifier) = Make(10);\n        service.Ship(\"A1\", 6);\n        var msg = Assert.Single(notifier.Sent);\n        Assert.Equal(\"manager@sklad\", msg.To);\n        Assert.Equal(\"Мало товара A1: осталось 4\", msg.Message);\n    }\n\n    [Fact]\n    public void Ровно_порог_не_мало()\n    {\n        var (service, _, notifier) = Make(10);\n        service.Ship(\"A1\", 5);\n        Assert.Empty(notifier.Sent);\n    }\n\n    [Fact]\n    public void Неверное_количество()\n    {\n        var (service, _, _) = Make(10);\n        Assert.Throws<ArgumentOutOfRangeException>(() => service.Ship(\"A1\", 0));\n    }\n\n    [Fact]\n    public void Зависит_от_интерфейсов()\n    {\n        var ctor = Assert.Single(typeof(StockService).GetConstructors());\n        var types = ctor.GetParameters().Select(p => p.ParameterType).ToList();\n        Assert.Contains(typeof(IStockRepository), types);\n        Assert.Contains(typeof(INotifier), types);\n        Assert.True(typeof(INotifier).IsInterface);\n        Assert.True(typeof(IStockRepository).IsInterface);\n    }\n}\n",
+   "timeLimitMs": 5000,
+   "tests": [
+    {
+     "name": "Репозиторий в памяти",
+     "sample": false
+    },
+    {
+     "name": "Отгрузка уменьшает остаток",
+     "sample": false
+    },
+    {
+     "name": "Не хватает товара",
+     "sample": false
+    },
+    {
+     "name": "Уведомление при малом остатке",
+     "sample": false
+    },
+    {
+     "name": "Ровно порог не мало",
+     "sample": false
+    },
+    {
+     "name": "Неверное количество",
+     "sample": false
+    },
+    {
+     "name": "Зависит от интерфейсов",
+     "sample": false
+    }
+   ]
+  }
+ ]
+}
