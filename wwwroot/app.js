@@ -494,7 +494,7 @@ function setPanel(kind) {
   } else if (kind === 'ex') {
     $('#inputTitle').innerHTML = 'Ввод <span class="muted">не нужен</span>';
     stdin.value = '';
-    stdin.placeholder = 'Задачи Exercism проверяются тестами: нажми "Проверить тестами".';
+    stdin.placeholder = 'Эта задача проверяется юнит-тестами: нажми "Проверить тестами".';
   } else {
     $('#inputTitle').innerHTML = 'Ввод <span class="muted">(stdin)</span>';
     stdin.placeholder = 'Входные данные для запуска (то, что прочитает Console.ReadLine)';
@@ -837,7 +837,8 @@ async function openProblem(id, type) {
   const p = await api('/problem/' + id);
   const codeModeOf = { program: 'program', function: 'function', design: 'function', xunit: 'xunit' };
   state.view = { type, id, data: p, hintsShown: 0, codeMode: codeModeOf[p.kind] || 'program' };
-  setPanel(type);
+  // задачи курса с юнит-тестами ведут себя как Exercism: ввода нет, проверка тестами
+  setPanel(p.kind === 'xunit' ? 'ex' : type);
   if (type === 'problem') {
     const mod = state.course.modules.find(m => m.id === p.module);
     $('#crumb').textContent = (mod ? mod.title + ' / ' : '') + p.title;
@@ -848,9 +849,9 @@ async function openProblem(id, type) {
     $('#crumb').textContent = 'Exercism / ' + p.title;
   }
   const starter = p.starter ?? '';
-  setEditorModel('p:' + id, p.draft ?? starter, starter, type === 'problem' ? 'Program.cs' : 'Solution.cs');
+  setEditorModel('p:' + id, p.draft ?? starter, starter, (p.kind || 'program') === 'program' ? 'Program.cs' : 'Solution.cs');
   if (type === 'task') $('#stdin').value = (p.samples || []).map(s => s.raw).join('\n');
-  else if (type === 'problem') $('#stdin').value = p.samples?.[0]?.input ?? '';
+  else if (type === 'problem' && p.kind !== 'xunit') $('#stdin').value = p.samples?.[0]?.input ?? '';
   renderProblem();
 }
 
@@ -903,7 +904,10 @@ function renderProblem() {
       <p class="muted license">Задача из <a href="https://github.com/exercism/csharp" target="_blank" rel="noopener">exercism/csharp</a>, лицензия MIT. Условие переведено на русский.</p>`;
   } else {
     meta = `<span class="diff">${'&#9733;'.repeat(p.difficulty || 1)}</span>
-      <span>Лимит времени: ${(p.timeLimitMs / 1000).toFixed(1)} с</span><span>Тестов: ${p.testCount}</span>${statusTag}`;
+      <span>Лимит времени: ${(p.timeLimitMs / 1000).toFixed(1)} с</span><span>Тестов: ${p.testCount}</span>
+      ${p.kind === 'xunit' ? '<span>Проверка юнит-тестами</span>' : ''}${statusTag}`;
+    if (p.kind === 'xunit') after = `<details class="box"><summary><b>Тесты</b> <span class="muted">(только чтение: по ним проверяется решение)</span></summary>
+        <pre class="no-btn"><code class="language-csharp">${esc(p.testsSource || '')}</code></pre></details>`;
   }
 
   const navRow = type === 'problem' ? navRowHtml(p.id)
@@ -975,7 +979,7 @@ let busy = false;
 async function runCode() {
   if (busy) return;
   const type = state.view?.type;
-  if (type === 'ex') return submitCode();
+  if (type === 'ex' || state.view?.data?.kind === 'xunit') return submitCode();
   busy = true;
   setBusy(true, 'run');
   switchTab('output');

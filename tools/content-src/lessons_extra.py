@@ -24,18 +24,18 @@ LEETCODE = {
                (20, '| Нужно | Бери |')],
     'm09-l1': [(1603, '## static'), (705, '## static'), (232, '> **Частая ошибка новичка.** Объявить')],
     'm10-l1': [(1365, '## Группировка'), (1491, '## Группировка'), (1636, '## Синтаксис запросов')],
+    'm13-l1': [(225, '## Проверь себя'), (155, '## Проверь себя')],
+    'm13-l2': [(706, '> **Частая ошибка новичка.** Сравнивать `T`')],
 }
 
 # lesson id -> [(якорь, id, название, автор, длительность)]
 BRO = 'Bro Code (англ.)'
-TRUPJA = 'Ervis Trupja, 100 C# Concepts (англ.)'
 VIDEOS = {
     'm01-l1': [('## Комментарии', 'b8BUFfgyjK4', 'C# output: вывод, комментарии, escape-последовательности', BRO, '')],
     'm02-l1': [('## Основные типы', 'IxBMVztdlr4', 'C# variables: переменные', BRO, ''),
-               ('## Арифметика', 'tEWx36fQuiM', 'C# Data Types Explained in 60 Seconds', TRUPJA, '~1 мин'),
                ('## Переполнение', 'k1ivOkhxxdw', 'C# arithmetic operators: арифметика и деление', BRO, '')],
     'm02-l2': [('## Несколько чисел в одной строке', '_SXJyA605bI', 'C# user input: чтение ввода', BRO, ''),
-               ('## Интерполяция и формат чисел', 'dEsSoY3M1aQ', 'Type Conversion: Casting, Parse & Convert', TRUPJA, '~1 мин')],
+               ('## Интерполяция и формат чисел', 'uajWePMMs84', 'C# type casting: приведение типов', BRO, '')],
     'm03-l1': [('## Операторы сравнения и логики', 'pSPQnXleaS8', 'C# if statements', BRO, ''),
                ('## Тернарный оператор', 'uxS_0S0dNs8', 'C# logical operators: И, ИЛИ (&&, OR)', BRO, ''),
                ('> **Частая ошибка новичка.** `if (x = 5)`', 'Qu93CRt-FGc', 'C# switches', BRO, '')],
@@ -46,21 +46,30 @@ VIDEOS = {
     'm06-l1': [('## Главные методы string', 'BKYBiUAWZKM', 'C# string methods: методы строк', BRO, '')],
     'm07-l1': [('## Где писать методы', 'IPpEefuFiVM', 'C# methods: методы', BRO, ''),
                ('## Несколько параметров, значения по умолчанию, перегрузка', 'FaK5Nh20gVA', 'C# return keyword', BRO, ''),
-               ('## ref и out', 'geQyR7vJiCo', 'Method Overloading in C#', TRUPJA, '~1 мин')],
-    'm08-l1': [('## Dictionary&lt;TKey, TValue&gt;: словарь', 'vQzREQUhGSA', 'C# Lists', BRO, '3:29'),
-               ('## HashSet&lt;T&gt;: множество без повторов', 'q8QQuXK-8Xs', 'Arrays vs Lists in C#', TRUPJA, '~1 мин'),
-               ('| Нужно | Бери |', 'UWjgoDYLSw8', 'Queue vs Stack in C# (FIFO vs LIFO)', TRUPJA, '~1 мин')],
+               ('## ref и out', 'LjRyW-W4uDs', 'C# method overloading: перегрузка методов', BRO, '')],
+    'm08-l1': [('## Dictionary&lt;TKey, TValue&gt;: словарь', 'vQzREQUhGSA', 'C# Lists', BRO, '')],
     'm09-l1': [('## Из чего состоит класс', '9V5B3dNoVIA', 'C# classes: классы', BRO, ''),
                ('## Инкапсуляция', 'cAhh6pYkHPQ', 'C# constructors: конструкторы', BRO, ''),
-               ('## ToString', 'lC7OEkr2U_M', 'Static vs Instance Members in C#', TRUPJA, '~1 мин')],
+               ('## ToString', '8xcIy9cV-6g', 'C# static', BRO, '')],
     'm09-l2': [('## Абстрактные классы', 'EvSyka9vJho', 'C# inheritance: наследование', BRO, ''),
                ('## Интерфейсы', 'nYCMW3kfTvs', 'C# polymorphism: полиморфизм', BRO, ''),
                ('## record: класс для данных', 'RuhGv81tpoU', 'C# interfaces: интерфейсы', BRO, '')],
-    'm10-l1': [('## Основные операции LINQ', '2tygLm2OB_g', 'C# Lambda Expressions & Closures', TRUPJA, '~1 мин'),
-               ('## Группировка', 'MYbqt1-Ze18', 'C# LINQ Basics: Where, Select', TRUPJA, '~1 мин'),
-               ('## Проверь себя', 'l7q_SW3RuP4', 'C# LINQ Data Finding: First или FirstOrDefault', TRUPJA, '~1 мин')],
+    'm10-l1': [('## Основные операции LINQ', 'GSr7BpoMKBg', 'Understand C# lambda expressions', 'tutorialsEU (англ.)', ''),
+               ('## Группировка', 'PHogstYNnew', 'C# Tutorial: LINQ', 'Ian Schoenrock (англ.)', '')],
     'm11-l1': [('## Частые исключения', 'QqWfw_CFR6Q', 'C# exception handling: try, catch, finally', BRO, '')],
+    'm12-l1': [('## Стек и куча (упрощенно)', '95SkyJe3Fe0', 'C# Value vs Reference Types Explained', 'Mark Inman (англ.)', '')],
+    'm12-l2': [('## Что выбрать', '5uWJ3YXW1BI', 'What is the Record Type in C#?', 'Bald. Bearded. Builder. (англ.)', ''),
+               ('> **Частая ошибка новичка.** Сравнивать два обычных класса', 'j-fYT4MHNDk', 'Class vs. Struct vs. Record', 'tutorialsEU (англ.)', '')],
+    'm12-l3': [('## Nullable reference types', 'KQqLnc1cKqM', 'C# Nullables: how to create and when to use them', 'tutorialsEU (англ.)', '')],
+    'm13-l1': [('## default(T)', 'aNTDJ9bnRU4', 'C# generics', BRO, '')],
+    'm13-l2': [('## Виды ограничений', 'u3a_7Ii3axE', 'C# Generic Constraints Explained', 'Developer Thing (англ.)', '')],
 }
+
+
+from video_meta import DUR
+
+
+MEDIUM_OK = {155, 284}
 
 
 def apply(modules):
@@ -73,14 +82,15 @@ def apply(modules):
                 assert anchor in md, f"{l['id']}: нет якоря {anchor!r}"
                 md = md.replace(anchor, f'[[lc:{num}]]\n\n{anchor}', 1)
                 meta = META[num]
-                assert meta['difficulty'] == 'Easy', num
+                assert meta['difficulty'] == 'Easy' or num in MEDIUM_OK, num
                 refs.append(dict(num=num, title=meta['title'], slug=meta['slug'], difficulty=meta['difficulty']))
                 used.add(num)
             for anchor, vid, title, author, dur in VIDEOS.get(l['id'], []):
+                dur = dur or DUR[vid]
                 assert anchor in md, f"{l['id']}: нет якоря видео {anchor!r}"
                 assert '|' not in title + author + dur
                 md = md.replace(anchor, f'[[video:{vid}|{title}|{author}|{dur}]]\n\n{anchor}', 1)
             l['md'] = md
             l['leetcode'] = refs
-    assert len(used) == 34, len(used)
+    assert len(used) >= 34, len(used)
     print('меток LeetCode:', len(used), 'видео:', sum(len(v) for v in VIDEOS.values()))
