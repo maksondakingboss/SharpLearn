@@ -2,7 +2,7 @@
 Ожидаемые ответы считаются эталонным C#-решением через сервер SharpLearn
 и сверяются с Python-оракулом, чтобы поймать ошибки в обоих.
 """
-import json, os, random, sys, urllib.request, concurrent.futures as cf
+import json, os, random, re, sys, urllib.request, concurrent.futures as cf
 
 SERVER = 'http://localhost:5080/api/run'
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Content')
@@ -29,6 +29,22 @@ class Module:
             starter=starter if starter is not None else DEFAULT_STARTER,
             hints=list(hints), solution=solution.strip() + '\n', checker=checker, eps=eps, timeLimitMs=tl,
             _oracle=oracle, _tests=[t if t.endswith('\n') or t == '' else t + '\n' for t in tests], _samples=samples))
+
+
+    def xproblem(self, slug, title, diff, statement, tests, solution, starter, hints=(), notes=None, tl=5000):
+        """Задача с юнит-тестами (мини-xUnit): решение - классы, тесты - код на C#."""
+        names = re.findall(r'\[Fact[^\]]*\]\s*public\s+(?:async\s+)?[\w<>]+\s+(\w+)\s*\(', tests)
+        assert names, slug
+        self.problems.append(dict(
+            id=f'{self.id}-{slug}', title=title, difficulty=diff, kind='xunit', statement=statement.strip(),
+            inputFormat=None, outputFormat=None, notes=notes.strip() if notes else None,
+            starter=starter.strip() + '\n', hints=list(hints), solution=solution.strip() + '\n',
+            testsSource=tests.strip() + '\n', timeLimitMs=tl,
+            tests=[dict(name=n.replace('_', ' '), sample=False) for n in names]))
+
+
+XUNIT_NOTE = ('Эта задача проверяется **юнит-тестами**: читать ввод и печатать ничего не нужно, нужно написать классы. '
+              'Код тестов открыт под условием, по нему видно, как будут вызываться твои методы.')
 
 
 DEFAULT_STARTER = "// Прочитай входные данные, реши задачу и выведи ответ\n\n"
@@ -70,6 +86,9 @@ def build(only=None):
         if only and m.id not in only:
             continue
         for p in m.problems:
+            if p.get('kind') == 'xunit':
+                XUNIT.append(p)
+                continue
             jobs = []
             with cf.ThreadPoolExecutor(6) as ex:
                 futs = [ex.submit(run_cs, p['solution'], t) for t in p['_tests']]
@@ -104,7 +123,38 @@ def build(only=None):
                 sys.exit(1)
         with open(os.path.join(OUT_DIR, f'{m.num:02d}-{m.slug}.json'), 'w', encoding='utf-8') as f:
             f.write(text)
-    print('Готово, задач:', problems_total)
+    print('Готово, задач ввода-вывода:', problems_total)
+    verify_xunit()
+
+
+XUNIT = []
+
+
+def post(path, body):
+    req = urllib.request.Request(SERVER.replace('/api/run', '') + path, data=json.dumps(body).encode(),
+                                 headers={'content-type': 'application/json'})
+    return json.loads(urllib.request.urlopen(req, timeout=180).read() or b'null')
+
+
+def verify_xunit():
+    if not XUNIT:
+        return
+    post('/api/reload', {})
+    bad = 0
+    for p in XUNIT:
+        r = post('/api/submit', {'problemId': p['id'], 'code': p['solution']})
+        ok = r['verdict'] == 'AC' and r['total'] == len(p['tests'])
+        r2 = post('/api/submit', {'problemId': p['id'], 'code': p['starter']})
+        if not ok or r2['verdict'] == 'AC':
+            bad += 1
+            print('!!', p['id'], r['verdict'], r['passed'], '/', r['total'], 'имен', len(p['tests']), 'заготовка', r2['verdict'],
+                  [d['message'] for d in r.get('diagnostics') or []][:3],
+                  [t for t in r['tests'] if t['verdict'] != 'AC'][:2])
+        else:
+            print(f"ok {p['id']} ({r['total']} юнит-тестов, заготовка: {r2['verdict']})")
+    print('xunit-задач:', len(XUNIT), 'ошибок:', bad)
+    if bad:
+        sys.exit(1)
 
 
 # ---------- генераторы тестов

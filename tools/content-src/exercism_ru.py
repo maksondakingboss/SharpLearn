@@ -501,3 +501,163 @@ NXX NXX-XXXX
 неверная пунктуация, код страны не 1, код региона или станции начинается с 0 или 1),
 метод должен бросить `ArgumentException`. Конкретные случаи смотри в тестах.
 ''', hints=['Сначала выкинь допустимые разделители (пробел, `(`, `)`, `-`, `.`, `+`), потом проверь, что остались только цифры.'])
+
+# ---------------------------------------------------------------- концептуальные задачи (exercises/concept)
+CONCEPT_ORDER = [
+    ('m07', ['wizards-and-warriors-2']),
+    ('m12', ['tim-from-marketing', 'land-grab-in-space', 'faceid-2']),
+    ('m14', ['wizards-and-warriors', 'remote-control-competition']),
+    ('m15', ['object-relational-mapping', 'orm-in-one-go']),
+]
+CONCEPT_DIFF = {'faceid-2': 2, 'object-relational-mapping': 2, 'land-grab-in-space': 2}
+
+RU['wizards-and-warriors-2'] = dict(title='Wizards and Warriors 2: перегрузка', md='''
+Ты ведущий настольной ролевой игры и описываешь игрокам мир. Все описания возвращают **английские** строки, как в тестах.
+Тренируем перегрузку методов и необязательные параметры: все методы называются `GameMaster.Describe`.
+
+1. `Describe(Character character)`: `"You're a level <LEVEL> <CLASS> with <HIT_POINTS> hit points."`.
+2. `Describe(Destination destination)`: `"You've arrived at <NAME>, which has <INHABITANTS> inhabitants."`.
+3. `Describe(TravelMethod travelMethod)`: для `Walking` строка `"You're traveling to your destination by walking."`,
+   для `Horseback` строка `"You're traveling to your destination on horseback."`.
+4. `Describe(Character character, Destination destination, TravelMethod travelMethod)`: три описания через пробел
+   в порядке персонаж, способ, место.
+5. `Describe(Character character, Destination destination)`: то же, но способ по умолчанию пешком (`Walking`).
+
+```csharp
+GameMaster.Describe(character, destination, TravelMethod.Horseback);
+// "You're a level 4 Wizard with 28 hit points. You're traveling to your destination on horseback. You've arrived at Muros, which has 732 inhabitants."
+```
+''', hints=['Пятый метод может просто вызвать четвертый с `TravelMethod.Walking`.',
+            'Вместо пятого метода можно сделать в четвертом необязательный параметр `TravelMethod travelMethod = TravelMethod.Walking`, но тогда убери пятый, иначе вызов станет неоднозначным.'])
+
+RU['tim-from-marketing'] = dict(title='Tim from Marketing: null', md='''
+Нужно печатать бейджи сотрудников фабрики. Метод `Badge.Print(int? id, string name, string? department)` возвращает строку.
+
+1. Обычный сотрудник: `"[id] - name - DEPARTMENT"`, отдел **заглавными** буквами:
+   `Badge.Print(734, "Ernest Johnny Payne", "Strategic Communication")` дает `"[734] - Ernest Johnny Payne - STRATEGIC COMMUNICATION"`.
+2. У нового сотрудника еще нет номера (`id` равен `null`): бейдж без префикса, `"Jane Johnson - PROCUREMENT"`.
+3. У владельца нет отдела (`department` равен `null`): вместо отдела пишется `OWNER`, `"[254] - Charlotte Hale - OWNER"`.
+   Владелец может быть и без номера: `"Charlotte Hale - OWNER"`.
+''', hints=['`department?.ToUpper() ?? "OWNER"` решает третий пункт одной строкой.',
+            'Для номера пригодится `id.HasValue` или `id is null`.'])
+
+RU['land-grab-in-space'] = dict(title='Land Grab in Space: struct', md='''
+Компания продает участки на астероиде, и система заявок падала под нагрузкой. Делаем ее быстрее на значимых типах.
+Единица измерения не важна.
+
+1. Допиши `struct Plot`: он состоит из четырех `Coord` (координат углов) и принимает их в конструкторе. `Coord` уже готов.
+2. `ClaimsHandler.StakeClaim(Plot plot)` регистрирует заявку, `IsClaimStaked(Plot plot)` проверяет, зарегистрирована ли такая.
+3. `IsLastClaim(Plot plot)`: совпадает ли участок с **последней** заявкой.
+4. `GetClaimWithLongestSide()`: участок с самой длинной стороной среди всех заявок. Углы всегда образуют прямоугольник.
+
+```csharp
+var ch = new ClaimsHandler();
+ch.StakeClaim(new Plot(new Coord(1,1), new Coord(2,1), new Coord(1,2), new Coord(2,2)));
+ch.IsClaimStaked(new Plot(new Coord(1,1), new Coord(2,1), new Coord(1,2), new Coord(2,2)));   // true
+```
+
+Обрати внимание: тесты проверяют через рефлексию, что `Plot` это именно `struct`, и сравнивают участки по значению.
+У struct сравнение по значению есть "из коробки" (через `Equals`).
+''', hints=['Сохрани углы в свойства `Coord`, тогда `HashSet<Plot>` или `List<Plot>.Contains` будет сравнивать участки по значению.',
+            'Длина стороны это разница координат `X` или `Y` двух соседних углов. Тип `ushort`, поэтому для разницы удобнее привести к `int`.'])
+
+RU['faceid-2'] = dict(title='FaceId 2: равенство объектов', md='''
+Система входа по распознаванию лица. Цвет глаз никогда не `null`. Тренируем свое сравнение объектов: `Equals` и `GetHashCode`.
+
+1. `Authenticator.AreSameFace(FacialFeatures a, FacialFeatures b)`: лица совпадают, если совпадают цвет глаз и ширина
+   фильтрума. Для этого добавь в `FacialFeatures` переопределение `Equals` и `GetHashCode`.
+2. Встроенный администратор: email `admin@exerc.ism`, зеленые глаза (`green`), ширина `0.9`. Добавь сравнение в `Identity`
+   (совпадают email и лицо) и реализуй `IsAdmin(Identity identity)`.
+3. `Register(Identity identity)` запоминает личность и возвращает `true`, а если такая уже зарегистрирована, `false`.
+4. `IsRegistered(Identity identity)`: зарегистрирована ли личность (без регистраций всегда `false`).
+5. `Authenticator.AreSameObject(Identity a, Identity b)`: это **один и тот же объект** в памяти, а не просто равные.
+
+```csharp
+var a = new Identity("alice@thecompetition.com", new FacialFeatures("blue", 0.9m));
+var b = new Identity("alice@thecompetition.com", new FacialFeatures("blue", 0.9m));
+a.Equals(b);                          // true после твоих изменений
+Authenticator.AreSameObject(a, b);    // false
+```
+''', hints=['`public override bool Equals(object? obj) => obj is FacialFeatures f && f.EyeColor == EyeColor && f.PhiltrumWidth == PhiltrumWidth;`',
+            '`GetHashCode` должен давать одинаковое число для равных объектов: `HashCode.Combine(EyeColor, PhiltrumWidth)`.',
+            'Для `AreSameObject` есть `ReferenceEquals(a, b)`.',
+            'Короткий путь, который тоже пройдет: заменить классы на `record`. Но в задаче полезно один раз написать равенство руками.'])
+
+RU['wizards-and-warriors'] = dict(title='Wizards and Warriors: наследование', md='''
+Ролевая игра, где можно играть магом или воином. Урон считается по-разному:
+
+* **воин** наносит 6 урона, если цель не уязвима, и 10, если уязвима;
+* **маг** наносит 12 урона, если заранее подготовил заклинание, и 3, если нет.
+
+Обычно персонажи не уязвимы, но маг **уязвим**, если не подготовил заклинание.
+
+1. Переопредели `ToString()` в абстрактном классе `Character`: `"Character is a <ТИП>"`, например `"Character is a Warrior"`.
+   Тип передается наследником в конструктор базового класса.
+2. `Character.Vulnerable()` по умолчанию возвращает `false`.
+3. `Wizard.PrepareSpell()` готовит заклинание.
+4. `Wizard.Vulnerable()` возвращает `true`, если заклинание не подготовлено.
+5. `Wizard.DamagePoints(Character target)`: 12 или 3.
+6. `Warrior.DamagePoints(Character target)`: 10, если цель уязвима, иначе 6.
+''', hints=['В конструкторе наследника: `public Warrior() : base("Warrior") { }`.',
+            '`Vulnerable` объявлен `virtual`: маг переопределяет его через `override`.'])
+
+RU['remote-control-competition'] = dict(title='Remote Control Competition: интерфейсы', md='''
+Команда разрабатывает радиоуправляемые машинки: серийную (`ProductionRemoteControlCar`) и экспериментальную
+(`ExperimentalRemoteControlCar`). На тестовой трассе должны ездить обе.
+
+1. Опиши интерфейс `IRemoteControlCar` с методом `Drive()`, реализуй его в обеих машинках и сделай `TestTrack.Race(IRemoteControlCar car)`,
+   который просто вызывает `Drive()`.
+2. Добавь в интерфейс свойство `DistanceTravelled` (после одного заезда у серийной 10, у экспериментальной 20).
+3. Серийные машинки надо ранжировать: реализуй в `ProductionRemoteControlCar` интерфейс `IComparable<ProductionRemoteControlCar>`
+   (по возрастанию числа побед `NumberOfVictories`) и метод `TestTrack.GetRankedCars(prc1, prc2)`, который возвращает список
+   двух машинок, отсортированный по победам.
+''', hints=['В интерфейсе свойство только для чтения: `int DistanceTravelled { get; }`. Приватный сеттер в классе этому не мешает.',
+            '`CompareTo(other)` можно написать как `NumberOfVictories.CompareTo(other.NumberOfVictories)`, а потом просто вызвать `list.Sort()`.'])
+
+RU['object-relational-mapping'] = dict(title='Object Relational Mapping: IDisposable', md='''
+Пишем ORM поверх базы данных другой команды. База умеет только одну транзакцию за раз и проходит состояния
+`Closed`, `TransactionStarted`, `DataWritten`, `Invalid`. Код класса `Database` лежит в конце файла с тестами.
+
+Методы базы:
+
+* `BeginTransaction()` начинает транзакцию (если база не `Closed`, бросает исключение);
+* `Write(string data)` пишет данные; на плохих данных бросает исключение, а база переходит в `Invalid`;
+* `EndTransaction()` подтверждает транзакцию, может бросить исключение;
+* `Dispose()` "чистит" базу после ошибки и переводит ее в `Closed`.
+
+Задачи для класса `Orm`:
+
+1. `Begin()` начинает транзакцию.
+2. `Write(string data)` пишет данные. Если запись упала, нужно почистить базу (`Dispose`), чтобы она вернулась в `Closed`.
+3. `Commit()` подтверждает. Если подтверждение упало, тоже почистить базу.
+4. Реализуй в `Orm` интерфейс `IDisposable`: `Dispose()` чистит базу (вызывает ее `Dispose`).
+
+```csharp
+var orm = new Orm(new Database());
+orm.Begin();
+orm.Write("some data");    // DataWritten
+orm.Commit();              // Closed
+```
+
+Строки `"bad write"` и `"bad commit"` в тестах вызывают ошибки базы.
+''', hints=['Шаблон для `Write` и `Commit`: `try { ... } catch (InvalidOperationException) { database.Dispose(); }`.',
+            '`public class Orm : IDisposable` и метод `public void Dispose() => database.Dispose();`.'])
+
+RU['orm-in-one-go'] = dict(title='ORM in One Go: using', md='''
+Продолжение задачи про ORM. Анализ показал, что почти все транзакции делаются в одном методе, поэтому нужен метод,
+который сам открывает транзакцию, пишет и подтверждает. Тестовая база объявлена в конце файла с тестами,
+ее `Dispose()` возвращает базу в `Closed`.
+
+1. `Orm.Write(string data)`: начать транзакцию, записать, подтвердить. Любые исключения **пропускаются** к вызывающему,
+   но база в любом случае должна остаться в состоянии `Closed`.
+2. `Orm.WriteSafely(string data)`: то же самое, но исключения не выпускаются наружу, а метод возвращает `true` при успехе
+   и `false` при ошибке. База тоже должна остаться `Closed`.
+
+```csharp
+var orm = new Orm(new Database());
+orm.Write("good write");        // все хорошо
+orm.Write("bad write");         // исключение, но база Closed
+orm.WriteSafely("bad commit");  // false
+```
+''', hints=['`using var db = database;` перед началом транзакции гарантирует `Dispose()` даже при исключении.',
+            'В `WriteSafely` оберни вызов `Write` в `try/catch` и верни `true` или `false`.'])
