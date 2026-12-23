@@ -313,3 +313,22 @@ details.box summary { cursor: pointer; }
 .sql-cols { border-collapse: collapse; font-size: 13px; width: 100%; }
 .sql-cols td { padding: 2px 8px; border-bottom: 1px solid rgba(127,127,127,.15); vertical-align: top; }
 .note.warn { border-color: #f59e0b; }
+
+/* ---------- Раздел "Проект" */
+#projPanel { display: none; }
+#main.project #projPanel { display: block; flex: 1; overflow-y: auto; padding: 14px 18px 40px; }
+#main.project #right > :not(#projPanel) { display: none; }
+.proj-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.proj-field { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 8px; margin: 8px 0; }
+.proj-field input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.proj-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.proj-err { color: var(--bad); }
+.proj-step { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 10px 0; }
+.proj-step > summary { cursor: pointer; font-weight: 600; }
+.proj-check { padding: 3px 4px; }
+.proj-check summary { cursor: pointer; }
+.proj-check .mark { display: inline-block; width: 16px; font-weight: 700; color: var(--muted); }
+.proj-check.ok .mark { color: var(--ok); }
+.proj-check.fail .mark { color: var(--bad); }
+.proj-check pre { margin: 2px 0 8px; padding: 6px 8px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 5px; white-space: pre-wrap; word-break: break-word; font: 12.5px var(--mono); max-height: 260px; overflow: auto; }
+.proj-why { background: var(--bad-weak); border-left: 3px solid var(--bad); padding: 6px 10px; margin: 6px 0; border-radius: 0 6px 6px 0; }

@@ -10,6 +10,8 @@ public sealed class ProgressData
     public HashSet<int> LeetcodeSolved { get; set; } = new();
     public Dictionary<string, string> Drafts { get; set; } = new();
     public Dictionary<string, string> Settings { get; set; } = new();
+    /// <summary>Раздел "Проект": сколько подсказок открыто в каждом шаге.</summary>
+    public Dictionary<string, int> ProjectHints { get; set; } = new();
 }
 
 public sealed class ProblemProgress

@@ -28,6 +28,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(LocalRoslynDir)' != ''">
     <Compile Remove="Services/SqlServerEngine.cs" />
+    <Compile Remove="Services/WarehouseDb.cs" />
   </ItemGroup>
 
   <!-- Только для разработки без доступа к NuGet: dotnet build -p:LocalRoslynDir=/path -->

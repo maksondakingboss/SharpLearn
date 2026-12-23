@@ -1,6 +1,6 @@
 'use strict';
 // SharpLearn: фронтенд. Monaco + свой C#-сервер подсказок на Roslyn.
-// Разделы: Обучение (уроки + задачи с вводом/выводом), Задачи (формат LeetCode), Exercism.
+// Разделы: Обучение (уроки + задачи с вводом/выводом), Задачи (формат LeetCode), Exercism, SQL, Проект.
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -18,7 +18,7 @@ const state = {
   course: null,
   tasks: null,        // каталог раздела "Задачи"
   exercism: null,     // каталог Exercism
-  mode: 'learn',      // learn | tasks | exercism
+  mode: 'learn',      // learn | tasks | exercism | sql | project
   order: [],          // плоский список курса: {type, id, title, moduleId}
   view: null,         // {type: 'lesson'|'problem'|'task'|'ex'|'sandbox'|'home'|'tasks'|'exercism'|'leetcode', id, data, codeMode}
   models: new Map(),  // key -> monaco model
@@ -46,11 +46,12 @@ require(['vs/editor/editor.main'], async () => {
 });
 
 async function loadAll() {
-  const [course, tasks, ex, sql] = await Promise.all([api('/course'), api('/tasks'), api('/exercism'), api('/sql')]);
+  const [course, tasks, ex, sql, project] = await Promise.all([api('/course'), api('/tasks'), api('/exercism'), api('/sql'), api('/project')]);
   state.course = course;
   state.tasks = tasks;
   state.exercism = ex;
   state.sql = sql;
+  state.project = project;
   course.leetcodeSolvedSet = new Set(course.leetcodeSolved || []);
   state.settings = course.settings || {};
   state.sqlOrder = [];
@@ -67,11 +68,12 @@ async function loadAll() {
 }
 
 async function refreshSummaries() {
-  const [course, tasks, ex, sql] = await Promise.all([api('/course'), api('/tasks'), api('/exercism'), api('/sql')]);
+  const [course, tasks, ex, sql, project] = await Promise.all([api('/course'), api('/tasks'), api('/exercism'), api('/sql'), api('/project')]);
   state.course = course;
   state.tasks = tasks;
   state.exercism = ex;
   state.sql = sql;
+  state.project = project;
   course.leetcodeSolvedSet = new Set(course.leetcodeSolved || []);
   renderSidebar();
   renderProgress();
@@ -91,6 +93,7 @@ function renderProgress() {
   if (state.mode === 'tasks') ({ solved, total } = state.course.tasks), title = 'Решено задач раздела';
   else if (state.mode === 'exercism') ({ solved, total } = state.course.exercism), title = 'Решено задач Exercism';
   else if (state.mode === 'sql') ({ solved, total } = state.sql), title = 'Решено задач SQL';
+  else if (state.mode === 'project') ({ solved, total } = state.project), title = 'Пройдено шагов проекта';
   else solved = state.course.solved, total = state.course.totalProblems, title = 'Решено задач курса';
   $('#ptext').textContent = `${solved} / ${total}`;
   $('#pfill').style.width = total ? (100 * solved / total) + '%' : '0';
@@ -103,6 +106,7 @@ function renderSidebar() {
   if (state.mode === 'tasks') renderSetSidebar(state.tasks, 'task');
   else if (state.mode === 'exercism') renderSetSidebar(state.exercism, 'ex');
   else if (state.mode === 'sql') renderCourseSidebar(true);
+  else if (state.mode === 'project') renderProjectSidebar();
   else renderCourseSidebar();
   markActiveItem();
 }
@@ -297,6 +301,7 @@ function currentKey() {
   if (['problem', 'task', 'ex', 'sql'].includes(v.type)) return 'p:' + v.id;
   if (v.type === 'lesson') return 'l:' + v.id;
   if (v.type === 'sqlhome') return 'sqlsandbox';
+  if (v.type.startsWith('project')) return null;   // редактора на экране нет, сохранять нечего
   return 'sandbox';
 }
 
@@ -310,6 +315,7 @@ function scheduleSave() {
 function saveDraftNow() {
   clearTimeout(saveTimer);
   const key = currentKey();
+  if (!key) return;
   const code = editor.getValue();
   api('/draft', { key, code }).then(() => { $('#saveState').textContent = 'сохранено'; }).catch(() => { $('#saveState').textContent = 'не сохранено!'; });
 }
@@ -485,6 +491,8 @@ async function route() {
       case 'sql': setSection('sql'); await openSqlHome(); break;
       case 'sql-lesson': setSection('sql'); await openLesson(id, true); break;
       case 'sql-problem': setSection('sql'); await openProblem(id, 'sql'); break;
+      case 'project': setSection('project'); await openProjectHome(); break;
+      case 'project-step': setSection('project'); await openProjectStep(id); break;
       case 'sandbox': await openSandbox(); break;
       default: setSection('learn'); await openHome();
     }
@@ -492,12 +500,14 @@ async function route() {
     $('#content').innerHTML = `<h1>Не найдено</h1><p>${esc(e.message)}</p>`;
   }
   markActiveItem();
-  if (!['tasks', 'exercism', 'leetcode', 'sql'].includes(type)) localStorage.setItem('sl:last', location.hash);
+  if (!['tasks', 'exercism', 'leetcode', 'sql', 'project'].includes(type)) localStorage.setItem('sl:last', location.hash);
   $('#left').scrollTop = 0;
 }
 
 /** Настраивает правую панель под тип открытого экрана. */
 function setPanel(kind) {
+  $('#main').classList.toggle('project', kind === 'project');
+  if (kind === 'project') return;
   const run = $('#btnRun'), submit = $('#btnSubmit'), reset = $('#btnReset');
   const stdin = $('#stdin');
   submit.style.display = ['problem', 'task', 'ex', 'sql'].includes(kind) ? '' : 'none';
@@ -552,11 +562,13 @@ async function openHome() {
   const c = state.course;
   $('#content').innerHTML = `
     <h1>Привет! Это твой тренажер по C#</h1>
-    <p>Три раздела (переключатель вверху):</p>
+    <p>Пять разделов (переключатель вверху):</p>
     <ul>
       <li><b>Обучение</b>: уроки с теорией, видео и задачами на ввод и вывод, как на e-olymp. В уроках отмечено, какие задачи LeetCode тебе уже по силам.</li>
       <li><b>Задачи</b>: ${c.tasks.total} задач в формате LeetCode (пишешь метод в <code>class Solution</code>), у каждой ссылка на оригинал.</li>
       <li><b>Exercism</b>: ${c.exercism.total} задач из Exercism с юнит-тестами.</li>
+      <li><b>SQL</b>: уроки и ${state.sql.total} задач на учебной базе склада, в конце ADO.NET и EF Core.</li>
+      <li><b>Проект</b>: свой Web API для склада, ${state.project.total} шагов с проверкой.</li>
     </ul>
     <p><kbd>Ctrl</kbd>+<kbd>Enter</kbd> запустить &nbsp; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> отправить &nbsp; <kbd>Tab</kbd> сниппеты &nbsp; <kbd>Ctrl</kbd>+<kbd>Space</kbd> подсказки</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1018,6 +1030,223 @@ async function showSolution() {
   decorateCode($('#solutionBox'));
 }
 
+// ===================================================================== Раздел "Проект"
+// Код ученик пишет в своей IDE, поэтому справа не редактор, а результаты проверки его API.
+
+async function openProjectHome() {
+  leaveEditor();
+  state.project = await api('/project');
+  const p = state.project;
+  state.view = { type: 'project', id: 'project' };
+  setPanel('project');
+  $('#crumb').textContent = p.title;
+  const next = p.steps.find(s => s.status !== 'solved');
+  $('#content').innerHTML = `<h1>${esc(p.title)}</h1>
+    <div class="md">${renderMd(p.intro)}</div>
+    ${next ? `<p><a class="btn submit" href="#/project-step/${next.id}">${p.solved ? 'Продолжить' : 'Начать'}: шаг ${next.num}. ${esc(next.title)}</a></p>`
+      : '<div class="lc-marker"><b>Все шаги пройдены.</b> Проект готов, его можно добавлять в резюме.</div>'}
+    <div class="box"><h3>Мой API</h3>
+      <div class="proj-field"><label for="projUrl">Адрес API</label>
+        <input id="projUrl" type="text" placeholder="${esc(p.defaultUrl)}" value="${esc(p.apiUrl)}"></div>
+      <div class="proj-field"><label for="projRepo">Репозиторий на GitHub</label>
+        <input id="projRepo" type="text" placeholder="https://github.com/имя/warehouse" value="${esc(p.repo || '')}"></div>
+      <div class="proj-actions"><button id="btnProjSave">Сохранить</button>
+        ${p.repo ? `<a href="${esc(p.repo)}" target="_blank" rel="noopener">открыть репозиторий &#8599;</a>` : ''}
+        <span class="muted" id="projSaveMsg"></span></div></div>
+    <div class="box"><h3>База Warehouse</h3>
+      <p>Постоянная база с теми же таблицами и данными, что в разделе <a href="#/sql">SQL</a>. Нужна с шага 3.</p>
+      <div class="proj-actions" id="projDb"><span class="muted">Проверяю сервер...</span></div></div>
+    <h2>Шаги</h2>
+    <table class="catalog">${p.steps.map(s => `<tr data-href="#/project-step/${s.id}">
+      <td class="st st-${s.status || ''}">${s.status === 'solved' ? '&#10003;' : s.num}</td>
+      <td><b>${esc(s.title)}</b><br><span class="muted">${esc(s.summary)}</span></td></tr>`).join('')}</table>`;
+  $$('tr[data-href]', $('#content')).forEach(r => r.onclick = () => location.hash = r.dataset.href);
+  $('#btnProjSave').onclick = async () => {
+    const r = await api('/project/settings', { apiUrl: $('#projUrl').value, repo: $('#projRepo').value });
+    if (r.error) { $('#projSaveMsg').innerHTML = `<span class="proj-err">${esc(r.error)}</span>`; return; }
+    toast('Сохранено');
+    await openProjectHome();
+  };
+  $('#projPanel').innerHTML = '<div class="placeholder">Открой шаг: здесь будет кнопка проверки и ее результаты.</div>';
+  refreshProjectStatus();
+}
+
+/** Состояние API и базы. Отдельным запросом: LocalDB может просыпаться несколько секунд. */
+async function refreshProjectStatus() {
+  let s;
+  try { s = await api('/project/status'); } catch { return; }
+  const chip = $('#projApi');
+  if (chip) chip.innerHTML = s.api.up
+    ? `<span class="tag solved">API отвечает</span> <span class="muted">${esc(s.api.url)}</span>`
+    : `<span class="tag attempted">API не запущен</span> <span class="muted">${esc(s.api.error || s.api.url)}</span>`;
+  const box = $('#projDb');
+  if (!box) return;
+  if (s.db.error) box.innerHTML = `<span class="proj-err">${esc(s.db.error)}</span>`;
+  else if (!s.db.exists) box.innerHTML = `<button class="run" id="btnDbCreate">Создать базу</button> <span class="muted">сервер ${esc(s.db.server)}</span>`;
+  else if (!s.db.ours) box.innerHTML = `<span class="proj-err">На сервере ${esc(s.db.server)} уже есть база Warehouse, но ее создал не SharpLearn. Переименуй ее, чтобы не потерять свои данные, и обнови страницу.</span>`;
+  else box.innerHTML = `<span class="tag solved">База создана</span> <span class="muted">сервер ${esc(s.db.server)}</span> <button id="btnDbReset">Сбросить к начальным данным</button>`;
+  const act = async (btn, action, done) => {
+    btn.disabled = true;
+    btn.textContent = 'Подожди...';
+    const r = await api('/project/db', { action });
+    if (r.error) showModal(`<h2>Не получилось</h2><p>${esc(r.error)}</p>`);
+    else done();
+    refreshProjectStatus();
+  };
+  const create = $('#btnDbCreate'), reset = $('#btnDbReset');
+  if (create) create.onclick = () => act(create, 'create', () => toast('База Warehouse создана'));
+  if (reset) reset.onclick = () => {
+    if (!confirm('Удалить базу Warehouse и создать заново? Все, что ты в нее записал, пропадет.')) return;
+    act(reset, 'reset', () => showModal(`<h2>База сброшена</h2><p>Данные вернулись к начальным.</p>
+      <p>Если ты уже прошел шаг "Миграции", вместе с базой пропали твои изменения схемы. Верни их командой:</p>
+      <pre><code>dotnet ef database update --project Warehouse.Api</code></pre>`));
+  };
+}
+
+async function openProjectStep(id) {
+  leaveEditor();
+  const s = await api('/project/step/' + id);
+  state.view = { type: 'project-step', id, data: s };
+  setPanel('project');
+  $('#crumb').textContent = `${state.project.title} / Шаг ${s.num}`;
+  $('#content').innerHTML = `<h1>Шаг ${s.num}. ${esc(s.title)}</h1>
+    <div class="meta"><span id="projMark"></span></div>
+    <div class="md">${renderLessonMd(s.md, [])}</div>
+    <h2>Критерии готовности</h2>
+    <ul class="proj-criteria">${s.criteria.map(c => `<li>${marked.parseInline(c)}</li>`).join('')}</ul>
+    <h2>Подсказки</h2>
+    <div id="projHints"></div>
+    <button id="btnProjHint"></button>
+    <h2>Решение</h2>
+    <div id="projSolution"></div>
+    ${s.links.length ? `<h2>Документация</h2><ul class="links">${s.links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} &#8599;</a></li>`).join('')}</ul>` : ''}
+    ${setNavRowHtml(state.project.steps, id, 'project-step')}`;
+  decorateCode($('#content'), false);
+  checkVideos($('#content'));
+  renderProjectHints();
+  renderProjectSolution();
+  renderProjectMark();
+  $('#btnProjHint').onclick = async () => {
+    const r = await api(`/project/step/${id}/hint`, {});
+    s.hints = r.hints;
+    s.solutionOpen = r.solutionOpen;
+    renderProjectHints();
+    renderProjectSolution();
+  };
+
+  if (s.manual) {
+    $('#projPanel').innerHTML = `<div class="proj-head"><button class="submit" id="btnProjDone"></button></div>
+      <div class="placeholder">Этот шаг проверяешь ты сам: SharpLearn видит только ответы API, а не твой код. Сверься с критериями слева.</div>`;
+    const b = $('#btnProjDone');
+    const label = () => { b.innerHTML = s.status === 'solved' ? 'Снять отметку' : '&#10003; Шаг готов'; };
+    label();
+    b.onclick = async () => {
+      const done = s.status !== 'solved';
+      await api(`/project/step/${id}/done`, { done });
+      s.status = done ? 'solved' : null;
+      s.solutionOpen = done || s.hints.length >= s.hintCount;
+      label();
+      renderProjectMark();
+      renderProjectSolution();
+      refreshSummaries();
+    };
+    return;
+  }
+  $('#projPanel').innerHTML = `<div class="proj-head"><button class="submit" id="btnProjCheck">&#10003; Проверить шаг</button><span id="projApi"></span></div>
+    <div id="projResult"><div class="placeholder">Запусти свой API и нажми &laquo;Проверить шаг&raquo;. Проверка повторит и все прошлые шаги.
+      Свои тестовые товары и заказы она потом удалит.</div></div>`;
+  $('#btnProjCheck').onclick = () => checkProjectStep(id);
+  refreshProjectStatus();
+}
+
+function renderProjectMark() {
+  const s = state.view.data;
+  $('#projMark').innerHTML = (s.status === 'solved' ? '<span class="tag solved">Пройден</span>' : s.status ? '<span class="tag attempted">Есть попытки</span>' : '')
+    + (s.attempts ? ` попыток: ${s.attempts}` : '');
+}
+
+function renderProjectHints() {
+  const s = state.view.data, n = s.hints.length;
+  $('#projHints').innerHTML = s.hints.map((h, i) => `<div class="hint"><b>Подсказка ${i + 1}.</b> ${renderMd(h)}</div>`).join('');
+  decorateCode($('#projHints'), false);
+  $('#btnProjHint').hidden = n >= s.hintCount;
+  $('#btnProjHint').textContent = `Подсказка (${n + 1} из ${s.hintCount})`;
+}
+
+function renderProjectSolution() {
+  const s = state.view.data, box = $('#projSolution');
+  if (!s.solutionOpen) {
+    box.innerHTML = `<p class="muted">Откроется ${s.solutionAfterHints ? 'после всех подсказок' : 'после первой неудачной проверки'}.</p>`;
+    return;
+  }
+  if ($('#btnProjSolution')) return;
+  box.innerHTML = '<button id="btnProjSolution">Показать решение и объяснение</button>';
+  $('#btnProjSolution').onclick = async () => {
+    if (s.status !== 'solved' && !confirm('Точно показать решение? Лучше сначала попробовать подсказки.')) return;
+    const r = await api(`/project/step/${s.id}/solution`);
+    box.innerHTML = renderMd(r.solution);
+    decorateCode(box, false);
+  };
+}
+
+async function checkProjectStep(id) {
+  const btn = $('#btnProjCheck');
+  btn.disabled = true;
+  btn.innerHTML = '&#8987; Проверяю...';
+  let r;
+  try { r = await api(`/project/step/${id}/check`, {}); }
+  catch (e) { r = { verdict: 'SE', message: 'SharpLearn не ответил: ' + e.message, checks: [] }; }
+  if (r.verdict !== 'SE') refreshSummaries();
+  if (state.view?.id !== id) return;   // ушел на другую страницу, пока шла проверка
+  btn.disabled = false;
+  btn.innerHTML = '&#10003; Проверить шаг';
+  const s = state.view.data;
+  if (r.verdict !== 'SE') {
+    s.attempts++;
+    s.status = r.verdict === 'AC' ? 'solved' : s.status || 'attempted';
+    s.solutionOpen = s.solutionAfterHints ? s.status === 'solved' || s.hints.length >= s.hintCount : true;
+    renderProjectMark();
+    renderProjectSolution();
+  }
+  $('#projResult').innerHTML = projectResultHtml(r, s);
+  refreshProjectStatus();
+}
+
+function projectResultHtml(r, step) {
+  const groups = new Map();
+  for (const c of r.checks) (groups.get(c.step) || groups.set(c.step, []).get(c.step)).push(c);
+  const next = r.verdict === 'AC' && state.project.steps[step.num];
+  const col = (label, text) => text ? `<div><span class="lbl">${label}</span><pre>${esc(text)}</pre></div>` : '';
+  const row = c => {
+    const head = `<span class="mark">${c.status === 'ok' ? '&#10003;' : c.status === 'fail' ? '&#10007;' : '&middot;'}</span> ${esc(c.name)}`;
+    if (c.status === 'skip') return `<div class="proj-check skip">${head} <span class="muted">${esc(c.why)}</span></div>`;
+    return `<details class="proj-check ${c.status}" ${c.status === 'fail' ? 'open' : ''}><summary>${head}</summary>
+      ${c.why ? `<div class="proj-why">${esc(c.why)}</div>` : ''}
+      ${col('Запрос', c.request)}${col('Ожидалось', c.expected)}${col('Пришло', c.actual)}</details>`;
+  };
+  return `<div class="verdict ${r.verdict === 'AC' ? 'AC celebrate' : 'bad'}">${esc(r.message)}</div>
+    ${r.verdict === 'SE' ? '<p class="muted">Проверка не состоялась, попытка не засчитана.</p>' : ''}
+    ${next ? `<p><a class="btn submit" href="#/project-step/${next.id}">Дальше: шаг ${next.num}. ${esc(next.title)}</a></p>` : ''}
+    ${[...groups].sort((a, b) => b[0] - a[0]).map(([n, list]) => {
+      const ok = list.filter(c => c.status === 'ok').length;
+      const open = n === step.num || list.some(c => c.status === 'fail');
+      return `<details class="proj-step" ${open ? 'open' : ''}><summary>Шаг ${n}. ${esc(state.project.steps[n - 1].title)}
+        <span class="muted">${ok} из ${list.length}</span></summary>${list.map(row).join('')}</details>`;
+    }).join('')}`;
+}
+
+/** Черновик сохраняется с задержкой: дописываем его, пока открыт прошлый экран. */
+function leaveEditor() {
+  if (saveTimer && currentKey()) saveDraftNow();
+}
+
+function renderProjectSidebar() {
+  const p = state.project;
+  $('#course').innerHTML = `<a class="side-link" href="#/project" data-id="project"><span>&#128230; Страница проекта</span><span class="muted">${p.solved}/${p.total}</span></a>
+    ${p.steps.map(s => `<a class="item ${s.status === 'solved' ? 'read' : ''}" href="#/project-step/${s.id}" data-id="${s.id}" title="${esc(s.summary)}">
+      <span class="ic">${s.status === 'solved' ? '&#10003;' : s.num}</span><span class="t">${esc(s.title)}</span></a>`).join('')}`;
+}
+
 // ===================================================================== Раздел SQL
 
 const DEFAULT_SQL = `-- Песочница SQL: любой запрос к учебной базе склада, Ctrl+Enter
@@ -1332,7 +1561,7 @@ function bindUi() {
   $('#btnSandbox').onclick = () => location.hash = '#/sandbox';
   $('#btnSidebar').onclick = () => { document.body.classList.toggle('no-sidebar'); };
   $$('#modeSwitch button').forEach(b => b.onclick = () => {
-    const target = { learn: '#/', tasks: '#/tasks', exercism: '#/exercism', sql: '#/sql' }[b.dataset.mode];
+    const target = { learn: '#/', tasks: '#/tasks', exercism: '#/exercism', sql: '#/sql', project: '#/project' }[b.dataset.mode];
     location.hash = target;
   });
   $('#btnReset').onclick = () => {
@@ -1349,6 +1578,7 @@ function bindUi() {
   $('#modal').onclick = e => { if (e.target.id === 'modal' || e.target.classList.contains('modal-close')) $('#modal').hidden = true; };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; });
   window.addEventListener('beforeunload', () => {
+    if (!currentKey()) return;
     navigator.sendBeacon?.('/api/draft', new Blob([JSON.stringify({ key: currentKey(), code: editor.getValue() })], { type: 'application/json' }));
   });
 
