@@ -1298,11 +1298,15 @@ function nextAfter(currentId, type) {
     const n = list.slice(i + 1).find(p => p.status !== 'solved');
     return n ? { type: 'ex', id: n.id, title: n.title } : null;
   }
-  const i = state.order.findIndex(o => o.id === currentId);
-  for (let j = i + 1; j < state.order.length; j++) {
-    const o = state.order[j];
-    if (o.type === 'lesson') return o;
-    if (findCourseProblem(o.id)?.status !== 'solved') return o;
+  const sql = type === 'sql';
+  const order = sql ? state.sqlOrder : state.order;
+  const solved = id => sql
+    ? state.sql.modules.some(m => m.problems.some(p => p.id === id && p.status === 'solved'))
+    : findCourseProblem(id)?.status === 'solved';
+  const i = order.findIndex(o => o.id === currentId);
+  for (let j = i + 1; j < order.length; j++) {
+    const o = order[j];
+    if (o.type === 'lesson' || o.type === 'sql-lesson' || !solved(o.id)) return o;
   }
   return null;
 }

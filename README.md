@@ -26,6 +26,17 @@
 Проверка: команда `sqllocaldb info` должна вывести `MSSQLLocalDB`. Другой сервер указывается на странице
 "Учебная база и песочница" в разделе SQL (например, `localhost\SQLEXPRESS`).
 
+Если LocalDB установлен, но не стартует ("SQL Server process failed to start"), частая причина на новых NVMe-дисках:
+физический сектор больше 4 КБ, а SQL Server поддерживает максимум 4 КБ (в `error.log` будет "misaligned log IOs").
+Проверка: `Get-PhysicalDisk | Format-Table FriendlyName, PhysicalSectorSize` в PowerShell. Исправление (от имени администратора):
+
+```
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters\Device" /v ForcedPhysicalSectorSizeInBytes /t REG_MULTI_SZ /d "* 4095" /f
+```
+
+Затем перезагрузка и пересоздание экземпляра: `sqllocaldb delete MSSQLLocalDB`, `sqllocaldb create MSSQLLocalDB`.
+Если в этом экземпляре уже есть свои базы, сначала сохрани их файлы: пересоздание нужно, только если он ни разу не запустился.
+
 Другой порт: `dotnet run -c Release -- --url http://localhost:5090`
 
 ## Что умеет
@@ -198,6 +209,8 @@ python3 tasks.py                                  # задачи LeetCode -> Tas
 python3 exercism_import.py путь/к/exercism-csharp # Exercism -> Exercism/
 python3 build_sql.py                              # учебная база и модули SQL -> Sql/
 ```
+
+На Windows вместо `python3` используй `py` и перед запуском задай `$env:PYTHONUTF8 = 1`, иначе скрипты падают на выводе кириллицы.
 
 Когда пройдешь модули про классы, коллекции и LINQ, загляни в эти файлы: там используется почти все из курса.
 

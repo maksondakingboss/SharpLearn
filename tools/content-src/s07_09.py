@@ -1133,7 +1133,8 @@ END;''',
            'После `UPDATE` проверь `@@ROWCOUNT`: 0 значит, что строки остатка нет и ее надо вставить.',
            'Перед `THROW` внутри `IF` без `BEGIN ... END` предыдущая команда должна заканчиваться точкой с запятой.'])
 
-STATS_CHECK = '''DECLARE @o INT, @s DECIMAL(12, 2), @r TABLE (CustomerId INT, Orders INT, Spent DECIMAL(12, 2));
+STATS_CHECK = '''DECLARE @o INT, @s DECIMAL(12, 2);
+DECLARE @r TABLE (CustomerId INT, Orders INT, Spent DECIMAL(12, 2));
 EXEC dbo.CustomerStats @CustomerId = 1, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (1, @o, @s);
 EXEC dbo.CustomerStats @CustomerId = 7, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (7, @o, @s);
 EXEC dbo.CustomerStats @CustomerId = 14, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (14, @o, @s);

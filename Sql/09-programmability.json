@@ -195,7 +195,7 @@
     {
      "name": "Учебные данные",
      "setup": null,
-     "check": "DECLARE @o INT, @s DECIMAL(12, 2), @r TABLE (CustomerId INT, Orders INT, Spent DECIMAL(12, 2));\nEXEC dbo.CustomerStats @CustomerId = 1, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (1, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 7, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (7, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 14, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (14, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 999, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (999, @o, @s);\nSELECT CustomerId, Orders, Spent FROM @r ORDER BY CustomerId;",
+     "check": "DECLARE @o INT, @s DECIMAL(12, 2);\nDECLARE @r TABLE (CustomerId INT, Orders INT, Spent DECIMAL(12, 2));\nEXEC dbo.CustomerStats @CustomerId = 1, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (1, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 7, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (7, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 14, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (14, @o, @s);\nEXEC dbo.CustomerStats @CustomerId = 999, @Orders = @o OUTPUT, @Spent = @s OUTPUT; INSERT INTO @r VALUES (999, @o, @s);\nSELECT CustomerId, Orders, Spent FROM @r ORDER BY CustomerId;",
      "sample": false
     }
    ]

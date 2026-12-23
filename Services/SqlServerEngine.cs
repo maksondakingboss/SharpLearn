@@ -144,6 +144,7 @@ EXEC sp_executesql @sql;", ct);
             var result = new SqlRunResult();
             await using var conn = new SqlConnection(ConnectionString(name, pooling: false));
             await conn.OpenAsync(ct);
+            _status = $"SQL Server: {Server}";
             bool ok = true;
             foreach (var script in scripts)
             {
