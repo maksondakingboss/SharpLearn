@@ -166,6 +166,7 @@ public sealed class ContentService
     ProblemSet _exercism = new();
     List<CourseModule> _sqlModules = new();
     SqlDatabase _sqlDb = new();
+    ProjectGuide _project = new();
     Dictionary<string, Problem> _problems = new();
     Dictionary<string, Lesson> _lessons = new();
     Dictionary<string, string> _moduleOf = new();
@@ -183,6 +184,9 @@ public sealed class ContentService
     /// <summary>Раздел SQL: модули с уроками и задачами (Sql/*.json) и учебная база (Sql/database.json).</summary>
     public IReadOnlyList<CourseModule> SqlModules => _sqlModules;
     public SqlDatabase SqlDb => _sqlDb;
+    /// <summary>Раздел "Проект": шаги гайда (Project/guide.json).</summary>
+    public ProjectGuide Project => _project;
+    public ProjectStep GetStep(string id) => _project.Steps.FirstOrDefault(s => s.Id == id);
 
     public void Reload()
     {
@@ -201,6 +205,7 @@ public sealed class ContentService
         _exercism = exercism;
         _sqlModules = sqlModules;
         _sqlDb = sqlDb;
+        _project = LoadAll<ProjectGuide>("Project").FirstOrDefault() ?? new ProjectGuide();
         var allModules = modules.Concat(sqlModules).ToList();
         _problems = allModules.SelectMany(m => m.Problems).Concat(tasks.Problems).Concat(exercism.Problems)
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());

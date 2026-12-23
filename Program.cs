@@ -26,10 +26,13 @@ builder.Services.AddSingleton<ContentService>();
 builder.Services.AddSingleton<ProgressService>();
 #if NO_SQLCLIENT
 builder.Services.AddSingleton<ISqlEngine, UnavailableSqlEngine>();
+builder.Services.AddSingleton<IWarehouseDb, UnavailableWarehouseDb>();
 #else
 builder.Services.AddSingleton<ISqlEngine, SqlServerEngine>();
+builder.Services.AddSingleton<IWarehouseDb, WarehouseDb>();
 #endif
 builder.Services.AddSingleton<SqlJudge>();
+builder.Services.AddSingleton<ProjectChecker>();
 
 var app = builder.Build();
 app.UseDefaultFiles();
@@ -170,6 +173,125 @@ api.MapPost("/sql/selfcheck", async (string ids, ContentService content, SqlJudg
         .Where(p => (p.Kind == "sql" || p.Data) && (filter.Count == 0 || filter.Any(f => p.Id.StartsWith(f))));
     var report = await judge.SelfCheckAsync(problems, content.SqlDb);
     return Results.Ok(report);
+});
+
+// ------------------------------------------------------------ Раздел "Проект"
+
+static bool SolutionOpen(ProjectStep s, ProgressData pd)
+{
+    pd.Problems.TryGetValue(s.Id, out var pp);
+    if (pp?.Status == "solved") return true;
+    return s.SolutionAfterHints ? pd.ProjectHints.GetValueOrDefault(s.Id) >= s.Hints.Count : pp?.Attempts > 0;
+}
+
+api.MapGet("/project", (ContentService content, ProgressService progress, ProjectChecker checker) => progress.Read(pd => Results.Ok(new
+{
+    content.Project.Title, content.Project.Intro,
+    steps = content.Project.Steps.Select(s => new
+    {
+        s.Id, s.Num, s.Title, s.Summary, s.Manual,
+        status = pd.Problems.TryGetValue(s.Id, out var pp) ? pp.Status : null,
+    }),
+    total = content.Project.Steps.Count,
+    solved = content.Project.Steps.Count(s => pd.Problems.TryGetValue(s.Id, out var x) && x.Status == "solved"),
+    apiUrl = checker.ApiUrl, defaultUrl = ProjectChecker.DefaultUrl,
+    repo = pd.Settings.GetValueOrDefault("projectRepo"),
+})));
+
+// Отдельно от /project: подключение к LocalDB может занять несколько секунд
+api.MapGet("/project/status", async (ProjectChecker checker, IWarehouseDb db) =>
+{
+    var ping = checker.PingAsync();
+    var state = await db.StateAsync();
+    var (up, error) = await ping;
+    return Results.Ok(new { api = new { up, error, url = checker.ApiUrl }, db = new { state.Exists, state.Ours, state.Error, db.Server } });
+});
+
+api.MapPost("/project/settings", (Dictionary<string, string> req, ProgressService progress) =>
+{
+    var url = (req.GetValueOrDefault("apiUrl") ?? "").Trim().TrimEnd('/');
+    var repo = (req.GetValueOrDefault("repo") ?? "").Trim();
+    if (url != "" && ProjectChecker.ParseUrl(url, out var error) == null) return Results.Ok(new { error });
+    if (repo != "" && !(Uri.TryCreate(repo, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"))
+        return Results.Ok(new { error = "Ссылка на репозиторий должна начинаться с https://" });
+    progress.Update(pd => { pd.Settings["projectApiUrl"] = url; pd.Settings["projectRepo"] = repo; });
+    return Results.Ok(new { error = (string)null });
+});
+
+api.MapPost("/project/db", async (ProjectDbRequest req, IWarehouseDb db) =>
+{
+    try
+    {
+        if (req.Action == "create") await db.CreateAsync();
+        else if (req.Action == "reset") await db.ResetAsync();
+        else return Results.BadRequest();
+        return Results.Ok(new { error = (string)null });
+    }
+    catch (Exception e) { return Results.Ok(new { error = e.Message }); }
+});
+
+api.MapGet("/project/step/{id}", (string id, ContentService content, ProgressService progress) =>
+{
+    var s = content.GetStep(id);
+    if (s == null) return Results.NotFound();
+    return progress.Read(pd =>
+    {
+        pd.Problems.TryGetValue(id, out var pp);
+        return Results.Ok(new
+        {
+            s.Id, s.Num, s.Title, s.Md, s.Criteria, s.Links, s.Manual, s.SolutionAfterHints,
+            hintCount = s.Hints.Count,
+            hints = s.Hints.Take(pd.ProjectHints.GetValueOrDefault(id)),
+            solutionOpen = SolutionOpen(s, pd),
+            status = pp?.Status, attempts = pp?.Attempts ?? 0,
+        });
+    });
+});
+
+api.MapPost("/project/step/{id}/hint", (string id, ContentService content, ProgressService progress) =>
+{
+    var s = content.GetStep(id);
+    if (s == null) return Results.NotFound();
+    progress.Update(pd => pd.ProjectHints[id] = Math.Min(s.Hints.Count, pd.ProjectHints.GetValueOrDefault(id) + 1));
+    return progress.Read(pd => Results.Ok(new { hints = s.Hints.Take(pd.ProjectHints[id]), solutionOpen = SolutionOpen(s, pd) }));
+});
+
+api.MapGet("/project/step/{id}/solution", (string id, ContentService content, ProgressService progress) =>
+{
+    var s = content.GetStep(id);
+    if (s == null) return Results.NotFound();
+    return progress.Read(pd => SolutionOpen(s, pd)) ? Results.Ok(new { s.Solution }) : Results.StatusCode(403);
+});
+
+api.MapPost("/project/step/{id}/check", async (string id, ContentService content, ProjectChecker checker, ProgressService progress) =>
+{
+    var s = content.GetStep(id);
+    if (s == null || s.Manual) return Results.NotFound();
+    var r = await checker.CheckAsync(s.Num);
+    if (r.Verdict == "SE") return Results.Ok(r);   // проверка не состоялась: попытку не считаем
+    progress.Update(pd =>
+    {
+        if (!pd.Problems.TryGetValue(id, out var pp)) pd.Problems[id] = pp = new ProblemProgress();
+        pp.Attempts++;
+        if (r.Verdict != "AC" || pp.Status == "solved") return;
+        pp.Status = "solved";
+        pp.BestScore = 100;
+        pp.SolvedAt = DateTime.Now;
+    });
+    return Results.Ok(r);
+});
+
+// Шаг, который нельзя проверить по HTTP (юнит-тесты и README), ученик отмечает сам
+api.MapPost("/project/step/{id}/done", (string id, ProjectDoneRequest req, ContentService content, ProgressService progress) =>
+{
+    var s = content.GetStep(id);
+    if (s == null || !s.Manual) return Results.NotFound();
+    progress.Update(pd =>
+    {
+        if (req.Done) pd.Problems[id] = new ProblemProgress { Status = "solved", BestScore = 100, SolvedAt = DateTime.Now };
+        else pd.Problems.Remove(id);
+    });
+    return Results.Ok();
 });
 
 api.MapGet("/lesson/{id}", (string id, ContentService content, ProgressService progress) =>
@@ -372,3 +494,5 @@ record CodeRequest(string Code, string Mode);
 record CodeAtRequest(string Code, int Position, string Mode);
 record LeetcodeMark(bool Solved);
 record SqlRunRequest(string Code, string ProblemId);
+record ProjectDbRequest(string Action);
+record ProjectDoneRequest(bool Done);
