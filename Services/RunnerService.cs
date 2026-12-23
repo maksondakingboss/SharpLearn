@@ -64,7 +64,11 @@ public sealed class RunnerService
         try { Directory.Delete(Path.GetDirectoryName(dllPath)!, true); } catch { }
     }
 
-    public async Task<RunOutcome> RunAsync(string dllPath, string input, int timeLimitMs)
+    /// <param name="env">Дополнительные переменные окружения (например, строка подключения к копии базы).</param>
+    /// <param name="host">Запустить сборку внутри процесса сервера (dotnet SharpLearn.dll --sl-host): так ей доступны
+    /// библиотеки сервера (SqlClient, EF Core) без отдельного restore.</param>
+    public async Task<RunOutcome> RunAsync(string dllPath, string input, int timeLimitMs,
+        IReadOnlyDictionary<string, string> env = null, bool host = false)
     {
         var psi = new ProcessStartInfo(_dotnetExe)
         {
@@ -79,7 +83,14 @@ public sealed class RunnerService
             WorkingDirectory = Path.GetDirectoryName(dllPath)!,
         };
         psi.ArgumentList.Add("exec");
+        if (host)
+        {
+            psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "SharpLearn.dll"));
+            psi.ArgumentList.Add(UserHost.Flag);
+        }
         psi.ArgumentList.Add(dllPath);
+        if (env != null)
+            foreach (var (k, v) in env) psi.Environment[k] = v;
         psi.Environment["DOTNET_GCHeapHardLimit"] = "0x20000000"; // 512 МБ
         psi.Environment["DOTNET_gcServer"] = "0";
         psi.Environment["DOTNET_TieredPGO"] = "0";

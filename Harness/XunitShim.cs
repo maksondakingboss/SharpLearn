@@ -201,6 +201,19 @@ namespace Xunit
                 Fail("Assert.DoesNotContain: элемента быть не должно", $"Найден: {Show(expected)}");
         }
 
+        public static void Contains<T>(IEnumerable<T> collection, Predicate<T> filter)
+        {
+            if (!collection.Any(x => filter(x)))
+                Fail("Assert.Contains: нет ни одного подходящего элемента", $"В коллекции: {Show(collection)}");
+        }
+
+        public static void DoesNotContain<T>(IEnumerable<T> collection, Predicate<T> filter)
+        {
+            var found = collection.Where(x => filter(x)).ToList();
+            if (found.Count > 0)
+                Fail("Assert.DoesNotContain: таких элементов быть не должно", $"Найдено: {Show(found)}");
+        }
+
         public static void InRange<T>(T actual, T low, T high) where T : IComparable
         {
             if (actual.CompareTo(low) < 0 || actual.CompareTo(high) > 0)
